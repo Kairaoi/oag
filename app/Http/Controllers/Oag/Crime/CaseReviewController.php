@@ -60,7 +60,7 @@ class CaseReviewController extends Controller
 
     public function create($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.user'), 403);
+        abort_unless(auth()->user()->hasRole('user'), 403);
 
         $case = $this->criminalCaseRepository->getById($id);
         abort_if(!$case, 404);
@@ -111,19 +111,18 @@ class CaseReviewController extends Controller
 
         $data = $request->validated();
         $data['created_by'] = auth()->id();
-    
-        // Only an actual closure ("insufficient evidence") stamps date_file_closed.
-        // "returned_to_police" sends the file back to the lawyer's queue instead
-        // of closing the case (see handleCaseStatusUpdate()), so it must not be
-        // marked as closed here.
-        if ($data['evidence_status'] === 'insufficient_evidence') {
-            $data['date_file_closed'] = now()->format('Y-m-d');
-        }
-    
+
+        // date_file_closed is no longer stamped here — under the new
+        // workflow, submitting an "insufficient evidence" brief is only a
+        // recommendation. The case doesn't actually close until the AG
+        // approves it and Registry records the closure (see returnToPolice()).
+
         // Create the case review
         $caseReview = $this->caseReviewRepository->create($data);
         Log::info('Created Case Review:', ['caseReview' => $caseReview]);
-    
+
+        $this->notifyDppBriefSubmitted($case, $caseReview);
+
         try {
             // Update case status
             $this->handleCaseStatusUpdate($data);
@@ -154,41 +153,52 @@ class CaseReviewController extends Controller
     
 
     
+    /**
+     * Submitting a brief & charge — whatever its classification (sufficient
+     * evidence, insufficient evidence, or triable in Magistrate's Court) —
+     * no longer decides the case's fate on its own. DPP must finalize it,
+     * then (for insufficient evidence / Magistrate's Court) the AG must
+     * approve the lawyer's recommendation, before anything closes or
+     * returns to Police (see returnToPolice()). The case simply stays
+     * 'accepted' — actionable — through all of that.
+     */
     private function handleCaseStatusUpdate(array $data)
     {
-        // Initialize case status
-        $caseStatus = null;
-    
-        // Determine case status based on evidence status
-        if ($data['evidence_status'] === 'insufficient_evidence') {
-            $caseStatus = 'closed';
-            Log::info("Case Closure Triggered: insufficient evidence. Case ID {$data['case_id']} will be closed.");
-
-            // Assumes that reason_for_closure_id and date_file_closed are handled during the review creation
-        } elseif ($data['evidence_status'] === 'returned_to_police') {
-            // Not a closure — the file is sent back to Police for further
-            // action and reopens on the same lawyer's queue once resubmitted,
-            // rather than ending the case.
-            $caseStatus = 'accepted';
-            Log::info("Case Returned for Further Action: Case ID {$data['case_id']} reopened as 'accepted' pending resubmission.");
-        } elseif ($data['evidence_status'] === 'sufficient_evidence') {
-            $caseStatus = 'accepted';
-            Log::info("Case Processing: Sufficient evidence found. Case ID {$data['case_id']} marked as 'accepted'.");
-        } else {
+        if (!in_array($data['evidence_status'], ['sufficient_evidence', 'insufficient_evidence', 'triable_magistrates_court', 'returned_to_police'], true)) {
             Log::warning("Unknown Evidence Status: '{$data['evidence_status']}' provided for Case ID {$data['case_id']}. No status update performed.");
+            return;
         }
-    
-        // Update the case status only if it's determined
-        if ($caseStatus !== null) {
-            $updateResult = $this->criminalCaseRepository->update($data['case_id'], [
-                'status' => $caseStatus,
-                'updated_by' => auth()->id(),
+
+        $this->criminalCaseRepository->update($data['case_id'], [
+            'status' => 'accepted',
+            'updated_by' => auth()->id(),
+        ]);
+
+        Log::info("Case ID {$data['case_id']} brief submitted as '{$data['evidence_status']}' — case remains 'accepted' pending DPP/AG review.");
+    }
+
+    /**
+     * Tells the DPP who allocated this case that the lawyer has (re)submitted
+     * a brief & charge and it's now waiting in their review queue.
+     */
+    private function notifyDppBriefSubmitted($case, \App\Models\OAG\Crime\CaseReview $review): void
+    {
+        $dpp = $case->allocatedBy;
+
+        if (!$dpp) {
+            return;
+        }
+
+        try {
+            $dpp->notify(new \App\Notifications\BriefSubmittedForDppReview($review));
+        } catch (\Throwable $e) {
+            Log::warning('Brief-submitted-for-DPP-review notification failed', [
+                'recipient_id' => $dpp->id,
+                'case_id' => $case->id,
+                'error' => $e->getMessage(),
             ]);
-    
-            Log::info("Case Update Success: Case ID {$data['case_id']} status updated to '{$caseStatus}'.", ['result' => $updateResult]);
         }
     }
-    
 
     /**
      * Turn the "Offences Charged" rows (free-text offence name + category +
@@ -282,12 +292,9 @@ class CaseReviewController extends Controller
             'closure_decision' => $validated['evidence_status'] === 'insufficient_evidence'
                 ? ($validated['closure_decision'] ?? null)
                 : null,
-            // Only an actual closure (insufficient evidence) stamps the
-            // review's own date_file_closed — mirrors store()'s behavior,
-            // which this update() path previously didn't replicate.
-            'date_file_closed' => $validated['evidence_status'] === 'insufficient_evidence'
-                ? now()->format('Y-m-d')
-                : null,
+            // date_file_closed is no longer stamped here — closure only
+            // happens once the AG approves the recommendation and Registry
+            // records it (see returnToPolice()).
             'updated_by' => auth()->id(),
         ];
 
@@ -296,11 +303,26 @@ class CaseReviewController extends Controller
         }
 
         $currentReview = $this->caseReviewRepository->getById($id);
+
+        // A lawyer revising a brief DPP returned for revision puts it back
+        // in DPP's queue — "resubmit" in the DPP finalize loop.
+        $isResubmission = $currentReview && $currentReview->dpp_status === 'returned_for_revision' && $actionType === 'review';
+        if ($isResubmission) {
+            $data['dpp_status'] = 'pending';
+        }
+
         $newStatus = $data['evidence_status'];
         $updated = $this->caseReviewRepository->update($id, $data);
 
         if (!$updated) {
             return response()->json(['message' => 'Case review not found or failed to update'], Response::HTTP_NOT_FOUND);
+        }
+
+        if ($isResubmission) {
+            $case = $this->criminalCaseRepository->getById($data['case_id']);
+            if ($case) {
+                $this->notifyDppBriefSubmitted($case, $updated);
+            }
         }
 
         // Offences are recorded against the case (not the individual review),
@@ -317,31 +339,18 @@ class CaseReviewController extends Controller
             }
         }
 
+        // Whatever the classification (sufficient evidence, insufficient
+        // evidence, or triable in Magistrate's Court), the case stays
+        // 'accepted' pending DPP/AG review — see handleCaseStatusUpdate()'s
+        // docblock. This only needs to run when the classification actually
+        // changed and the case isn't already 'accepted' (e.g. reopening a
+        // case that a stale AG/registry decision had previously closed).
         if ($currentReview && $currentReview->evidence_status !== $newStatus) {
-            // Note: `cases` has no date_file_closed/reason_for_closure_id
-            // columns of its own — that data lives only on this case_reviews
-            // row (already saved above via $data). Only `status` is a real
-            // column on `cases` here.
-            if ($newStatus === 'insufficient_evidence') {
-                // An actual closure — flip the case to 'closed'.
-                $this->criminalCaseRepository->update($data['case_id'], [
-                    'status' => 'closed',
-                    'updated_by' => auth()->id()
-                ]);
-            } elseif ($newStatus === 'returned_to_police') {
-                // Not a closure — send the file back to the lawyer's queue
-                // instead of closing the case.
+            $case = $this->criminalCaseRepository->getById($data['case_id']);
+            if ($case && $case->status !== 'accepted') {
                 $this->criminalCaseRepository->update($data['case_id'], [
                     'status' => 'accepted',
-                    'updated_by' => auth()->id()
-                ]);
-            } elseif (
-                $newStatus === 'sufficient_evidence' &&
-                in_array($currentReview->evidence_status, ['insufficient_evidence', 'returned_to_police'])
-            ) {
-                $this->criminalCaseRepository->update($data['case_id'], [
-                    'status' => 'accepted',
-                    'updated_by' => auth()->id()
+                    'updated_by' => auth()->id(),
                 ]);
             }
         }
@@ -396,5 +405,79 @@ class CaseReviewController extends Controller
         }
 
         return response()->json(['message' => 'Case review deleted successfully']);
+    }
+
+    /**
+     * DPP's "brief & charge finalized?" gate — finalizing lets the case
+     * proceed to AG submission; returning it for revision sends it back to
+     * the lawyer (see update()'s dpp_status reset on resubmission).
+     */
+    public function dppFinalizeForm($id)
+    {
+        abort_unless(auth()->user()->can('Review:Case'), 403);
+
+        $review = $this->caseReviewRepository->getById($id);
+        abort_if(!$review, 404);
+
+        $case = $this->criminalCaseRepository->getById($review->case_id);
+        $case?->load(['lawyer', 'island', 'accused', 'victims', 'offences']);
+
+        return view('oag.crime.case_reviews.dpp_finalize', compact('review', 'case'));
+    }
+
+    public function dppFinalize(\App\Http\Requests\Oag\Crime\CaseReviewDppFinalizeRequest $request, $id)
+    {
+        $review = $this->caseReviewRepository->getById($id);
+        abort_if(!$review, 404);
+
+        $this->caseReviewRepository->update($id, [
+            'dpp_status' => $request->validated('decision'),
+            'dpp_comments' => $request->validated('dpp_comments'),
+            'dpp_reviewed_by' => auth()->id(),
+            'dpp_reviewed_at' => now(),
+        ]);
+
+        $message = $request->validated('decision') === 'finalized'
+            ? 'Brief & charge finalized — ready for AG submission.'
+            : 'Brief & charge returned to the lawyer for revision.';
+
+        return redirect()->route('crime.criminalCase.index')->with('success', $message);
+    }
+
+    /**
+     * The shared "record and return the file to Police" ending for both the
+     * insufficient-evidence (Registry) and Magistrate's Court (Law Clerk)
+     * tracks — see CaseReviewReturnToPoliceRequest for which role applies.
+     * Only insufficient-evidence actually closes the original case; a
+     * Magistrate's Court referral hands prosecution to Police but the OAG
+     * case record itself isn't a "closure" the same way.
+     */
+    public function returnToPolice(\App\Http\Requests\Oag\Crime\CaseReviewReturnToPoliceRequest $request, $id)
+    {
+        $review = $this->caseReviewRepository->getById($id);
+        abort_if(!$review, 404);
+
+        $updateData = [
+            'registry_recorded_at' => now(),
+            'registry_recorded_by' => auth()->id(),
+            'returned_to_police_at' => now()->format('Y-m-d'),
+            'returned_to_police_by' => auth()->id(),
+        ];
+
+        if ($review->evidence_status === 'insufficient_evidence') {
+            $updateData['date_file_closed'] = now()->format('Y-m-d');
+        }
+
+        $this->caseReviewRepository->update($id, $updateData);
+
+        if ($review->evidence_status === 'insufficient_evidence') {
+            $this->criminalCaseRepository->update($review->case_id, [
+                'status' => 'closed',
+                'updated_by' => auth()->id(),
+            ]);
+        }
+
+        return redirect()->route('crime.criminalCase.index')
+            ->with('success', 'Case recorded and returned to Police.');
     }
 }

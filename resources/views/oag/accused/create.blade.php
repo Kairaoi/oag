@@ -75,13 +75,6 @@
             @error('gender')<span class="invalid-feedback"><strong>{{ $message }}</strong></span>@enderror
         </div>
 
-        <!-- Age -->
-        <div class="form-group">
-            <label for="age" class="text-white">Age</label>
-            <input type="text" class="form-control @error('age') is-invalid @enderror" id="age" name="age" value="{{ old('age') }}">
-            @error('age')<span class="invalid-feedback"><strong>{{ $message }}</strong></span>@enderror
-        </div>
-
         <!-- Date of Birth -->
         <div class="form-group">
             <label for="date_of_birth" class="text-white">Date of Birth</label>

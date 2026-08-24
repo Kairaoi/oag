@@ -12,6 +12,7 @@
     <!-- Fonts -->
     <link rel="dns-prefetch" href="//fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=Nunito" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
 
     <!-- Scripts -->
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
@@ -94,6 +95,22 @@
                                 </li>
                             @endif
                         @else
+                            <li class="nav-item dropdown" id="notification-bell">
+                                <a id="notificationDropdown" class="nav-link dropdown-toggle position-relative" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <i class="fas fa-bell"></i>
+                                    <span id="notification-badge" class="badge rounded-pill bg-danger position-absolute" style="top:0; right:0; font-size:0.6rem; display:none;">0</span>
+                                </a>
+                                <div class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="notificationDropdown" style="min-width:320px; max-height:400px; overflow-y:auto;">
+                                    <div class="d-flex justify-content-between align-items-center px-3 py-1">
+                                        <strong class="small">Notifications</strong>
+                                        <a href="#" id="notification-mark-all" class="small">Mark all read</a>
+                                    </div>
+                                    <div class="dropdown-divider"></div>
+                                    <div id="notification-list">
+                                        <span class="dropdown-item-text text-muted small">Loading&hellip;</span>
+                                    </div>
+                                </div>
+                            </li>
                             <li class="nav-item dropdown">
                                 <a id="navbarDropdown" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" v-pre>
                                     {{ Auth::user()->name }}
@@ -139,6 +156,77 @@
 
     @auth
         @include('partials.footer')
+    @endauth
+
+    @auth
+    <script>
+        (function () {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+            const list = document.getElementById('notification-list');
+            const badge = document.getElementById('notification-badge');
+            const bell = document.getElementById('notification-bell');
+            const markAllLink = document.getElementById('notification-mark-all');
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+
+            function render(payload) {
+                if (payload.unread_count > 0) {
+                    badge.textContent = payload.unread_count > 9 ? '9+' : payload.unread_count;
+                    badge.style.display = '';
+                } else {
+                    badge.style.display = 'none';
+                }
+
+                if (!payload.notifications.length) {
+                    list.innerHTML = '<span class="dropdown-item-text text-muted small">No notifications yet.</span>';
+                    return;
+                }
+
+                list.innerHTML = payload.notifications.map(function (n) {
+                    const caseUrl = n.case_id ? '{{ url("crime/criminalCase") }}/' + n.case_id : '#';
+                    return `<a href="${caseUrl}" class="dropdown-item small py-2 notification-item ${n.read ? '' : 'fw-bold bg-light'}" data-id="${n.id}">
+                        ${escapeHtml(n.message)}
+                        <div class="text-muted" style="font-size:0.75rem;">${n.created_at}</div>
+                    </a>`;
+                }).join('');
+            }
+
+            function load() {
+                fetch('{{ route('notifications.index') }}', { headers: { 'Accept': 'application/json' } })
+                    .then(r => r.json())
+                    .then(render)
+                    .catch(() => {});
+            }
+
+            list.addEventListener('click', function (e) {
+                const item = e.target.closest('.notification-item');
+                if (!item) {
+                    return;
+                }
+                fetch('{{ url("notifications") }}/' + item.dataset.id + '/read', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                }).then(load);
+            });
+
+            markAllLink.addEventListener('click', function (e) {
+                e.preventDefault();
+                fetch('{{ route('notifications.readAll') }}', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                }).then(load);
+            });
+
+            bell.addEventListener('show.bs.dropdown', load);
+
+            load();
+            setInterval(load, 60000);
+        })();
+    </script>
     @endauth
 
     {{-- Scripts from @stack('scripts') --}}

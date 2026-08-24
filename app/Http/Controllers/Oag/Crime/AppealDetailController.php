@@ -48,7 +48,7 @@ class AppealDetailController extends Controller
 
     public function create($id = null)
     {
-        abort_unless(auth()->user()->hasRole('cm.user'), 403);
+        abort_unless(auth()->user()->can('Allocate:Case'), 403);
 
         if ($id) {
             $originalCase = $this->criminalCaseRepository->getById($id);
@@ -73,11 +73,13 @@ class AppealDetailController extends Controller
 
         $courtsOfAppeal = $this->courtRepository->pluck();
         $islands = $this->islandRepository->pluck();
+        $lawyers = $this->userRepository->pluck();
 
         return view('oag.crime.appeal_details.create')
             ->with('cases', $cases)
             ->with('courtsOfAppeal', $courtsOfAppeal)
             ->with('islands', $islands)
+            ->with('lawyers', $lawyers)
             ->with('selectedCaseId', $id)
             ->with('suggestedValues', $suggestedValues);
     }
@@ -98,6 +100,9 @@ class AppealDetailController extends Controller
     // Map validated fields to actual columns
 $data = [
     'case_id' => $validatedData['case_id'],
+    'allocated_to' => $validatedData['allocated_to'],
+    'allocated_by' => auth()->id(),
+    'allocated_at' => now(),
     'high_court_case_number' => $validatedData['high_court_case_number'] ?? null,
     'magistrate_court_case_number' => $validatedData['magistrate_court_case_number'] ?? null,
     'appeal_case_number' => $validatedData['appeal_case_number'],

@@ -12,7 +12,7 @@ class CourtCaseStoreRequest extends FormRequest
 
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.user'), 403);
+        abort_unless($this->user()->can('RecordCourtCase:Case'), 403);
 
         $case = app(CriminalCaseRepository::class)->getById($this->input('case_id'));
 

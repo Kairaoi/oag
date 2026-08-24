@@ -35,8 +35,10 @@
                     <th>Counsel</th>
                     <th>Accused</th>
                     <th>Victim</th>
+                    <th>Victim Island</th>
                     <th>Reviewer Action</th>
                     <th>Case Status</th>
+                    <th>Charge Filed Date</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -90,14 +92,50 @@
     #criminal-case-table {
         font-size: 0.9rem;
     }
-    
+
+    /* Narrow, left-aligned column headers — long labels wrap onto stacked
+       lines (e.g. "Police" / "Case" / "File" / "Number") instead of forcing
+       the column wide, so the whole table takes up less horizontal space. */
+    #criminal-case-table thead th {
+        white-space: normal;
+        text-align: left;
+        vertical-align: top;
+        max-width: 90px;
+        padding: 8px 6px;
+    }
+
+    /* Freeze the leftmost (ID) column so it stays visible while the
+       table scrolls horizontally through the rest of the columns. */
+    #criminal-case-table th:first-child,
+    #criminal-case-table td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        box-shadow: 2px 0 4px -2px rgba(0,0,0,0.25);
+    }
+
+    #criminal-case-table thead th:first-child {
+        z-index: 3;
+        background-color: #212529;
+    }
+
+    #criminal-case-table tbody td:first-child {
+        background-color: #fff;
+    }
+
+    #criminal-case-table.table-striped tbody tr:nth-of-type(odd) td:first-child {
+        background-color: #f2f2f2;
+    }
+
     /* Button Styling */
     .btn-action {
         transition: all 0.3s ease;
         border-radius: 20px;
         font-weight: 500;
         box-shadow: 0 2px 5px rgba(0,0,0,0.15);
-        padding: 0.375rem 0.75rem;
+        padding: 0.05rem 0.45rem;
+        font-size: 0.7rem;
+        line-height: 1.3;
     }
     
     .btn-accept {
@@ -273,14 +311,23 @@
 
 <script>
     const userRoles = {
-        canCaseReview: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canCourtCase: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canReallocate: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
-        canAppeal: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canallocate: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
-        canSubmitToAg: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canDispatch: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
-        canViewRelatedRecords: {{ (auth()->user()->hasRole('cm.user') || auth()->user()->hasRole('cm.admin')) ? 'true' : 'false' }},
+        canCaseReview: {{ auth()->user()->hasRole('user') ? 'true' : 'false' }},
+        canCourtCase: {{ auth()->user()->can('RecordCourtCase:Case') ? 'true' : 'false' }},
+        canReallocate: {{ auth()->user()->can('Reallocate:Case') ? 'true' : 'false' }},
+        // Filing the first Appeal is now a DPP action (DPP allocates the
+        // lawyer who handles it); Court of Appeal remains the lawyer's own
+        // escalation of an appeal already allocated to them.
+        canAllocateAppeal: {{ auth()->user()->can('Allocate:Case') ? 'true' : 'false' }},
+        canCourtOfAppeal: {{ auth()->user()->can('RecordCourtOfAppeal:Case') ? 'true' : 'false' }},
+        canallocate: {{ auth()->user()->can('Allocate:Case') ? 'true' : 'false' }},
+        canDppFinalize: {{ auth()->user()->can('Review:Case') ? 'true' : 'false' }},
+        canSubmitToAg: {{ auth()->user()->can('Review:Case') ? 'true' : 'false' }},
+        canFileAppealGrounds: {{ auth()->user()->can('DecideAppealGrounds:Case') ? 'true' : 'false' }},
+        canDispatch: {{ auth()->user()->can('FileCourtCase:Case') ? 'true' : 'false' }},
+        canRegistrarReturn: {{ auth()->user()->can('RecordClosure:Case') ? 'true' : 'false' }},
+        canLawClerkReturn: {{ auth()->user()->can('ReturnMagistratesReferral:Case') ? 'true' : 'false' }},
+        canCourtCaseReturn: {{ auth()->user()->can('RecordCourtCaseClosure:Case') ? 'true' : 'false' }},
+        canViewRelatedRecords: {{ (auth()->user()->hasRole('user') || auth()->user()->hasRole('super_admin') || auth()->user()->hasRole('dpp')) ? 'true' : 'false' }},
     };
 
     // Define route URLs for cleaner code
@@ -300,7 +347,11 @@
         courtCases: @json(route('crime.courtcase', ':id')),
         appealCases: @json(route('crime.appealcase', ':id')),
         courtOfAppealCases: @json(route('crime.courtofappealcase', ':id')),
-        relatedRecords: @json(route('crime.relatedRecords', ':id'))
+        relatedRecords: @json(route('crime.relatedRecords', ':id')),
+        dppFinalize: @json(route('crime.CaseReview.dppFinalizeForm', ':id')),
+        returnToPolice: @json(route('crime.CaseReview.returnToPolice', ':id')),
+        courtCaseReturnToPolice: @json(route('crime.court-cases.returnToPolice', ':id')),
+        appealGroundsCreate: @json(route('crime.appeal-grounds-reviews.create', ':courtCaseId')),
     };
 </script>
 
@@ -334,9 +385,9 @@ $(document).ready(function () {
     const table = $('#criminal-case-table').DataTable({
         processing: true,
         serverSide: true,
-        destroy: true, 
+        destroy: true,
         ajax: '{{ route('crime.criminalCase.datatables') }}',
-        responsive: true,
+        autoWidth: false,
         columns: [
             { data: 'id' },
             { data: 'case_file_number' },
@@ -362,13 +413,20 @@ $(document).ready(function () {
                 }
             },
             {
+                data: 'victim_islands',
+                defaultContent: '<span class="text-muted">&mdash;</span>',
+                render: function(islands) {
+                    return islands ? islands : '<span class="text-muted">&mdash;</span>';
+                }
+            },
+            {
                 data: null,
                 render: function(row) {
                     let statusLabel = '';
                     let actionButtons = '';
                     let status = row.status || '';
 
-                    @if (!auth()->user()->hasRole('cm.user'))
+                    @if (!auth()->user()->hasRole('user'))
                         if (status === 'accepted') {
                             statusLabel = '<span class="badge bg-success">Accepted</span>';
                         } else if (status === 'rejected') {
@@ -398,7 +456,7 @@ $(document).ready(function () {
                         }
                     @endif
 
-                    @if(auth()->user()->hasRole('cm.user'))
+                    @if(auth()->user()->can('AcceptReject:Case'))
                         if (status === 'allocated' || status === 'reallocated') {
                             actionButtons = `
                                 <div class="d-flex gap-2 mt-2">
@@ -423,23 +481,35 @@ $(document).ready(function () {
                         'Judgment Delivered': 'bg-warning',
                         'Pending in Court': 'bg-primary',
                         'Appealed': 'bg-purple',
+                        'Appeal — Pending DPP Filing': 'bg-purple',
                         'Court of Appeal': 'bg-danger',
                         'Appeal Withdrawn': 'bg-secondary',
+                        'Pending AG Grounds Review': 'bg-warning',
                         'Rejected': 'bg-danger',
                         'Under Review': 'bg-info',
-                        'Reviewed': 'bg-info',
+                        'Brief Submitted — Pending DPP Review': 'bg-info',
+                        'Returned by DPP for Revision': 'bg-danger',
+                        'Finalized — Pending AG Submission': 'bg-info',
                         'Allocated': 'bg-primary',
                         'Pending Allocation': 'bg-warning',
                         'Returned — Further Action Required': 'bg-warning',
                         'Closed — Insufficient Evidence': 'bg-secondary',
-                        'Submitted to AG': 'bg-info',
-                        'Returned for Revision': 'bg-danger',
-                        'AG Approved': 'bg-success',
-                        'Dispatched': 'bg-primary',
+                        'Returned to Police for Magistrate\'s Court Prosecution': 'bg-secondary',
+                        'Awaiting AG Decision': 'bg-info',
+                        'Returned by AG — Pending DPP': 'bg-danger',
+                        'AG Approved Closure — Pending Registry': 'bg-warning',
+                        'AG Approved Referral — Pending Law Clerk': 'bg-warning',
+                        'Charge Signed — Pending Court Filing': 'bg-success',
+                        'Charge Filed in Court': 'bg-primary',
                     };
                     const badgeClass = badgeClasses[caseStatus] || 'bg-secondary';
                     return `<span class="badge ${badgeClass}">${caseStatus}</span>`;
                 }
+            },
+            {
+                data: 'date_dispatched',
+                defaultContent: '',
+                render: data => data ? new Date(data).toLocaleDateString() : ''
             },
             {
                 data: null,
@@ -448,27 +518,71 @@ $(document).ready(function () {
                 searchable: false,
                 render: function(row) {
                     const canReviewNow = userRoles.canCaseReview && row.status === 'accepted';
-                    // Court Case now also requires the case to have been
-                    // dispatched by the Registry (AG-approved first) — see
+                    // Court Case now also requires the charge to have been
+                    // filed in Court by the Law Clerk — see
                     // AuthorizesCriminalCase::assertCaseIsDispatched().
                     const canCourtCaseNow = userRoles.canCourtCase && row.status === 'accepted' && row.registry_dispatch_count > 0;
                     const canAllocateNow = userRoles.canallocate && row.status === 'pending';
                     const canReallocateNow = userRoles.canReallocate && row.status === 'rejected';
-                    // Appeal / Court of Appeal previously showed for any
-                    // accepted case, with no link to the case's own progress —
-                    // a lawyer could file an "Appeal" before the AG had even
-                    // approved the case for court. Now gated the same way as
-                    // "Dispatch to Court": the AG must have approved it.
-                    const canAppealNow = userRoles.canAppeal && row.status === 'accepted' && row.latest_ag_decision === 'approved';
-                    // A case is ready for AG submission once reviewed with
-                    // sufficient evidence, and either has no submission yet or
-                    // its last one was rejected (the lawyer can revise and
-                    // resubmit — see AgReviewController).
-                    const canSubmitToAgNow = userRoles.canSubmitToAg && row.status === 'accepted' && row.reviewed_count > 0
+
+                    // DPP finalizes the lawyer's brief & charge (or returns it
+                    // for revision) once one has been submitted and is
+                    // awaiting DPP review.
+                    const canDppFinalizeNow = userRoles.canDppFinalize && row.status === 'accepted'
+                        && row.reviewed_count > 0 && row.dpp_status === 'pending';
+
+                    // DPP submits to the AG only once the brief is finalized
+                    // and not already submitted (or the last round was
+                    // rejected, in which case DPP re-finalizes and resubmits).
+                    const canSubmitToAgNow = userRoles.canSubmitToAg && row.status === 'accepted'
+                        && row.dpp_status === 'finalized'
                         && (!row.latest_ag_decision || row.latest_ag_decision === 'rejected');
-                    const canDispatchNow = userRoles.canDispatch && row.latest_ag_decision === 'approved' && !row.registry_dispatch_count;
+
+                    // Charge Filing only applies to the sufficient-evidence
+                    // track — insufficient evidence / Magistrate's Court cases
+                    // never reach Court, they return to Police instead.
+                    const canDispatchNow = userRoles.canDispatch && row.latest_ag_decision === 'approved'
+                        && row.evidence_status === 'sufficient_evidence' && !row.registry_dispatch_count;
+
+                    // Registry records & returns an AG-approved
+                    // insufficient-evidence closure to Police.
+                    const canRegistrarReturnNow = userRoles.canRegistrarReturn && row.latest_ag_decision === 'approved'
+                        && row.evidence_status === 'insufficient_evidence' && !row.registry_recorded_at;
+
+                    // Law Clerk records & returns an AG-approved Magistrate's
+                    // Court referral to Police.
+                    const canLawClerkReturnNow = userRoles.canLawClerkReturn && row.latest_ag_decision === 'approved'
+                        && row.evidence_status === 'triable_magistrates_court' && !row.registry_recorded_at;
+
+                    // The AG decides whether OAG has grounds to appeal a lost,
+                    // judged court case — once, after judgment.
+                    const canFileAppealGroundsNow = userRoles.canFileAppealGrounds
+                        && row.latest_court_case_outcome === 'lose' && row.latest_judged_court_case_id
+                        && !row.latest_grounds_decision;
+
+                    // DPP allocates a lawyer to handle an appeal once one
+                    // becomes eligible — the other party appealed OAG's win,
+                    // or the AG found grounds to appeal OAG's loss — and it
+                    // hasn't been filed yet.
+                    const canAllocateAppealNow = userRoles.canAllocateAppeal && !row.appeal_count
+                        && ((row.latest_court_case_outcome === 'win' && row.flagged_appealed_court_case_count > 0)
+                            || (row.latest_court_case_outcome === 'lose' && row.latest_grounds_decision === 'grounds_exist'));
+
+                    // Court of Appeal remains the lawyer's own escalation of
+                    // an appeal already allocated to them.
+                    const canCourtOfAppealNow = userRoles.canCourtOfAppeal && row.status === 'accepted' && row.appeal_count > 0;
+
+                    // Law Clerk records & returns a WON, judged case's file to
+                    // Police, closing it out — independent of whether the
+                    // other party has (or hasn't) appealed.
+                    const canCourtCaseReturnNow = userRoles.canCourtCaseReturn
+                        && row.latest_court_case_outcome === 'win' && row.latest_judged_court_case_id
+                        && !row.court_case_returned_to_police;
+
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow
-                        || canAppealNow || canSubmitToAgNow || canDispatchNow;
+                        || canDppFinalizeNow || canSubmitToAgNow || canDispatchNow || canRegistrarReturnNow
+                        || canLawClerkReturnNow || canFileAppealGroundsNow || canAllocateAppealNow || canCourtOfAppealNow
+                        || canCourtCaseReturnNow;
 
                     // Record actions dropdown: Edit / Show / Delete only
                     let actions = `<div class="d-md-flex gap-2">`;
@@ -521,6 +635,14 @@ $(document).ready(function () {
                             </li>`;
                         }
 
+                        if (canDppFinalizeNow) {
+                            actions += `<li>
+                                <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.dppFinalize.replace(':id', row.review_id)}">
+                                    <span><i class="fas fa-user-tie text-info"></i> DPP Review</span>
+                                </a>
+                            </li>`;
+                        }
+
                         if (canSubmitToAgNow) {
                             actions += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.agReview.replace(':id', row.id)}">
@@ -533,8 +655,48 @@ $(document).ready(function () {
                         if (canDispatchNow) {
                             actions += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.registryDispatch.replace(':id', row.id)}">
-                                    <span><i class="fas fa-paper-plane text-primary"></i> Dispatch to Court</span>
+                                    <span><i class="fas fa-paper-plane text-primary"></i> File Charge in Court</span>
                                     ${row.registry_dispatch_count > 0 ? '<span class="badge bg-primary">✓</span>' : ''}
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canRegistrarReturnNow || canLawClerkReturnNow) {
+                            actions += `<li>
+                                <a class="dropdown-item d-flex justify-content-between align-items-center" href="#"
+                                   onclick="event.preventDefault(); if(confirm('Record this case and return the file to Police?')) document.getElementById('return-to-police-form-${row.id}').submit();">
+                                    <span><i class="fas fa-undo text-secondary"></i> Return to Police</span>
+                                </a>
+                                <form id="return-to-police-form-${row.id}" action="${routeUrls.returnToPolice.replace(':id', row.review_id)}" method="POST" class="d-none">
+                                    @csrf
+                                </form>
+                            </li>`;
+                        }
+
+                        if (canCourtCaseReturnNow) {
+                            actions += `<li>
+                                <a class="dropdown-item d-flex justify-content-between align-items-center" href="#"
+                                   onclick="event.preventDefault(); if(confirm('Record this won case and return the file to Police?')) document.getElementById('court-case-return-to-police-form-${row.id}').submit();">
+                                    <span><i class="fas fa-undo text-secondary"></i> Return to Police</span>
+                                </a>
+                                <form id="court-case-return-to-police-form-${row.id}" action="${routeUrls.courtCaseReturnToPolice.replace(':id', row.latest_judged_court_case_id)}" method="POST" class="d-none">
+                                    @csrf
+                                </form>
+                            </li>`;
+                        }
+
+                        if (canFileAppealGroundsNow) {
+                            actions += `<li>
+                                <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.appealGroundsCreate.replace(':courtCaseId', row.latest_judged_court_case_id)}">
+                                    <span><i class="fas fa-balance-scale text-danger"></i> Grounds for Appeal</span>
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canAllocateAppealNow) {
+                            actions += `<li>
+                                <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.appeal.replace(':id', row.id)}">
+                                    <span><i class="fas fa-balance-scale text-danger"></i> Allocate Appeal</span>
                                 </a>
                             </li>`;
                         }
@@ -560,16 +722,7 @@ $(document).ready(function () {
                             </a></li>`;
                         }
 
-                        if (canAppealNow) {
-                            actions += `<li>
-                                <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.appeal.replace(':id', row.id)}">
-                                    <span><i class="fas fa-balance-scale text-danger"></i> Appeal</span>
-                                    ${row.appeal_count > 0 ? '<span class="badge bg-danger">✓</span>' : ''}
-                                </a>
-                            </li>`;
-                        }
-
-                        if (canAppealNow) {
+                        if (canCourtOfAppealNow) {
                             actions += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.courtOfAppeal.replace(':id', row.id)}">
                                     <span><i class="fas fa-balance-scale text-danger"></i> Court of Appeal</span>

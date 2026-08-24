@@ -37,8 +37,8 @@
             <select class="form-control @error('evidence_status') is-invalid @enderror" id="evidence_status" name="evidence_status" required>
                 <option value="pending_review" {{ old('evidence_status') == 'pending_review' ? 'selected' : '' }}>Pending Review</option>
                 <option value="sufficient_evidence" {{ old('evidence_status') == 'sufficient_evidence' ? 'selected' : '' }}>Sufficient Evidence</option>
-                <option value="insufficient_evidence" {{ old('evidence_status') == 'insufficient_evidence' ? 'selected' : '' }}>Insufficient Evidence</option>
-                <option value="returned_to_police" {{ old('evidence_status') == 'returned_to_police' ? 'selected' : '' }}>Returned to Police</option>
+                <option value="insufficient_evidence" {{ old('evidence_status') == 'insufficient_evidence' ? 'selected' : '' }}>Insufficient Evidence &mdash; Recommend Closure</option>
+                <option value="triable_magistrates_court" {{ old('evidence_status') == 'triable_magistrates_court' ? 'selected' : '' }}>Triable in Magistrate's Court</option>
             </select>
             @error('evidence_status')
                 <span class="invalid-feedback" role="alert">
@@ -170,14 +170,14 @@
             offenceSection.style.display = 'none';
             dateFileClosed.value = '';
 
-            if (status === 'insufficient_evidence' || status === 'returned_to_police') {
+            if (status === 'insufficient_evidence') {
                 reasonContainer.style.display = 'block';
-                reasonLabel.innerText = status === 'insufficient_evidence' ? 'Reason for Closure' : 'Reason for Return';
+                reasonLabel.innerText = 'Reason for Closure';
             }
 
-            // Only an actual closure (insufficient evidence) stamps a closure
-            // date or asks for a Closure Decision — "returned_to_police" sends
-            // the file back to the lawyer instead of closing the case.
+            // Only an actual closure recommendation (insufficient evidence)
+            // asks for a Closure Decision — this is only finalized once the
+            // AG approves it and Registry records the closure.
             if (status === 'insufficient_evidence') {
                 closureDecisionContainer.style.display = 'block';
                 dateFileClosed.value = new Date().toISOString().slice(0, 16);

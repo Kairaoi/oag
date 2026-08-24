@@ -12,12 +12,10 @@ class CriminalCaseAllocateRequest extends FormRequest
 
     public function authorize(): bool
     {
-        // Closing a pre-existing gap: this action previously had no
-        // server-side role check at all (only hidden client-side for
-        // non-admins) — allocation is a cm.admin action everywhere else in
-        // this module (reallocateCase, the reallocate branch of Case Review
-        // edit), so it belongs here too.
-        abort_unless($this->user()->hasRole('cm.admin'), 403);
+        // Allocation is a DPP action under the new workflow (DPP allocates
+        // the file to a lawyer for perusal) — super_admin no longer
+        // allocates cases directly in the Crime module.
+        abort_unless($this->user()->can('Allocate:Case'), 403);
 
         $case = app(CriminalCaseRepository::class)->getById($this->route('id'));
 
@@ -33,7 +31,7 @@ class CriminalCaseAllocateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'to_lawyer_id' => ['required', 'exists:users,id', new \App\Rules\UserHasRole('cm.user')],
+            'to_lawyer_id' => ['required', 'exists:users,id', new \App\Rules\UserHasRole('user')],
             'reallocation_reason' => 'nullable|string|max:1000',
             'reallocation_date' => 'required|date',
         ];

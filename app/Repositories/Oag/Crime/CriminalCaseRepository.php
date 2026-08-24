@@ -66,9 +66,9 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
 
     // Subquery to get the latest case_review for each case
     $latestReviewSubquery = DB::table('case_reviews as cr1')
-        ->select('cr1.case_id', 'cr1.evidence_status', 'cr1.review_date', 'cr1.date_file_closed', 'cr1.reason_for_closure_id', 'cr1.closure_decision')
+        ->select('cr1.id as review_id', 'cr1.case_id', 'cr1.evidence_status', 'cr1.review_date', 'cr1.date_file_closed', 'cr1.reason_for_closure_id', 'cr1.closure_decision', 'cr1.dpp_status', 'cr1.registry_recorded_at')
         ->whereRaw('cr1.review_date = (SELECT MAX(cr2.review_date) FROM case_reviews cr2 WHERE cr2.case_id = cr1.case_id)')
-        ->groupBy('cr1.case_id', 'cr1.evidence_status', 'cr1.review_date', 'cr1.date_file_closed', 'cr1.reason_for_closure_id', 'cr1.closure_decision');
+        ->groupBy('cr1.id', 'cr1.case_id', 'cr1.evidence_status', 'cr1.review_date', 'cr1.date_file_closed', 'cr1.reason_for_closure_id', 'cr1.closure_decision', 'cr1.dpp_status', 'cr1.registry_recorded_at');
 
     $query = $this->getModelInstance()->newQuery()
         ->leftJoin('users', 'cases.lawyer_id', '=', 'users.id')
@@ -85,10 +85,13 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             'cases.deleted_at',
             'users.name as lawyer_name',
             'islands.island_name',
+            'latest_review.review_id',
             'latest_review.evidence_status',
             'latest_review.review_date',
             'latest_review.date_file_closed',
             'latest_review.closure_decision',
+            'latest_review.dpp_status',
+            'latest_review.registry_recorded_at',
             'reasons_for_closure.reason_description',
             DB::raw('(SELECT COUNT(*) FROM case_reviews WHERE case_reviews.case_id = cases.id AND case_reviews.deleted_at IS NULL) as reviewed_count'),
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL) as court_case_count'),
@@ -97,6 +100,7 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw('(SELECT COUNT(*) FROM accused WHERE accused.case_id = cases.id AND accused.deleted_at IS NULL) as accused_count'),
             DB::raw("(SELECT GROUP_CONCAT(CONCAT(first_name, ' ', last_name) SEPARATOR ', ') FROM accused WHERE accused.case_id = cases.id AND accused.deleted_at IS NULL) as accused_names"),
             DB::raw("(SELECT GROUP_CONCAT(CONCAT(first_name, ' ', last_name) SEPARATOR ', ') FROM victims WHERE victims.case_id = cases.id AND victims.deleted_at IS NULL) as victim_names"),
+            DB::raw("(SELECT GROUP_CONCAT(DISTINCT victim_islands.island_name SEPARATOR ', ') FROM victims LEFT JOIN islands AS victim_islands ON victim_islands.id = victims.island_id WHERE victims.case_id = cases.id AND victims.deleted_at IS NULL) as victim_islands"),
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NULL) as open_court_case_count'),
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL) as judged_court_case_count'),
             DB::raw('(SELECT appeal_status FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_status'),
@@ -107,12 +111,31 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL AND court_cases.is_appealed = 0) as confirmed_not_appealed_court_case_count'),
             DB::raw('(SELECT ag_decision FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_decision'),
             DB::raw('(SELECT COUNT(*) FROM registry_dispatches WHERE registry_dispatches.case_id = cases.id AND registry_dispatches.deleted_at IS NULL) as registry_dispatch_count'),
+            DB::raw('(SELECT date_dispatched FROM registry_dispatches WHERE registry_dispatches.case_id = cases.id AND registry_dispatches.deleted_at IS NULL ORDER BY registry_dispatches.id DESC LIMIT 1) as date_dispatched'),
+            // The most recently judged court case's own outcome — win/lose
+            // routes appeal eligibility through two different gates (the
+            // other party appealing vs. the AG finding grounds), so the
+            // generic judged_court_case_count above isn't enough on its own.
+            DB::raw('(SELECT court_outcome FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.id DESC LIMIT 1) as latest_court_case_outcome'),
+            // Law Clerk's recorded return-to-Police for a WON case — the
+            // actual close-out trigger for that track (see determineCaseStatus()).
+            DB::raw('(SELECT returned_to_police_at FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL ORDER BY court_cases.id DESC LIMIT 1) as court_case_returned_to_police'),
+            DB::raw('(SELECT id FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.id DESC LIMIT 1) as latest_judged_court_case_id'),
+            // The AG's grounds-for-appeal decision on that same latest
+            // judged (and lost) court case.
+            DB::raw('(SELECT agr.ag_decision FROM appeal_grounds_reviews agr
+                WHERE agr.court_case_id = (
+                    SELECT id FROM court_cases
+                    WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL
+                    ORDER BY court_cases.id DESC LIMIT 1
+                ) AND agr.deleted_at IS NULL
+                ORDER BY agr.id DESC LIMIT 1) as latest_grounds_decision'),
         ]);
 
-    // 🔐 Role-based filtering: a plain cm.user (lawyer) can see only unassigned +
-    // self-assigned cases. cm.admin accounts (even if they also hold cm.user)
-    // always see every case.
-    if ($user->hasRole('cm.user') && !$user->hasRole('cm.admin')) {
+    // 🔐 Role-based filtering: a plain lawyer (user role) can see only unassigned +
+    // self-assigned cases. super_admin accounts (even if they also hold the
+    // user role) always see every case.
+    if ($user->hasRole('user') && !$user->hasRole('super_admin')) {
         $query->where(function ($q) use ($user) {
             $q->whereNull('cases.lawyer_id')
               ->orWhere('cases.lawyer_id', $user->id);
@@ -194,69 +217,112 @@ private function determineCaseStatus($row): string
         return $row->judged_appeal_count > 0 ? 'Judgment Delivered' : 'Appealed';
     }
 
+    // An appeal is now always DPP-filed-and-allocated in the same step (see
+    // AppealDetailController::store()), so appeal_count > 0 already implies
+    // an allocated lawyer — nothing extra to check there. What's new is the
+    // gap *before* DPP has filed it: the other party appealed OAG's win, or
+    // the AG found grounds to appeal OAG's loss.
     if ($row->flagged_appealed_court_case_count > 0) {
-        // The lawyer has flagged the court case as appealed, but no formal
-        // appeal_details record has been filed yet — treat it as still active
-        // rather than reporting the case as finished.
-        return 'Appealed';
+        return 'Appeal — Pending DPP Filing';
+    }
+
+    if ($row->latest_grounds_decision === 'grounds_exist') {
+        return 'Appeal — Pending DPP Filing';
     }
 
     if ($row->judged_court_case_count > 0) {
-        // A judgment being delivered doesn't finish the case on its own — the
-        // losing side can still appeal. Only report "Completed" once someone
-        // has confirmed via the "Not Appealed" checkbox that no appeal is
-        // coming; otherwise the case is still awaiting that decision.
-        return $row->confirmed_not_appealed_court_case_count > 0 ? 'Completed' : 'Judgment Delivered';
+        if ($row->latest_court_case_outcome === 'lose') {
+            // A loss needs the AG's grounds-for-appeal decision before it can
+            // be called finished — "no grounds" closes it out; "grounds
+            // exist" was already caught above; pending/unset just waits.
+            return $row->latest_grounds_decision === 'no_grounds' ? 'Completed' : 'Pending AG Grounds Review';
+        }
+
+        // A win (or a legacy row with no outcome recorded). Only report
+        // "Completed" once the Law Clerk has recorded the file's return to
+        // Police (see CourtCaseController::returnToPolice()) — matches the
+        // "Lawyer returns file to law clerk to return to police" / "Case
+        // closed by OAG" steps from the diagram this module was built from.
+        return $row->court_case_returned_to_police ? 'Completed' : 'Judgment Delivered';
     }
 
     if ($row->open_court_case_count > 0) {
         return 'Pending in Court';
     }
 
-    // A court case can now only be filed once the case has been dispatched
-    // (see AuthorizesCriminalCase::assertCaseIsDispatched()), so a dispatch
-    // with no court case yet is a genuine, brief in-between stage.
+    // A court case can now only be filed once the charge has been filed in
+    // Court by the Law Clerk (see AuthorizesCriminalCase::assertCaseIsDispatched()),
+    // so a filing with no court case yet is a genuine, brief in-between stage.
     if ($row->registry_dispatch_count > 0) {
-        return 'Dispatched';
+        return 'Charge Filed in Court';
+    }
+
+    // Once Registry/Law Clerk has recorded the case and returned the file to
+    // Police, that's the terminal state for the insufficient-evidence and
+    // Magistrate's Court tracks — checked before the AG-decision branches
+    // below since it's a more advanced stage than "AG approved, pending
+    // return to Police".
+    if (!empty($row->registry_recorded_at)) {
+        return $row->evidence_status === 'triable_magistrates_court'
+            ? 'Returned to Police for Magistrate\'s Court Prosecution'
+            : 'Closed — Insufficient Evidence';
     }
 
     if ($row->latest_ag_decision === 'approved') {
-        return 'AG Approved';
+        if ($row->evidence_status === 'insufficient_evidence') {
+            return 'AG Approved Closure — Pending Registry';
+        }
+
+        if ($row->evidence_status === 'triable_magistrates_court') {
+            return 'AG Approved Referral — Pending Law Clerk';
+        }
+
+        return 'Charge Signed — Pending Court Filing';
     }
 
     if ($row->latest_ag_decision === 'pending') {
-        return 'Submitted to AG';
+        return 'Awaiting AG Decision';
     }
 
     if ($row->latest_ag_decision === 'rejected') {
-        // Not a dead end — the case stays 'accepted' so the lawyer can revise
-        // and resubmit (AgReviewController::update()), same loop as an AG
-        // rejection in the source workflow doc.
-        return 'Returned for Revision';
+        // Not a dead end — the case stays 'accepted' and the brief goes back
+        // through DPP (who relays it to the lawyer, or re-finalizes and
+        // resubmits directly) rather than straight back to the lawyer.
+        return 'Returned by AG — Pending DPP';
     }
 
     if ($row->status === 'rejected') {
         return 'Rejected';
     }
 
+    // Legacy fallback: rows closed before this migration (which didn't
+    // backfill registry_recorded_at for already-closed cases) still show
+    // correctly via the older date_file_closed signal.
     if (!empty($row->date_file_closed)) {
-        // closure_decision is the newer, more specific signal (Step 8) — fall
-        // back to the generic label for older rows that predate it.
         return $row->closure_decision ? 'Closed — Insufficient Evidence' : 'Completed';
     }
 
+    // Legacy value — the new UI no longer offers "Returned to Police" as a
+    // lawyer-facing classification, but historical rows may still carry it.
     if ($row->evidence_status === 'returned_to_police') {
-        // Sent back to Police for further action — reopened as 'accepted'
-        // rather than closed (see CaseReviewController), so without this
-        // check it would otherwise fall through to "Reviewed" below.
         return 'Returned — Further Action Required';
     }
 
+    if ($row->dpp_status === 'returned_for_revision') {
+        return 'Returned by DPP for Revision';
+    }
+
+    if ($row->dpp_status === 'finalized') {
+        // Finalized but DPP hasn't submitted it to the AG yet — a brief,
+        // genuine in-between stage (Submit to AG is a separate DPP action).
+        return 'Finalized — Pending AG Submission';
+    }
+
     if ($row->status === 'accepted') {
-        // Mirrors the "Case Review" checkmark in the workflow dropdown: once a
-        // review has been submitted, the case has moved past plain "accepted"
-        // even though no court case exists yet.
-        return $row->reviewed_count > 0 ? 'Reviewed' : 'Under Review';
+        // Mirrors the "Case Review" checkmark in the workflow dropdown: once
+        // a brief has been submitted, the case has moved past plain
+        // "accepted" even though DPP/AG haven't acted on it yet.
+        return $row->reviewed_count > 0 ? 'Brief Submitted — Pending DPP Review' : 'Under Review';
     }
 
     if (in_array($row->status, ['allocated', 'reallocated'], true)) {

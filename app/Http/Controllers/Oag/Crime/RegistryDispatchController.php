@@ -64,7 +64,7 @@ class RegistryDispatchController extends Controller
 
     public function create($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->can('FileCourtCase:Case'), 403);
 
         $case = $this->criminalCaseRepository->getById($id);
         abort_if(!$case, 404);
@@ -85,10 +85,46 @@ class RegistryDispatchController extends Controller
         $data['created_by'] = auth()->id();
         $data['updated_by'] = null;
 
-        $this->registryDispatchRepository->create($data);
+        $dispatch = $this->registryDispatchRepository->create($data);
+
+        $this->notifyChargeFiledInCourt($case, $dispatch);
 
         return redirect()->route('crime.criminalCase.index')
-            ->with('success', 'Case dispatched to the High Court Registry.');
+            ->with('success', 'Charge filed in Court.');
+    }
+
+    /**
+     * Tells the AG who approved this case, the DPP who submitted it, and the
+     * lawyer it's allocated to that the Law Clerk has filed the signed
+     * charge in Court — the point where their attention naturally shifts to
+     * the case's Court Case record.
+     */
+    private function notifyChargeFiledInCourt($case, \App\Models\OAG\Crime\RegistryDispatch $dispatch): void
+    {
+        $agReview = $this->agReviewRepository->getLatestForCase($case->id);
+
+        $recipients = collect([
+            $agReview?->updatedBy,   // the AG who recorded the approval
+            $agReview?->submittedBy, // the DPP who submitted it to the AG
+            $case->lawyer,           // the allocated lawyer
+        ])->filter()->unique('id');
+
+        foreach ($recipients as $recipient) {
+            try {
+                $recipient->notify(new \App\Notifications\ChargeFiledInCourt($dispatch));
+            } catch (\Throwable $e) {
+                // Never let a mail failure (e.g. no SMTP server reachable)
+                // block the filing itself or stop the remaining recipients
+                // from being notified — via() already puts 'database' first
+                // so the in-app notification is saved before mail is even
+                // attempted, but this catches anything that still escapes.
+                \Illuminate\Support\Facades\Log::warning('Charge-filed-in-Court notification failed', [
+                    'recipient_id' => $recipient->id,
+                    'case_id' => $case->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     public function show($id)
@@ -143,16 +179,16 @@ class RegistryDispatchController extends Controller
 
     public function destroy($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->can('FileCourtCase:Case'), 403);
 
         $deleted = $this->registryDispatchRepository->deleteById($id);
 
         if (!$deleted) {
             return redirect()->route('crime.registry-dispatches.index')
-                ->with('error', 'Registry dispatch not found or could not be deleted.');
+                ->with('error', 'Court filing record not found or could not be deleted.');
         }
 
         return redirect()->route('crime.registry-dispatches.index')
-            ->with('success', 'Registry dispatch record deleted successfully.');
+            ->with('success', 'Court filing record deleted successfully.');
     }
 }

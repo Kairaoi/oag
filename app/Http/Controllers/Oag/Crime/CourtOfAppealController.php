@@ -38,7 +38,7 @@ class CourtOfAppealController extends Controller
 
     public function create($caseId = null)
     {
-        abort_unless(auth()->user()->hasRole('cm.user'), 403);
+        abort_unless(auth()->user()->can('RecordCourtOfAppeal:Case'), 403);
 
         if ($caseId) {
             $case = $this->criminalCaseRepository->getById($caseId);

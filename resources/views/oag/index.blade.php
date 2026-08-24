@@ -149,11 +149,6 @@
                             <i class="fas fa-user-injured me-2"></i>Victims
                         </a>
                     </li>
-                    <li class="nav-item" role="presentation">
-                        <a class="nav-link py-3 px-4 border-0" href="{{ route('crime.incident.index') }}" role="tab">
-                            <i class="fas fa-exclamation-triangle me-2"></i>Incidents
-                        </a>
-                    </li>
                     <li class="nav-item dropdown" role="presentation">
                         <a class="nav-link dropdown-toggle py-3 px-4 border-0" href="#" id="referenceDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <i class="fas fa-book me-2"></i>References
@@ -290,12 +285,6 @@
                                                 <a href="{{ route('crime.victim.create') }}" class="btn btn-outline-primary w-100 py-3">
                                                     <i class="fas fa-user-shield d-block mb-2"></i>
                                                     New Victim
-                                                </a>
-                                            </div>
-                                            <div class="col-6">
-                                                <a href="{{ route('crime.incident.create') }}" class="btn btn-outline-primary w-100 py-3">
-                                                    <i class="fas fa-exclamation-circle d-block mb-2"></i>
-                                                    New Incident
                                                 </a>
                                             </div>
                                         </div>

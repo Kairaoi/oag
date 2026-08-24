@@ -14,7 +14,10 @@ class AgReviewStoreRequest extends FormRequest
 
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.user'), 403);
+        // Submitting to the AG is a DPP action ("DPP submits file to
+        // Attorney-General") — DPP isn't restricted to cases assigned to
+        // them the way a lawyer is, so assertCanActOnCase doesn't apply.
+        abort_unless($this->user()->can('Review:Case'), 403);
 
         $case = app(CriminalCaseRepository::class)->getById($this->input('case_id'));
 
@@ -23,19 +26,21 @@ class AgReviewStoreRequest extends FormRequest
             return true;
         }
 
-        $this->assertCanActOnCase($case, $this->user());
         $this->assertCaseIsActionable($case);
 
-        // A case is only ready for AG submission once its Case Review found
-        // sufficient evidence — mirrors AgReviewController::assertReadyForAgReview(),
-        // duplicated here since that method is controller-private and this
-        // same rule also gates the GET create() form.
+        // A case is only ready for AG submission once its brief & charge has
+        // been classified (any of the 3 tracks) and finalized by DPP —
+        // mirrors AgReviewController::assertReadyForAgReview(), duplicated
+        // here since that method is controller-private and this same rule
+        // also gates the GET create() form.
         $review = app(CaseReviewRepository::class)->getReviewsByCaseId($case->id)->first();
         abort_unless(
-            $review && $review->evidence_status === 'sufficient_evidence',
+            $review && in_array($review->evidence_status, ['sufficient_evidence', 'insufficient_evidence', 'triable_magistrates_court'], true),
             403,
-            'This case must have a Case Review with sufficient evidence before it can be submitted to the AG.'
+            'This case must have a classified brief & charge before it can be submitted to the AG.'
         );
+
+        $this->assertBriefIsFinalized($review);
 
         abort_if(
             app(AgReviewRepository::class)->hasActiveSubmission($case->id),

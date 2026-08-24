@@ -10,14 +10,14 @@ class CaseReviewUpdateRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        // Reallocation is an admin-level action everywhere else in the app
+        // Reallocation is a DPP action everywhere else in the app
         // (CriminalCaseController::allocateLawyer/reallocateCase both require
-        // cm.admin) — enforced here too, before any side effects, so a
+        // Reallocate:Case) — enforced here too, before any side effects, so a
         // lawyer can't use this form to move a case to themselves or
         // someone else without approval. Every other action_type is
         // unrestricted here today, matching the original controller.
         if ($this->input('action_type') === 'reallocate') {
-            abort_unless($this->user()->hasRole('cm.admin'), 403, 'Only an administrator can reallocate a case.');
+            abort_unless($this->user()->can('Reallocate:Case'), 403, 'Only DPP can reallocate a case.');
         }
 
         return true;
@@ -30,16 +30,16 @@ class CaseReviewUpdateRequest extends FormRequest
     {
         return [
             'case_id' => 'required|exists:cases,id',
-            'evidence_status' => 'required|in:pending_review,sufficient_evidence,insufficient_evidence,returned_to_police',
+            'evidence_status' => 'required|in:pending_review,sufficient_evidence,insufficient_evidence,triable_magistrates_court',
             'review_date' => 'required|date',
-            'reason_for_closure_id' => 'required_if:evidence_status,insufficient_evidence,returned_to_police|exists:reasons_for_closure,id|nullable',
+            'reason_for_closure_id' => 'required_if:evidence_status,insufficient_evidence|exists:reasons_for_closure,id|nullable',
             'closure_decision' => 'required_if:evidence_status,insufficient_evidence|nullable|in:nfa,nolle_prosequi',
             'offences' => 'required_if:evidence_status,sufficient_evidence|nullable|array',
             'offences.*.offence_name' => 'required_with:offences.*.category_id|nullable|string|max:255',
             'offences.*.category_id' => 'required_with:offences.*.offence_name|nullable|exists:offence_categories,id',
             'offences.*.domestic_violence' => 'nullable|boolean',
             'action_type' => 'nullable|in:review,reallocate,update_court_info',
-            'new_lawyer_id' => ['required_if:action_type,reallocate', 'nullable', 'exists:users,id', new \App\Rules\UserHasRole('cm.user')],
+            'new_lawyer_id' => ['required_if:action_type,reallocate', 'nullable', 'exists:users,id', new \App\Rules\UserHasRole('user')],
             'reallocation_reason' => 'required_if:action_type,reallocate|nullable|string',
         ];
     }

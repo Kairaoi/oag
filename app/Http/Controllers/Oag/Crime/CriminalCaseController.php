@@ -874,7 +874,11 @@ public function allocateLawyer(\App\Http\Requests\Oag\Crime\CriminalCaseAllocate
 
         // Update the case regardless
         $updateData = [
-            'reallocation_reason' => $validated['reallocation_reason'],
+            // reallocation_reason is optional — $validated omits the key
+            // entirely when it wasn't submitted, so accessing it directly
+            // threw "Undefined array key" and made every allocation with no
+            // reason silently fail (caught below and shown as a generic error).
+            'reallocation_reason' => $validated['reallocation_reason'] ?? null,
             'reallocation_date' => $validated['reallocation_date'],
             'lawyer_id' => $request->to_lawyer_id,
             'status' => $isReallocation ? 'reallocated' : 'allocated',

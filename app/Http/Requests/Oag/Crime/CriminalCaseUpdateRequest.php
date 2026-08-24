@@ -40,7 +40,7 @@ class CriminalCaseUpdateRequest extends FormRequest
             'date_of_incident'      => 'nullable|date',
             'date_file_closed'      => 'nullable|date',
             'reason_for_closure_id' => 'nullable|exists:reasons_for_closure,id',
-            'lawyer_id'             => ['required', 'exists:users,id', new \App\Rules\UserHasRole('cm.user')],
+            'lawyer_id'             => ['required', 'exists:users,id', new \App\Rules\UserHasRole('user')],
             'island_id'             => 'required|exists:islands,id',
             'court_case_number'     => 'nullable|string|max:255',
         ];

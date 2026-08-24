@@ -29,6 +29,14 @@ class CaseReview extends Model
         'date_file_closed',   // Add this field
         'reason_for_closure_id', // Add this field
         'closure_decision',
+        'dpp_status',
+        'dpp_comments',
+        'dpp_reviewed_by',
+        'dpp_reviewed_at',
+        'registry_recorded_at',
+        'registry_recorded_by',
+        'returned_to_police_at',
+        'returned_to_police_by',
     ];
     /**
      * Default relationships to prevent N+1 queries.
@@ -56,6 +64,21 @@ class CaseReview extends Model
     public function updatedBy()
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function dppReviewedBy()
+    {
+        return $this->belongsTo(User::class, 'dpp_reviewed_by');
+    }
+
+    public function registryRecordedBy()
+    {
+        return $this->belongsTo(User::class, 'registry_recorded_by');
+    }
+
+    public function returnedToPoliceBy()
+    {
+        return $this->belongsTo(User::class, 'returned_to_police_by');
     }
 
     /**

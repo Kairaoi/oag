@@ -99,6 +99,6 @@ class UserRepository extends CustomBaseRepository
      */
     public function pluck(): \Illuminate\Support\Collection
     {
-        return $this->getModelInstance()->role('cm.user')->pluck('name', 'id');
+        return $this->getModelInstance()->role('user')->pluck('name', 'id');
     }
 }

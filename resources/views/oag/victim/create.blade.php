@@ -91,31 +91,12 @@
             @error('gender') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
         </div>
 
-        <!-- Age -->
-        <div class="form-group">
-            <label for="age" class="text-white">Age</label>
-            <input type="text" class="form-control @error('age') is-invalid @enderror" id="age" name="age" value="{{ old('age') }}" required>
-            @error('age') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
-        </div>
-
         <!-- DOB -->
         <div class="form-group">
             <label for="date_of_birth" class="text-white">Date of Birth</label>
             <input type="date" class="form-control @error('date_of_birth') is-invalid @enderror" id="date_of_birth" name="date_of_birth" value="{{ old('date_of_birth') }}" required>
+            <small class="text-white-50">Age and age group are calculated automatically from this.</small>
             @error('date_of_birth') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
-        </div>
-
-        <!-- Age Group -->
-        <div class="form-group">
-            <label for="age_group" class="text-white">Age Group</label>
-            <select class="form-control @error('age_group') is-invalid @enderror" id="age_group" name="age_group">
-                <option value="">Select age group</option>
-                <option value="Under 13" {{ old('age_group') == 'Under 13' ? 'selected' : '' }}>Under 13</option>
-                <option value="Under 15" {{ old('age_group') == 'Under 15' ? 'selected' : '' }}>Under 15</option>
-                <option value="Under 18" {{ old('age_group') == 'Under 18' ? 'selected' : '' }}>Under 18</option>
-                <option value="Above 18" {{ old('age_group') == 'Above 18' ? 'selected' : '' }}>Above 18</option>
-            </select>
-            @error('age_group') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
         </div>
 
         <!-- Submit -->

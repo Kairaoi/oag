@@ -13,7 +13,7 @@ class CaseReviewStoreRequest extends FormRequest
 
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.user'), 403);
+        abort_unless($this->user()->hasRole('user'), 403);
 
         $case = app(CriminalCaseRepository::class)->getById($this->input('case_id'));
 
@@ -36,9 +36,9 @@ class CaseReviewStoreRequest extends FormRequest
     {
         return [
             'case_id' => 'required|exists:cases,id',
-            'evidence_status' => 'required|in:pending_review,sufficient_evidence,insufficient_evidence,returned_to_police',
+            'evidence_status' => 'required|in:pending_review,sufficient_evidence,insufficient_evidence,triable_magistrates_court',
             'review_date' => 'required|date',
-            'reason_for_closure_id' => 'required_if:evidence_status,insufficient_evidence,returned_to_police|nullable|exists:reasons_for_closure,id',
+            'reason_for_closure_id' => 'required_if:evidence_status,insufficient_evidence|nullable|exists:reasons_for_closure,id',
             'closure_decision' => 'required_if:evidence_status,insufficient_evidence|nullable|in:nfa,nolle_prosequi',
             'offences' => 'required_if:evidence_status,sufficient_evidence|nullable|array',
             'offences.*.offence_name' => 'required_with:offences.*.category_id|nullable|string|max:255',

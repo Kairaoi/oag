@@ -61,6 +61,8 @@ class CourtCase extends Model
         'verdict',
         'decision_principle_established',
         'is_appealed',
+        'returned_to_police_at',
+        'returned_to_police_by',
         'created_by',
         'updated_by',
     ];
@@ -75,6 +77,7 @@ class CourtCase extends Model
 
         'judgment_delivered_date' => 'date',
         'is_appealed' => 'boolean',
+        'returned_to_police_at' => 'datetime',
     ];
 
     /**

@@ -50,6 +50,20 @@
             @enderror
         </div>
 
+        <!-- Allocated Lawyer -->
+        <div class="form-group">
+            <label for="allocated_to" class="text-white">Allocate To</label>
+            <select id="allocated_to" name="allocated_to" class="form-control @error('allocated_to') is-invalid @enderror" required>
+                <option value="">-- Select Lawyer --</option>
+                @foreach($lawyers as $id => $name)
+                    <option value="{{ $id }}" {{ old('allocated_to') == $id ? 'selected' : '' }}>{{ $name }}</option>
+                @endforeach
+            </select>
+            @error('allocated_to')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
+        </div>
+
         <!-- High Court Case Number -->
         <div class="form-group">
             <label for="high_court_case_number" class="text-white">High Court Case Number</label>

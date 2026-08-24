@@ -8,7 +8,7 @@ class AgReviewUpdateRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.ag'), 403);
+        abort_unless($this->user()->can('DecideAgReview:Case'), 403);
 
         return true;
     }

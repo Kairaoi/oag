@@ -89,6 +89,10 @@ class AccusedController extends Controller
  */
 public function store(Request $request)
 {
+    // Part of the case-registration intake wizard — Registrar-only, same
+    // gate as creating the case itself.
+    abort_unless(auth()->user()->can('Create:Case'), 403);
+
     \Log::info('Store method called');
     \Log::info($request->all());
 
@@ -105,7 +109,6 @@ public function store(Request $request)
         'last_name'     => 'required|string|max:255',
         'gender'        => 'required|in:Male,Female,Other',
         'date_of_birth' => 'required|date',
-        'age'           => 'required|string|max:3',
         'address'       => 'nullable|string',
         'contact'       => 'nullable|string|max:255',
         'phone'         => 'nullable|string|max:20',
@@ -113,6 +116,11 @@ public function store(Request $request)
         'created_by'    => 'required|exists:users,id',
         'updated_by'    => 'nullable|exists:users,id',
     ]);
+
+    // Age is derived from date_of_birth rather than typed in — it changes
+    // every birthday, so a manually-entered value inevitably drifts out of
+    // sync with the actual date of birth.
+    $data['age'] = (string) \Carbon\Carbon::parse($data['date_of_birth'])->age;
 
     \Log::info('Validated Data:', $data);
 
@@ -238,7 +246,10 @@ public function update(Request $request, $id)
     ]);
     
     \Log::info('Validated update data:', $data);
-    
+
+    // Keep age in sync in case date_of_birth was changed.
+    $data['age'] = (string) \Carbon\Carbon::parse($data['date_of_birth'])->age;
+
     // Set updated_by to current user
     $data['updated_by'] = auth()->id();
     

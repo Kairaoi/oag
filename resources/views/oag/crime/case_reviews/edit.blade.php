@@ -59,8 +59,8 @@
             <select class="form-control @error('evidence_status') is-invalid @enderror" id="evidence_status" name="evidence_status" required>
                 <option value="pending_review" {{ old('evidence_status', $caseReview->evidence_status) == 'pending_review' ? 'selected' : '' }}>Pending Review</option>
                 <option value="sufficient_evidence" {{ old('evidence_status', $caseReview->evidence_status) == 'sufficient_evidence' ? 'selected' : '' }}>Sufficient Evidence</option>
-                <option value="insufficient_evidence" {{ old('evidence_status', $caseReview->evidence_status) == 'insufficient_evidence' ? 'selected' : '' }}>Insufficient Evidence</option>
-                <option value="returned_to_police" {{ old('evidence_status', $caseReview->evidence_status) == 'returned_to_police' ? 'selected' : '' }}>Returned to Police</option>
+                <option value="insufficient_evidence" {{ old('evidence_status', $caseReview->evidence_status) == 'insufficient_evidence' ? 'selected' : '' }}>Insufficient Evidence &mdash; Recommend Closure</option>
+                <option value="triable_magistrates_court" {{ old('evidence_status', $caseReview->evidence_status) == 'triable_magistrates_court' ? 'selected' : '' }}>Triable in Magistrate's Court</option>
             </select>
             @error('evidence_status')
                 <span class="invalid-feedback" role="alert">
@@ -249,16 +249,17 @@
                 courtInfoContainer.style.display = 'none';
             }
 
-            // Toggle Reason for Closure/Return Fields based on Evidence Status
-            if (evidenceStatus === 'insufficient_evidence' || evidenceStatus === 'returned_to_police') {
+            // Toggle Reason for Closure Fields based on Evidence Status
+            if (evidenceStatus === 'insufficient_evidence') {
                 reasonForClosureContainer.style.display = 'block';
-                reasonForClosureLabel.innerText = evidenceStatus === 'insufficient_evidence' ? 'Reason for Closure' : 'Reason for Return';
+                reasonForClosureLabel.innerText = 'Reason for Closure';
             } else {
                 reasonForClosureContainer.style.display = 'none';
             }
 
-            // Closure Decision only applies to an actual closure (insufficient
-            // evidence) — "returned_to_police" reopens the case instead.
+            // Closure Decision only applies to an actual closure recommendation
+            // (insufficient evidence) — finalized once the AG approves it and
+            // Registry records the closure.
             closureDecisionContainer.style.display = evidenceStatus === 'insufficient_evidence' ? 'block' : 'none';
 
             // Toggle Offences Fields based on Evidence Status

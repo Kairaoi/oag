@@ -8,7 +8,7 @@ class CriminalCaseReallocateRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.admin'), 403, 'Unauthorized action.');
+        abort_unless($this->user()->can('Reallocate:Case'), 403, 'Unauthorized action.');
 
         return true;
     }
@@ -16,7 +16,7 @@ class CriminalCaseReallocateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'to_lawyer_id' => ['required', 'exists:users,id', new \App\Rules\UserHasRole('cm.user')],
+            'to_lawyer_id' => ['required', 'exists:users,id', new \App\Rules\UserHasRole('user')],
             'reallocation_reason' => 'required|string',
             'reallocation_date' => 'required|date',
         ];

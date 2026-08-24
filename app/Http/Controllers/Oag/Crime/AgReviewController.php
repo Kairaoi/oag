@@ -41,17 +41,20 @@ class AgReviewController extends Controller
     }
 
     /**
-     * A case is only ready for AG submission once its Case Review found
-     * sufficient evidence — mirrors the "Case Review" gate on Court Case.
+     * A case is only ready for AG submission once its brief & charge has
+     * been classified (any of the 3 tracks) and finalized by DPP — mirrors
+     * the "Case Review" gate on Court Case, extended for the DPP gate.
      */
     private function assertReadyForAgReview($case): void
     {
         $review = $this->caseReviewRepository->getReviewsByCaseId($case->id)->first();
         abort_unless(
-            $review && $review->evidence_status === 'sufficient_evidence',
+            $review && in_array($review->evidence_status, ['sufficient_evidence', 'insufficient_evidence', 'triable_magistrates_court'], true),
             403,
-            'This case must have a Case Review with sufficient evidence before it can be submitted to the AG.'
+            'This case must have a classified brief & charge before it can be submitted to the AG.'
         );
+
+        $this->assertBriefIsFinalized($review);
 
         abort_if(
             $this->agReviewRepository->hasActiveSubmission($case->id),
@@ -62,11 +65,10 @@ class AgReviewController extends Controller
 
     public function create($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.user'), 403);
+        abort_unless(auth()->user()->can('Review:Case'), 403);
 
         $case = $this->criminalCaseRepository->getById($id);
         abort_if(!$case, 404);
-        $this->assertCanActOnCase($case, auth()->user());
         $this->assertCaseIsActionable($case);
         $this->assertReadyForAgReview($case);
 
@@ -101,7 +103,7 @@ class AgReviewController extends Controller
 
     public function edit($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.ag'), 403);
+        abort_unless(auth()->user()->can('DecideAgReview:Case'), 403);
 
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
@@ -132,11 +134,29 @@ class AgReviewController extends Controller
 
         $this->agReviewRepository->update($id, $data);
 
-        // A rejection is not a dead end — the case stays 'accepted' so the
-        // same lawyer can revise their Case Review / evidence and resubmit
-        // (a fresh ag_reviews row), matching the "revision loop" the AG
-        // review step is designed around. Approval needs no case-status
-        // change here; Registry Dispatch reads the latest approved decision.
+        // A rejection ("AG has comments") is not a dead end — the case
+        // stays 'accepted' and the brief goes back through DPP (who relays
+        // it to the lawyer, or re-finalizes and resubmits directly) rather
+        // than back to the lawyer immediately. Approval needs no
+        // case-status change here; Court Filing reads the latest approved
+        // decision.
+        if ($data['ag_decision'] === 'rejected') {
+            $review = $this->caseReviewRepository->getReviewsByCaseId($agReview->case_id)->first();
+
+            if ($review) {
+                $reviewUpdate = ['dpp_status' => 'pending'];
+
+                // The AG disapproving an insufficient-evidence closure
+                // recommendation redirects the case into the sufficient
+                // evidence / prosecution track, rather than being its own
+                // dead end.
+                if ($review->evidence_status === 'insufficient_evidence') {
+                    $reviewUpdate['evidence_status'] = 'sufficient_evidence';
+                }
+
+                $this->caseReviewRepository->update($review->id, $reviewUpdate);
+            }
+        }
 
         return redirect()->route('crime.ag-reviews.index')
             ->with('success', 'AG decision recorded.');

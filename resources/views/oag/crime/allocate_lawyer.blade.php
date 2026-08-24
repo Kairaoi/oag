@@ -23,10 +23,40 @@
                 <div class="col-md-6">
                     <p><strong>Police Case File Number:</strong> {{ $criminalCase->case_file_number }}</p>
                     <p><strong>Case Name:</strong> {{ $criminalCase->case_name }}</p>
+                    <p><strong>Island:</strong> {{ $criminalCase->island->island_name ?? 'N/A' }}</p>
                 </div>
                 <div class="col-md-6">
                     <p><strong>Date File Received:</strong> {{ $criminalCase->date_file_received }}</p>
                     <p><strong>Status:</strong> {{ ucfirst($criminalCase->status ?? 'New') }}</p>
+                    <p><strong>Currently Allocated Lawyer:</strong> {{ $criminalCase->lawyer->name ?? 'Unallocated' }}</p>
+                </div>
+                <div class="col-md-6">
+                    <p class="mb-1"><strong>Accused:</strong></p>
+                    <p>{{ $criminalCase->accused->map(fn($a) => "{$a->first_name} {$a->last_name}")->implode(', ') ?: 'None recorded' }}</p>
+                </div>
+                <div class="col-md-6">
+                    <p class="mb-1"><strong>Victims:</strong></p>
+                    <p>{{ $criminalCase->victims->map(fn($v) => "{$v->first_name} {$v->last_name}")->implode(', ') ?: 'None recorded' }}</p>
+                </div>
+                <div class="col-12">
+                    <p class="mb-1"><strong>Offences Charged:</strong></p>
+                    @if($criminalCase->offences->isEmpty())
+                        <p>None recorded</p>
+                    @else
+                        <ul class="mb-0">
+                            @foreach($criminalCase->offences as $offence)
+                                <li>
+                                    {{ $offence->offence_name }}
+                                    @if($offence->pivot->category_id)
+                                        &mdash; {{ optional(\App\Models\OAG\Crime\OffenceCategory::find($offence->pivot->category_id))->category_name }}
+                                    @endif
+                                    @if($offence->pivot->is_domestic_violence)
+                                        <span class="badge badge-danger">Domestic Violence</span>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                 </div>
             </div>
         </div>

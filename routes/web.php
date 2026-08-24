@@ -19,6 +19,7 @@ use App\Http\Controllers\Oag\Crime\CourtCaseController;
 use App\Http\Controllers\Oag\Crime\AppealDetailController;
 use App\Http\Controllers\Oag\Crime\AgReviewController;
 use App\Http\Controllers\Oag\Crime\RegistryDispatchController;
+use App\Http\Controllers\Oag\Crime\AppealGroundsReviewController;
 
 
 use App\Http\Controllers\Oag\Civil\CivilBoardController;
@@ -49,6 +50,12 @@ Auth::routes();
 
 Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
 
+Route::middleware(['auth'])->group(function () {
+    Route::get('notifications', [App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/{id}/read', [App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::post('notifications/read-all', [App\Http\Controllers\NotificationController::class, 'markAllAsRead'])->name('notifications.readAll');
+});
+
 
 Route::group([
     'as' => 'crime.',
@@ -69,6 +76,14 @@ Route::post('CaseReview/store', [CaseReviewController::class, 'store'])->name('C
 
 // You can also use a resource route if you want to handle all the standard actions:
 Route::resource('CaseReview', CaseReviewController::class)->except(['create', 'store']);
+
+    // DPP finalize / return-for-revision gate on the brief & charge.
+    Route::get('CaseReview/{id}/dpp-finalize', [CaseReviewController::class, 'dppFinalizeForm'])->name('CaseReview.dppFinalizeForm');
+    Route::post('CaseReview/{id}/dpp-finalize', [CaseReviewController::class, 'dppFinalize'])->name('CaseReview.dppFinalize');
+
+    // Shared "record and return the file to Police" ending for the
+    // insufficient-evidence (Registry) and Magistrate's Court (Law Clerk) tracks.
+    Route::post('CaseReview/{id}/return-to-police', [CaseReviewController::class, 'returnToPolice'])->name('CaseReview.returnToPolice');
 
     Route::get('crime/criminalCase/{id}/createAccused', [App\Http\Controllers\Oag\Crime\CriminalCaseController::class, 'createAccused'])
     ->name('criminalCase.createAccused');
@@ -110,8 +125,11 @@ Route::resource('CaseReview', CaseReviewController::class)->except(['create', 's
     Route::match(['get', 'post'], 'appeal/datatables', [AppealDetailController::class, 'getDataTables'])->name('appeal.datatables');
     Route::resource('appeal', AppealDetailController::class);
 
-    Route::match(['get', 'post'], 'incident/datatables', [IncidentController::class, 'getDataTables'])->name('incident.datatables');
-    Route::resource('incident', IncidentController::class);
+    // Incidents have no standalone list/edit page — they're only ever
+    // created as part of the case intake wizard (see criminalCase.createIncident
+    // above, which calls IncidentController::createForCase()), so only the
+    // store endpoint that wizard form posts to is routed.
+    Route::post('incident', [IncidentController::class, 'store'])->name('incident.store');
 
     // 🔍 Reports
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
@@ -139,8 +157,13 @@ Route::resource('court-hearings', CourtHearingController::class);
 Route::match(['get', 'post'], 'court-cases/datatables', [CourtCaseController::class, 'getDataTables'])->name('court-cases.datatables');
 Route::get('CourtCase/{id}/create', [CourtCaseController::class, 'create'])->name('CourtCase.create');
 
-// Court Case CRUD routes
-Route::resource('court-cases',CourtCaseController::class);
+// Court Case CRUD routes — 'create' is excluded: a court case is always
+// created in the context of a specific case via CourtCase.create above
+// (CourtCaseController::create() requires that $id), so the resource's
+// unscoped GET court-cases/create has no valid way to work.
+Route::resource('court-cases', CourtCaseController::class)->except(['create']);
+Route::post('court-cases/{id}/return-to-police', [CourtCaseController::class, 'returnToPolice'])
+    ->name('court-cases.returnToPolice');
 
 // AG Review routes
 Route::match(['get', 'post'], 'ag-reviews/datatables', [AgReviewController::class, 'getDataTables'])->name('ag-reviews.datatables');
@@ -162,6 +185,11 @@ Route::match(['get', 'post'], 'courtOfAppeal/datatables', [\App\Http\Controllers
     ->name('courtOfAppeal.datatables');
 
 Route::resource('courtOfAppeal', \App\Http\Controllers\Oag\Crime\CourtOfAppealController::class)->except(['create']);
+
+// Appeal Grounds Review Routes (AG's "grounds to appeal a loss" decision)
+Route::match(['get', 'post'], 'appeal-grounds-reviews/datatables', [AppealGroundsReviewController::class, 'getDataTables'])->name('appeal-grounds-reviews.datatables');
+Route::get('appeal-grounds-reviews/{courtCaseId}/create', [AppealGroundsReviewController::class, 'create'])->name('appeal-grounds-reviews.create');
+Route::resource('appeal-grounds-reviews', AppealGroundsReviewController::class)->only(['index', 'store', 'show']);
 
 
 });

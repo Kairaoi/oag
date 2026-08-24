@@ -6,8 +6,10 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb mb-4">
             <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('crime.incident.index') }}">crime.s</a></li>
-            <li class="breadcrumb-item active" aria-current="page">Create New Incident</li>
+            @if(isset($selected_case_id) && $selected_case_id)
+                <li class="breadcrumb-item"><a href="{{ route('crime.criminalCase.show', $selected_case_id) }}">Case</a></li>
+            @endif
+            <li class="breadcrumb-item active" aria-current="page">Add Incident</li>
         </ol>
     </nav>
 

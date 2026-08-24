@@ -7,12 +7,12 @@ use Illuminate\Foundation\Http\FormRequest;
 class CriminalCaseStoreRequest extends FormRequest
 {
     /**
-     * Case creation has no role gate today — any authenticated user may
-     * register a new case file.
+     * Registrar is the only one who creates a case — closes a gap where
+     * this previously had no role gate at all.
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->can('Create:Case');
     }
 
     /**
@@ -27,7 +27,7 @@ class CriminalCaseStoreRequest extends FormRequest
             'date_of_incident'      => 'nullable|date',
             'date_file_closed'      => 'nullable|date',
             'reason_for_closure_id' => 'nullable|exists:reasons_for_closure,id',
-            'lawyer_id'             => ['nullable', 'exists:users,id', new \App\Rules\UserHasRole('cm.user')],
+            'lawyer_id'             => ['nullable', 'exists:users,id', new \App\Rules\UserHasRole('user')],
             'island_id'             => 'required|exists:islands,id',
             'court_case_number'     => 'nullable|string|max:255',
         ];

@@ -209,12 +209,6 @@ Breadcrumbs::for('crime.appeal.edit', function (BreadcrumbTrail $trail, $appeal)
     $trail->push('Edit Appeal');
 });
 
-// Incidents
-Breadcrumbs::for('crime.incident.index', function (BreadcrumbTrail $trail) {
-    $trail->parent('crime.boards.index');
-    $trail->push('Incidents', route('crime.incident.index'));
-});
-
 // Closure Reasons
 Breadcrumbs::for('crime.reason.index', function (BreadcrumbTrail $trail) {
     $trail->parent('crime.boards.index');
@@ -308,6 +302,28 @@ Breadcrumbs::for('crime.registry-dispatches.show', function (BreadcrumbTrail $tr
 Breadcrumbs::for('crime.registry-dispatches.certificate', function (BreadcrumbTrail $trail, $id) {
     $trail->parent('crime.registry-dispatches.index');
     $trail->push('Dispatch Certificate');
+});
+
+// DPP Finalize
+Breadcrumbs::for('crime.CaseReview.dppFinalizeForm', function (BreadcrumbTrail $trail, $id) {
+    $trail->parent('crime.CaseReview.index');
+    $trail->push('DPP Review');
+});
+
+// Appeal Grounds Reviews
+Breadcrumbs::for('crime.appeal-grounds-reviews.index', function (BreadcrumbTrail $trail) {
+    $trail->parent('crime.boards.index');
+    $trail->push('Appeal Grounds Reviews', route('crime.appeal-grounds-reviews.index'));
+});
+
+Breadcrumbs::for('crime.appeal-grounds-reviews.create', function (BreadcrumbTrail $trail, $courtCaseId) {
+    $trail->parent('crime.appeal-grounds-reviews.index');
+    $trail->push('Grounds for Appeal');
+});
+
+Breadcrumbs::for('crime.appeal-grounds-reviews.show', function (BreadcrumbTrail $trail, $review) {
+    $trail->parent('crime.appeal-grounds-reviews.index');
+    $trail->push('Grounds for Appeal Details');
 });
 
 // Reports

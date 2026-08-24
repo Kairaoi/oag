@@ -2,18 +2,31 @@
 
 namespace App\Http\Requests\Oag\Crime;
 
+use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
+use App\Repositories\Oag\Crime\AppealDetailRepository;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class AppealDetailUpdateRequest extends FormRequest
 {
+    use AuthorizesCriminalCase;
+
     /**
-     * Closing a pre-existing gap — edit/update had no role check at all
-     * (create/store already required cm.user).
+     * Only the lawyer DPP allocated this appeal to (or super_admin/dpp) may
+     * work on it — closing a pre-existing gap where edit/update had no role
+     * check at all.
      */
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.user'), 403);
+        abort_unless($this->user()->hasRole('user') || $this->user()->hasRole('dpp') || $this->user()->hasRole('super_admin'), 403);
+
+        $appeal = app(AppealDetailRepository::class)->getById($this->route('appeal'));
+
+        if (!$appeal) {
+            return true;
+        }
+
+        $this->assertAppealIsAllocated($appeal, $this->user());
 
         return true;
     }
