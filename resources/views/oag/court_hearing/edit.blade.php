@@ -1,142 +1,129 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('court-hearings.index') }}">Court Hearings</a></li>
-            <li class="breadcrumb-item active" aria-current="page">DataTable</li>
+            <li class="breadcrumb-item"><a href="{{ route('crime.court-hearings.index') }}">Court Hearings</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Edit</li>
         </ol>
     </nav>
 
     <!-- Heading -->
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
-        Court Hearings DataTable
+    <h2 class="page-heading mb-4">
+        Edit Court Hearing
     </h2>
 
-    <!-- Create New Hearing Button -->
-    <div class="text-center mb-3">
-        <a href="{{ route('court-hearings.create') }}" class="btn btn-lg px-5" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s;">
-            Create New Hearing
-        </a>
-    </div>
+    <!-- Form -->
+    <form action="{{ route('crime.court-hearings.update', $hearing->id) }}" method="POST" class="p-4 shadow-lg rounded page-card">
+        @csrf
+        @method('PUT')
 
-    <!-- DataTables Table -->
-    <div class="table-responsive shadow-lg rounded-3 overflow-hidden" style="background: linear-gradient(145deg, #f1f1f1, #ffffff); border: 2px solid #007bff; border-radius: 20px;">
-        <table class="table table-striped table-hover" id="hearing-table" style="border-collapse: separate; border-spacing: 0; border-radius: 20px; overflow: hidden;">
-            <thead class="thead-dark" style="background: #343a40; color: #f8f9fa; text-transform: uppercase; letter-spacing: 1px;">
-                <tr>
-                    <th>ID</th>
-                    <th>Case Number</th>
-                    <th>Hearing Date</th>
-                    <th>Hearing Type</th>
-                    <th>Verdict</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                <!-- Data will be inserted here by DataTables -->
-            </tbody>
-        </table>
-    </div>
+        <!-- Case Selection -->
+        <div class="mb-3">
+            <label for="case_id" class="form-label">Case</label>
+            <select name="case_id" id="case_id" class="form-control @error('case_id') is-invalid @enderror" required>
+                <option value="">Select Case</option>
+                @foreach($cases as $id => $case)
+                    <option value="{{ $id }}" {{ old('case_id', $hearing->case_id) == $id ? 'selected' : '' }}>{{ $case }}</option>
+                @endforeach
+            </select>
+            @error('case_id')
+                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+            @enderror
+        </div>
+
+        <!-- Hearing Date -->
+        <div class="mb-3">
+            <label for="hearing_date" class="form-label">Hearing Date</label>
+            <input type="date" name="hearing_date" id="hearing_date" class="form-control @error('hearing_date') is-invalid @enderror" value="{{ old('hearing_date', $hearing->hearing_date ? \Carbon\Carbon::parse($hearing->hearing_date)->format('Y-m-d') : '') }}" required>
+            @error('hearing_date')
+                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+            @enderror
+        </div>
+
+        <!-- Hearing Type -->
+        <div class="mb-3">
+            <label for="hearing_type" class="form-label">Hearing Type</label>
+            <input type="text" name="hearing_type" id="hearing_type" class="form-control @error('hearing_type') is-invalid @enderror" value="{{ old('hearing_type', $hearing->hearing_type) }}" required>
+            @error('hearing_type')
+                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+            @enderror
+        </div>
+
+        <!-- Hearing Notes -->
+        <div class="mb-3">
+            <label for="hearing_notes" class="form-label">Hearing Notes</label>
+            <textarea name="hearing_notes" id="hearing_notes" class="form-control @error('hearing_notes') is-invalid @enderror">{{ old('hearing_notes', $hearing->hearing_notes) }}</textarea>
+            @error('hearing_notes')
+                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+            @enderror
+        </div>
+
+        <!-- Is Completed -->
+        <div class="mb-3">
+            <label for="is_completed" class="form-label">Is Completed?</label>
+            <select name="is_completed" id="is_completed" class="form-control">
+                <option value="0" {{ (int) old('is_completed', $hearing->is_completed) === 0 ? 'selected' : '' }}>No</option>
+                <option value="1" {{ (int) old('is_completed', $hearing->is_completed) === 1 ? 'selected' : '' }}>Yes</option>
+            </select>
+        </div>
+
+        <!-- Has Verdict -->
+        <div class="mb-3">
+            <label for="has_verdict" class="form-label">Has Verdict?</label>
+            <select name="has_verdict" id="has_verdict" class="form-control">
+                <option value="0" {{ (int) old('has_verdict', $hearing->has_verdict) === 0 ? 'selected' : '' }}>No</option>
+                <option value="1" {{ (int) old('has_verdict', $hearing->has_verdict) === 1 ? 'selected' : '' }}>Yes</option>
+            </select>
+        </div>
+
+        <!-- Verdict -->
+        <div class="mb-3">
+            <label for="verdict" class="form-label">Verdict</label>
+            <select name="verdict" id="verdict" class="form-control @error('verdict') is-invalid @enderror">
+                <option value="">Select Verdict</option>
+                @foreach(['guilty' => 'Guilty', 'not_guilty' => 'Not Guilty', 'dismissed' => 'Dismissed', 'withdrawn' => 'Withdrawn', 'other' => 'Other'] as $value => $label)
+                    <option value="{{ $value }}" {{ old('verdict', $hearing->verdict) === $value ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
+            </select>
+            @error('verdict')
+                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+            @enderror
+        </div>
+
+        <!-- Verdict Details -->
+        <div class="mb-3">
+            <label for="verdict_details" class="form-label">Verdict Details</label>
+            <textarea name="verdict_details" id="verdict_details" class="form-control @error('verdict_details') is-invalid @enderror">{{ old('verdict_details', $hearing->verdict_details) }}</textarea>
+            @error('verdict_details')
+                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+            @enderror
+        </div>
+
+        <!-- Verdict Date -->
+        <div class="mb-3">
+            <label for="verdict_date" class="form-label">Verdict Date</label>
+            <input type="date" name="verdict_date" id="verdict_date" class="form-control @error('verdict_date') is-invalid @enderror" value="{{ old('verdict_date', $hearing->verdict_date ? \Carbon\Carbon::parse($hearing->verdict_date)->format('Y-m-d') : '') }}">
+            @error('verdict_date')
+                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+            @enderror
+        </div>
+
+        <!-- Sentencing Details -->
+        <div class="mb-3">
+            <label for="sentencing_details" class="form-label">Sentencing Details</label>
+            <textarea name="sentencing_details" id="sentencing_details" class="form-control @error('sentencing_details') is-invalid @enderror">{{ old('sentencing_details', $hearing->sentencing_details) }}</textarea>
+            @error('sentencing_details')
+                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+            @enderror
+        </div>
+
+        <button type="submit" class="btn btn-action">Update Hearing</button>
+        <a href="{{ route('crime.court-hearings.index') }}" class="btn btn-outline-secondary">Cancel</a>
+    </form>
 </div>
-
-@push('scripts')
-<!-- jQuery -->
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<!-- DataTables JS -->
-<script src="https://cdn.datatables.net/1.10.25/js/jquery.dataTables.min.js"></script>
-<!-- DataTables Buttons JS -->
-<script src="https://cdn.datatables.net/buttons/1.7.1/js/dataTables.buttons.min.js"></script>
-<!-- JSZip for CSV export -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.2.2/jszip.min.js"></script>
-<!-- DataTables Buttons HTML5 JS -->
-<script src="https://cdn.datatables.net/buttons/1.7.1/js/buttons.html5.min.js"></script>
-<!-- PDFMake for PDF export -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/vfs_fonts.js"></script>
-
-<!-- DataTables CSS -->
-<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
-<!-- DataTables Buttons CSS -->
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/1.7.1/css/buttons.dataTables.min.css">
-
-<script>
-$(document).ready(function() {
-    if ($.fn.DataTable.isDataTable('#hearing-table')) {
-        $('#hearing-table').DataTable().clear().destroy();
-    }
-
-    $('#hearing-table').DataTable({
-        processing: true,
-        serverSide: true,
-        ajax: '{{ route('court-hearings.datatables') }}',
-        columns: [
-            { data: 'id', name: 'id' },
-            { data: 'case.case_number', name: 'case.case_number' },
-            { data: 'hearing_date', name: 'hearing_date' },
-            { data: 'hearing_type', name: 'hearing_type' },
-            { data: 'verdict', name: 'verdict', render: function(data) {
-                return data ? data.replace('_', ' ').toUpperCase() : 'Pending';
-            }},
-            {
-                data: null,
-                title: 'Actions',
-                render: function(data, type, row) {
-                    return `
-                        <div class="dropdown">
-                            <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton${row.id}" data-bs-toggle="dropdown" aria-expanded="false">
-                                Actions
-                            </button>
-                            <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton${row.id}">
-                                <li>
-                                    <a class="dropdown-item" href="${"{{ route('court-hearings.edit', ':id') }}".replace(':id', row.id)}">Edit</a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item" href="${"{{ route('court-hearings.show', ':id') }}".replace(':id', row.id)}">Show</a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); if(confirm('Are you sure you want to delete this item?')) document.getElementById('delete-form-${row.id}').submit();">Delete</a>
-                                    <form id="delete-form-${row.id}" action="${"{{ route('court-hearings.destroy', ':id') }}".replace(':id', row.id)}" method="POST" class="d-none">
-                                        @csrf
-                                        @method('DELETE')
-                                    </form>
-                                </li>
-                            </ul>
-                        </div>
-                    `;
-                }
-            }
-        ],
-        dom: 'lBfrtip',
-        buttons: [
-            'copy',
-            {
-                extend: 'csv',
-                text: '{{ __("Export to CSV") }}',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4]
-                }
-            },
-            {
-                extend: 'excel',
-                text: '{{ __("Export to Excel") }}',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4]
-                }
-            },
-            {
-                extend: 'pdf',
-                text: '{{ __("Export to PDF") }}',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4]
-                }
-            }
-        ]
-    });
-});
-</script>
-@endpush
 @endsection

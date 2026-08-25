@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -11,7 +12,7 @@
         </ol>
     </nav>
     
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">Edit Case Review</h1>
+    <h1 class="page-heading mb-4">Edit Case Review</h1>
 
     @if($errors->any())
         <div class="alert alert-danger">
@@ -23,13 +24,13 @@
         </div>
     @endif
 
-    <form action="{{ route('crime.CaseReview.update', $caseReview->id) }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.CaseReview.update', $caseReview->id) }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
         @method('PUT')
 
         <!-- Case Selection -->
         <div class="form-group">
-            <label for="case_id" class="text-white">Case</label>
+            <label for="case_id">Case</label>
             <select class="form-control @error('case_id') is-invalid @enderror" id="case_id" name="case_id" required>
                 <option value="">Select a case</option>
                 <option value="{{ $case->id }}" {{ old('case_id', $caseReview->case_id) == $case->id ? 'selected' : '' }}>
@@ -45,7 +46,7 @@
 
         <!-- Action Type Selection -->
         <div class="form-group">
-            <label for="action_type" class="text-white">Action Type</label>
+            <label for="action_type">Action Type</label>
             <select class="form-control" id="action_type" name="action_type" required>
                 <option value="review" {{ old('action_type', $caseReview->action_type) == 'review' ? 'selected' : '' }}>Review Case</option>
                 <option value="reallocate" {{ old('action_type', $caseReview->action_type) == 'reallocate' ? 'selected' : '' }}>Reallocate Case</option>
@@ -55,7 +56,7 @@
 
         <!-- Evidence Status -->
         <div class="form-group">
-            <label for="evidence_status" class="text-white">Evidence Status</label>
+            <label for="evidence_status">Evidence Status</label>
             <select class="form-control @error('evidence_status') is-invalid @enderror" id="evidence_status" name="evidence_status" required>
                 <option value="pending_review" {{ old('evidence_status', $caseReview->evidence_status) == 'pending_review' ? 'selected' : '' }}>Pending Review</option>
                 <option value="sufficient_evidence" {{ old('evidence_status', $caseReview->evidence_status) == 'sufficient_evidence' ? 'selected' : '' }}>Sufficient Evidence</option>
@@ -72,7 +73,7 @@
         <!-- Conditionally displayed fields based on action type -->
         <div id="reallocation_container" style="display: none;">
             <div class="form-group">
-                <label for="new_lawyer_id" class="text-white">Reallocate To</label>
+                <label for="new_lawyer_id">Reallocate To</label>
                 <select class="form-control" id="new_lawyer_id" name="new_lawyer_id">
                     <option value="">Select new lawyer</option>
                     @foreach($councils as $id => $name)
@@ -82,20 +83,20 @@
             </div>
             
             <div class="form-group">
-                <label for="reallocation_reason" class="text-white">Reason for Reallocation</label>
+                <label for="reallocation_reason">Reason for Reallocation</label>
                 <textarea class="form-control" id="reallocation_reason" name="reallocation_reason" rows="2">{{ old('reallocation_reason', $caseReview->reallocation_reason) }}</textarea>
             </div>
         </div>
 
         <!-- Court Info -->
         <div class="form-group" id="court_info_container" style="display: none;">
-            <label for="court_case_number" class="text-white">Court Case Number</label>
+            <label for="court_case_number">Court Case Number</label>
             <input type="text" class="form-control" id="court_case_number" name="court_case_number" value="{{ old('court_case_number', $caseReview->court_case_number) }}">
         </div>
 
         <!-- Reason for Closure / Return (moved below Evidence Status) -->
         <div class="form-group" id="reason_for_closure_container" style="display: none;">
-            <label for="reason_for_closure_id" class="text-white" id="reason_for_closure_label">Reason for Closure</label>
+            <label for="reason_for_closure_id" id="reason_for_closure_label">Reason for Closure</label>
             <select class="form-control @error('reason_for_closure_id') is-invalid @enderror" id="reason_for_closure_id" name="reason_for_closure_id">
                 <option value="">Select a reason</option>
                 @foreach($reasonsForClosure as $id => $reason)
@@ -111,7 +112,7 @@
 
         <!-- Closure Decision (insufficient evidence only) -->
         <div class="form-group" id="closure_decision_container" style="display: none;">
-            <label for="closure_decision" class="text-white">Closure Decision</label>
+            <label for="closure_decision">Closure Decision</label>
             <select class="form-control @error('closure_decision') is-invalid @enderror" id="closure_decision" name="closure_decision">
                 <option value="">Select a decision</option>
                 <option value="nfa" {{ old('closure_decision', $caseReview->closure_decision) == 'nfa' ? 'selected' : '' }}>No Further Action (NFA)</option>
@@ -126,7 +127,7 @@
 
         <!-- Review Notes -->
         <div class="form-group">
-            <label for="review_notes" class="text-white">Review Notes</label>
+            <label for="review_notes">Review Notes</label>
             <textarea class="form-control @error('review_notes') is-invalid @enderror" id="review_notes" name="review_notes" rows="3" required>{{ old('review_notes', $caseReview->review_notes) }}</textarea>
             @error('review_notes')
                 <span class="invalid-feedback" role="alert">
@@ -137,7 +138,7 @@
 
         <!-- Dynamic Offences Group -->
         <div id="offenceGroupsSection" style="display: none;">
-            <label class="text-white">Offences Charged</label>
+            <label>Offences Charged</label>
             <div id="offenceGroupsContainer">
                 @forelse($case->offences as $i => $offence)
                     <div class="offence-group row mb-3">
@@ -157,12 +158,22 @@
                         <div class="form-group col-md-3 d-flex align-items-center">
                             <div class="form-check">
                                 <input type="checkbox" class="form-check-input" id="dv_{{ $i }}" name="offences[{{ $i }}][domestic_violence]" value="1" {{ $offence->pivot->is_domestic_violence ? 'checked' : '' }}>
-                                <label class="form-check-label text-white" for="dv_{{ $i }}">Domestic Violence</label>
+                                <label class="form-check-label" for="dv_{{ $i }}">Domestic Violence</label>
                             </div>
                         </div>
 
                         <div class="form-group col-md-1 d-flex align-items-end">
                             <button type="button" class="btn btn-danger btn-sm remove-offence-group">&times;</button>
+                        </div>
+
+                        <div class="form-group col-md-6">
+                            <label class="small mb-1">Statute/Section Reference</label>
+                            <input type="text" class="form-control" name="offences[{{ $i }}][statute_reference]" value="{{ $offence->pivot->statute_reference }}" placeholder="e.g. section 135 (1) of the Penal Code, Cap 67">
+                        </div>
+
+                        <div class="form-group col-md-6">
+                            <label class="small mb-1">Particular of Offence</label>
+                            <textarea class="form-control" name="offences[{{ $i }}][particulars]" rows="2" placeholder="Who, when, where, how — the factual narrative for this count">{{ $offence->pivot->particulars }}</textarea>
                         </div>
                     </div>
                 @empty
@@ -183,12 +194,22 @@
                         <div class="form-group col-md-3 d-flex align-items-center">
                             <div class="form-check">
                                 <input type="checkbox" class="form-check-input" id="dv_0" name="offences[0][domestic_violence]" value="1">
-                                <label class="form-check-label text-white" for="dv_0">Domestic Violence</label>
+                                <label class="form-check-label" for="dv_0">Domestic Violence</label>
                             </div>
                         </div>
 
                         <div class="form-group col-md-1 d-flex align-items-end">
                             <button type="button" class="btn btn-danger btn-sm remove-offence-group">&times;</button>
+                        </div>
+
+                        <div class="form-group col-md-6">
+                            <label class="small mb-1">Statute/Section Reference</label>
+                            <input type="text" class="form-control" name="offences[0][statute_reference]" placeholder="e.g. section 135 (1) of the Penal Code, Cap 67">
+                        </div>
+
+                        <div class="form-group col-md-6">
+                            <label class="small mb-1">Particular of Offence</label>
+                            <textarea class="form-control" name="offences[0][particulars]" rows="2" placeholder="Who, when, where, how — the factual narrative for this count"></textarea>
                         </div>
                     </div>
                 @endforelse
@@ -201,7 +222,7 @@
 
         <!-- Review Date -->
         <div class="form-group">
-            <label for="review_date" class="text-white">Review Date</label>
+            <label for="review_date">Review Date</label>
             <input type="datetime-local" class="form-control @error('review_date') is-invalid @enderror" id="review_date" name="review_date" value="{{ old('review_date', $caseReview->review_date ? date('Y-m-d\TH:i', strtotime($caseReview->review_date)) : '') }}" required>
             @error('review_date')
                 <span class="invalid-feedback" role="alert">
@@ -287,7 +308,7 @@
             const clone = original.cloneNode(true);
             const index = nextOffenceRowIndex++;
 
-            clone.querySelectorAll('select, input[type="text"]').forEach(el => el.value = '');
+            clone.querySelectorAll('select, input[type="text"], textarea').forEach(el => el.value = '');
             clone.querySelectorAll('input[type="checkbox"]').forEach(el => el.checked = false);
 
             clone.querySelectorAll('[name]').forEach(el => {

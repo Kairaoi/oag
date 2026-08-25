@@ -13,11 +13,13 @@ class AppealDetailStoreRequest extends FormRequest
 
     public function authorize(): bool
     {
-        // Filing an appeal is now a DPP action — DPP allocates which lawyer
-        // handles it in this same step, rather than the original case
-        // lawyer filing one on their own initiative. DPP isn't restricted
-        // to cases assigned to them, so assertCanActOnCase doesn't apply.
-        abort_unless($this->user()->can('Allocate:Case'), 403);
+        // Filing an appeal allocates which lawyer handles it in this same
+        // step, rather than the original case lawyer filing one on their
+        // own initiative. Normally a DPP action, but the OAG procedure lets
+        // the AG allocate a won-and-appealed case's appeal directly too —
+        // see AllocateAppeal:Case. Neither role is restricted to cases
+        // assigned to them, so assertCanActOnCase doesn't apply.
+        abort_unless($this->user()->can('AllocateAppeal:Case'), 403);
 
         $case = app(CriminalCaseRepository::class)->getById($this->input('case_id'));
 

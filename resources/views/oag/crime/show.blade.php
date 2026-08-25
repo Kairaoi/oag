@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -10,12 +11,12 @@
     </nav>
 
     <!-- Heading -->
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
+    <h2 class="page-heading mb-4">
         Criminal Case Details
     </h2>
 
     <!-- Criminal Case Details -->
-    <div class="card shadow-lg rounded-3 overflow-hidden" style="background: linear-gradient(145deg, #f1f1f1, #ffffff); border: 2px solid #007bff; border-radius: 20px;">
+    <div class="card shadow-lg rounded-3 overflow-hidden page-card">
         <div class="card-body">
             <div class="mb-3">
                 <strong>Police Case File Number:</strong>
@@ -48,7 +49,7 @@
             
             <!-- Actions -->
             <div class="text-center">
-                <a href="{{ route('crime.criminalCase.edit', $criminalCase->id) }}" class="btn btn-primary btn-lg" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s; transform: perspective(1px) translateZ(0);">
+                <a href="{{ route('crime.criminalCase.edit', $criminalCase->id) }}" class="btn btn-action">
                     Edit
                 </a>
                 <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-secondary btn-lg ms-3" style="border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s; transform: perspective(1px) translateZ(0);">

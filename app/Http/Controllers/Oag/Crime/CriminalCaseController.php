@@ -123,6 +123,11 @@ class CriminalCaseController extends Controller
      */
     public function create()
     {
+        // Creation is a registrar action (see CriminalCaseStoreRequest, which
+        // already gates the POST) — gated here too, since this GET form was
+        // otherwise reachable by any authenticated user regardless of role.
+        abort_unless(auth()->user()->can('Create:Case'), 403);
+
         $islands = $this->islandRepository->pluck();
         $lawyers = $this->userRepository->pluck();
         $reasons = $this->reasonsForClosureRepository->pluck();
@@ -418,6 +423,10 @@ public function reject(\App\Http\Requests\Oag\Crime\CriminalCaseRejectRequest $r
 
 public function showReallocationForm($id)
 {
+    // Reallocation is a DPP action (see CriminalCaseReallocateRequest) —
+    // gated here too, for the same reason as showAllocationForm() above.
+    abort_unless(auth()->user()->can('Reallocate:Case'), 403);
+
     $case = $this->criminalCaseRepository->getById($id);
     $lawyers = $this->userRepository->pluck();
     return view('oag.crime.reallocate', compact('case', 'lawyers'));
@@ -811,6 +820,11 @@ public function showCaseTimeline($id)
  */
 public function showAllocationForm($id)
 {
+    // Allocation is a DPP action (see CriminalCaseAllocateRequest) — gated
+    // here too, since this GET form otherwise leaks the full lawyer list
+    // and case detail to any authenticated user regardless of role.
+    abort_unless(auth()->user()->can('Allocate:Case'), 403);
+
     // Attempt to find the criminal case
     $criminalCase = $this->criminalCaseRepository->getById($id);
     

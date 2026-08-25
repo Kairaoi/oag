@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers\Oag\Crime;
+
+use App\Http\Controllers\Controller;
+use App\Repositories\Oag\Crime\CourtNoticeRepository;
+use App\Repositories\Oag\Crime\CriminalCaseRepository;
+use App\Repositories\Oag\Crime\RegistryDispatchRepository;
+use Illuminate\Http\Request;
+use DataTables;
+
+/**
+ * Digitizes the pigeon-hole chain: a court notice (PTC date, hearing
+ * notice, etc.) is left at OAG's pigeon hole at the High Court, the driver
+ * collects it and brings it to the Registry, and the Registry hands it on
+ * to the case's responsible lawyer. This controller records that last two
+ * legs — receipt by the Registry, then handoff to the lawyer.
+ */
+class CourtNoticeController extends Controller
+{
+    protected $courtNoticeRepository;
+    protected $criminalCaseRepository;
+    protected $registryDispatchRepository;
+
+    public function __construct(
+        CourtNoticeRepository $courtNoticeRepository,
+        CriminalCaseRepository $criminalCaseRepository,
+        RegistryDispatchRepository $registryDispatchRepository
+    ) {
+        $this->courtNoticeRepository = $courtNoticeRepository;
+        $this->criminalCaseRepository = $criminalCaseRepository;
+        $this->registryDispatchRepository = $registryDispatchRepository;
+    }
+
+    public function index()
+    {
+        return view('oag.crime.court_notices.index');
+    }
+
+    public function getDataTables(Request $request)
+    {
+        $search = $request->input('search.value', '');
+        $query = $this->courtNoticeRepository->getForDataTable($search);
+        return DataTables::of($query)->make(true);
+    }
+
+    /**
+     * A notice can only be logged for a case that's already been filed in
+     * Court — nothing to receive a PTC/hearing notice about before that.
+     */
+    public function create($caseId)
+    {
+        abort_unless(auth()->user()->can('RecordCourtNotice:Case'), 403);
+
+        $case = $this->criminalCaseRepository->getById($caseId);
+        abort_if(!$case, 404);
+
+        abort_unless(
+            $this->registryDispatchRepository->hasDispatch($case->id),
+            403,
+            'This case has not yet been filed in Court.'
+        );
+
+        return view('oag.crime.court_notices.create', compact('case'));
+    }
+
+    public function store(\App\Http\Requests\Oag\Crime\CourtNoticeStoreRequest $request)
+    {
+        $case = $this->criminalCaseRepository->getById($request->input('case_id'));
+        abort_if(!$case, 404);
+
+        $data = $request->validated();
+        $data['received_by'] = auth()->id();
+        $data['created_by'] = auth()->id();
+        $data['updated_by'] = null;
+
+        $notice = $this->courtNoticeRepository->create($data);
+
+        return redirect()->route('crime.court-notices.show', $notice->id)
+            ->with('success', 'Court notice logged as received from the pigeon hole.');
+    }
+
+    public function show($id)
+    {
+        $notice = $this->courtNoticeRepository->getById($id);
+        abort_if(!$notice, 404);
+
+        $notice->load(['case', 'receivedBy', 'givenToLawyerBy']);
+
+        return view('oag.crime.court_notices.show', compact('notice'));
+    }
+
+    public function givenToLawyer($id)
+    {
+        abort_unless(auth()->user()->can('RecordCourtNotice:Case'), 403);
+
+        $notice = $this->courtNoticeRepository->getById($id);
+        abort_if(!$notice, 404);
+
+        abort_if($notice->given_to_lawyer_at !== null, 403, 'This notice has already been recorded as given to the lawyer.');
+
+        $updated = $this->courtNoticeRepository->update($id, [
+            'given_to_lawyer_at' => now(),
+            'given_to_lawyer_by' => auth()->id(),
+            'updated_by' => auth()->id(),
+        ]);
+
+        $this->notifyCourtNoticeGivenToLawyer($updated);
+
+        return redirect()->route('crime.court-notices.show', $id)
+            ->with('success', 'Notice recorded as given to the lawyer.');
+    }
+
+    private function notifyCourtNoticeGivenToLawyer(\App\Models\OAG\Crime\CourtNotice $notice): void
+    {
+        $notice->loadMissing('case.lawyer');
+        $lawyer = $notice->case?->lawyer;
+
+        if (!$lawyer) {
+            return;
+        }
+
+        try {
+            $lawyer->notify(new \App\Notifications\CourtNoticeGivenToLawyer($notice));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Court-notice-given-to-lawyer notification failed', [
+                'recipient_id' => $lawyer->id,
+                'notice_id' => $notice->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+}

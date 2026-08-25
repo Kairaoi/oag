@@ -304,6 +304,22 @@ Breadcrumbs::for('crime.registry-dispatches.certificate', function (BreadcrumbTr
     $trail->push('Dispatch Certificate');
 });
 
+// Court Notices (PTC / pigeon hole)
+Breadcrumbs::for('crime.court-notices.index', function (BreadcrumbTrail $trail) {
+    $trail->parent('crime.boards.index');
+    $trail->push('Court Notices', route('crime.court-notices.index'));
+});
+
+Breadcrumbs::for('crime.court-notices.create', function (BreadcrumbTrail $trail, $caseId) {
+    $trail->parent('crime.court-notices.index');
+    $trail->push('Log Court Notice');
+});
+
+Breadcrumbs::for('crime.court-notices.show', function (BreadcrumbTrail $trail, $id) {
+    $trail->parent('crime.court-notices.index');
+    $trail->push('Court Notice Details');
+});
+
 // DPP Finalize
 Breadcrumbs::for('crime.CaseReview.dppFinalizeForm', function (BreadcrumbTrail $trail, $id) {
     $trail->parent('crime.CaseReview.index');

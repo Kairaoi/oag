@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -8,17 +9,17 @@
     </nav>
 
     <!-- Main Title -->
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">
+    <h1 class="page-heading mb-4">
         Create New Case
     </h1>
 
     <!-- Form -->
-    <form action="{{ route('crime.criminalCase.store') }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.criminalCase.store') }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
-        
+
         <!-- Case File Number -->
         <div class="form-group">
-            <label for="case_file_number" class="text-white">Police Case File Number</label>
+            <label for="case_file_number">Police Case File Number</label>
             <input type="text" class="form-control @error('case_file_number') is-invalid @enderror" id="case_file_number" name="case_file_number" value="{{ old('case_file_number') }}" required>
             @error('case_file_number')
                 <span class="invalid-feedback" role="alert">
@@ -29,7 +30,7 @@
 
         <!-- Date File Received -->
         <div class="form-group">
-            <label for="date_file_received" class="text-white">Date File Received</label>
+            <label for="date_file_received">Date File Received</label>
             <input type="date" class="form-control @error('date_file_received') is-invalid @enderror" id="date_file_received" name="date_file_received" value="{{ old('date_file_received') }}" required>
             @error('date_file_received')
                 <span class="invalid-feedback" role="alert">
@@ -40,7 +41,7 @@
 
       <!-- Case Name -->
 <div class="form-group">
-    <label for="case_name" class="text-white">Case Name</label>
+    <label for="case_name">Case Name</label>
     <input type="text" 
            class="form-control @error('case_name') is-invalid @enderror" 
            id="case_name" 
@@ -55,9 +56,10 @@
 </div>
 
 
+
         <!-- Date of Allocation -->
         <div class="form-group">
-            <label for="date_of_incident" class="text-white">Date of Incident</label>
+            <label for="date_of_incident">Date of Incident</label>
             <input type="date" class="form-control @error('date_of_incident') is-invalid @enderror" id="date_of_incident" name="date_of_incident" value="{{ old('date_of_incident') }}">
             @error('date_of_incident')
                 <span class="invalid-feedback" role="alert">
@@ -68,7 +70,7 @@
         
         <!-- Island Field -->
         <div class="form-group">
-            <label for="island_id" class="text-white">Place of Incident</label>
+            <label for="island_id">Place of Incident</label>
             <select class="form-control @error('island_id') is-invalid @enderror" id="island_id" name="island_id" required>
                 <option value="">Select an island</option>
                 @foreach($islands as $id => $name)
@@ -85,7 +87,7 @@
         </div>
 
         <!-- Submit Button -->
-        <button type="submit" class="btn btn-light btn-lg btn-block" style="border-radius: 30px; font-weight: bold;">Create Case</button>
+        <button type="submit" class="btn btn-action">Create Case</button>
         @if(isset($criminalCase))
     <a href="{{ route('crime.criminalCase.createAccused', $criminalCase->id) }}" class="btn btn-success">
         Add Accused to this Case

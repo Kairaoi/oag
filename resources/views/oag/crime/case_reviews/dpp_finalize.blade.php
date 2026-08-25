@@ -1,12 +1,13 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <nav aria-label="breadcrumb">
         {{ Breadcrumbs::render() }}
     </nav>
 
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0,0,0,0.2);">
+    <h1 class="page-heading mb-4">
         DPP Review — Brief &amp; Charge
     </h1>
 
@@ -53,11 +54,20 @@
             <div class="row">
                 <div class="col-md-6 mb-2"><strong>Classification:</strong> {{ $classificationLabels[$review->evidence_status] ?? ucfirst(str_replace('_', ' ', $review->evidence_status)) }}</div>
                 <div class="col-md-6 mb-2"><strong>Review Date:</strong> {{ $review->review_date ? \Carbon\Carbon::parse($review->review_date)->format('d M Y') : 'N/A' }}</div>
-                <div class="col-md-6 mb-2"><strong>Offences Charged:</strong> {{ $case->offences->pluck('offence_name')->implode(', ') ?: 'None recorded' }}</div>
-                <div class="col-12 mb-2"><strong>Offence Particulars:</strong> {{ $review->offence_particulars ?: 'N/A' }}</div>
+                @if($case->offences->contains(fn ($o) => $o->pivot->is_domestic_violence))
+                    <div class="col-12 mb-2"><span class="badge bg-danger">Domestic Violence</span></div>
+                @endif
             </div>
         </div>
     </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-dark text-white">Charge Preview — as it will be filed</div>
+        <div class="card-body p-0">
+            @include('oag.crime.partials._charge_document', ['case' => $case, 'showFooter' => false, 'class' => 'charge-doc--preview'])
+        </div>
+    </div>
+    @include('oag.crime.partials._charge_document_styles')
 
     @if($review->dpp_status === 'returned_for_revision' && $review->dpp_comments)
         <div class="card shadow-sm mb-4">
@@ -68,11 +78,11 @@
         </div>
     @endif
 
-    <form action="{{ route('crime.CaseReview.dppFinalize', $review->id) }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.CaseReview.dppFinalize', $review->id) }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
 
         <div class="form-group">
-            <label for="decision" class="text-white">Decision</label>
+            <label for="decision">Decision</label>
             <select name="decision" id="decision" class="form-control @error('decision') is-invalid @enderror" required>
                 <option value="">-- Select Decision --</option>
                 <option value="finalized" {{ old('decision') == 'finalized' ? 'selected' : '' }}>Finalized — ready for AG submission</option>
@@ -84,7 +94,7 @@
         </div>
 
         <div class="form-group">
-            <label for="dpp_comments" class="text-white">Comments <span class="text-white-50">(required if returning for revision)</span></label>
+            <label for="dpp_comments">Comments <span class="text-muted">(required if returning for revision)</span></label>
             <textarea name="dpp_comments" id="dpp_comments" class="form-control @error('dpp_comments') is-invalid @enderror" rows="4">{{ old('dpp_comments') }}</textarea>
             @error('dpp_comments')
                 <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
@@ -93,10 +103,10 @@
 
         <div class="row mt-4">
             <div class="col-md-6 mb-2">
-                <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-light btn-lg btn-block rounded-pill font-weight-bold">Cancel</a>
+                <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-outline-secondary w-100">Cancel</a>
             </div>
             <div class="col-md-6">
-                <button type="submit" class="btn btn-light btn-lg btn-block rounded-pill font-weight-bold">Save Decision</button>
+                <button type="submit" class="btn btn-action w-100">Save Decision</button>
             </div>
         </div>
     </form>

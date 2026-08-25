@@ -38,6 +38,8 @@ class CaseReviewUpdateRequest extends FormRequest
             'offences.*.offence_name' => 'required_with:offences.*.category_id|nullable|string|max:255',
             'offences.*.category_id' => 'required_with:offences.*.offence_name|nullable|exists:offence_categories,id',
             'offences.*.domestic_violence' => 'nullable|boolean',
+            'offences.*.statute_reference' => 'nullable|string|max:255',
+            'offences.*.particulars' => 'nullable|string',
             'action_type' => 'nullable|in:review,reallocate,update_court_info',
             'new_lawyer_id' => ['required_if:action_type,reallocate', 'nullable', 'exists:users,id', new \App\Rules\UserHasRole('user')],
             'reallocation_reason' => 'required_if:action_type,reallocate|nullable|string',

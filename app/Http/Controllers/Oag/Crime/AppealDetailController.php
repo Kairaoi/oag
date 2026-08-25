@@ -48,7 +48,10 @@ class AppealDetailController extends Controller
 
     public function create($id = null)
     {
-        abort_unless(auth()->user()->can('Allocate:Case'), 403);
+        // Allocating a judgment appeal — distinct from Allocate:Case (the
+        // original case file), which stays DPP-only. DPP normally does this
+        // too, but the AG can also allocate direct for a won-and-appealed case.
+        abort_unless(auth()->user()->can('AllocateAppeal:Case'), 403);
 
         if ($id) {
             $originalCase = $this->criminalCaseRepository->getById($id);

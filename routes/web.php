@@ -19,6 +19,7 @@ use App\Http\Controllers\Oag\Crime\CourtCaseController;
 use App\Http\Controllers\Oag\Crime\AppealDetailController;
 use App\Http\Controllers\Oag\Crime\AgReviewController;
 use App\Http\Controllers\Oag\Crime\RegistryDispatchController;
+use App\Http\Controllers\Oag\Crime\CourtNoticeController;
 use App\Http\Controllers\Oag\Crime\AppealGroundsReviewController;
 
 
@@ -123,7 +124,13 @@ Route::resource('CaseReview', CaseReviewController::class)->except(['create', 's
     Route::get('appeal/create/{id?}', [AppealDetailController::class, 'create'])
 ->name('appeal.create');
     Route::match(['get', 'post'], 'appeal/datatables', [AppealDetailController::class, 'getDataTables'])->name('appeal.datatables');
-    Route::resource('appeal', AppealDetailController::class);
+    // 'create' is excluded: Route::resource() would otherwise register its
+    // own unscoped GET appeal/create under the same 'appeal.create' name as
+    // the explicit {id?} route above, silently winning the name and
+    // dropping the case id from every route('crime.appeal.create', $id)
+    // call in the app (including the "Allocate Appeal" workflow link) —
+    // the {id?} route already covers the no-id case on its own.
+    Route::resource('appeal', AppealDetailController::class)->except(['create']);
 
     // Incidents have no standalone list/edit page — they're only ever
     // created as part of the case intake wizard (see criminalCase.createIncident
@@ -174,7 +181,15 @@ Route::resource('ag-reviews', AgReviewController::class)->except(['create']);
 Route::match(['get', 'post'], 'registry-dispatches/datatables', [RegistryDispatchController::class, 'getDataTables'])->name('registry-dispatches.datatables');
 Route::get('RegistryDispatch/{id}/create', [RegistryDispatchController::class, 'create'])->name('RegistryDispatch.create');
 Route::get('registry-dispatches/{id}/certificate', [RegistryDispatchController::class, 'certificate'])->name('registry-dispatches.certificate');
+Route::post('registry-dispatches/{id}/copy-received', [RegistryDispatchController::class, 'recordCopyReceived'])->name('registry-dispatches.copyReceived');
 Route::resource('registry-dispatches', RegistryDispatchController::class)->only(['index', 'store', 'show', 'destroy']);
+
+// Court Notice routes (PTC / pigeon hole notices — Registry logs receipt,
+// then hands off to the lawyer; no edit/update, only the handoff action).
+Route::match(['get', 'post'], 'court-notices/datatables', [CourtNoticeController::class, 'getDataTables'])->name('court-notices.datatables');
+Route::get('court-notices/{caseId}/create', [CourtNoticeController::class, 'create'])->name('court-notices.create');
+Route::post('court-notices/{id}/given-to-lawyer', [CourtNoticeController::class, 'givenToLawyer'])->name('court-notices.givenToLawyer');
+Route::resource('court-notices', CourtNoticeController::class)->only(['index', 'store', 'show']);
 
 
 // Court of Appeal Routes

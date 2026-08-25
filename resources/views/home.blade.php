@@ -218,6 +218,7 @@
     </div>
 
     <!-- Quick Actions -->
+    @unless (auth()->user()->hasRole('staff'))
     <div class="quick-action quick-action--primary">
         <div>
             <div class="qa-label">Looking for an existing case?</div>
@@ -226,6 +227,8 @@
         </div>
         <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-accent">View All Cases &rarr;</a>
     </div>
+    @endunless
+    @canany(['Review:Case', 'RecordClosure:Case', 'ReturnMagistratesReferral:Case'])
     <div class="quick-action quick-action--secondary">
         <div>
             <div class="qa-label">Have a case awaiting action?</div>
@@ -234,10 +237,12 @@
         </div>
         <a href="{{ route('crime.CaseReview.index') }}" class="btn btn-action">Review Cases &rarr;</a>
     </div>
+    @endcanany
 
     <!-- Main Features -->
     <h4 class="section-heading mb-4 mt-5">Case Management Tools</h4>
     <div class="row g-4 mb-5">
+        @unless (auth()->user()->hasRole('staff'))
         <div class="col-md-4">
             <div class="feature-card card">
                 <div class="card-body">
@@ -253,6 +258,8 @@
                 </div>
             </div>
         </div>
+        @endunless
+        @can('Create:Case')
         <div class="col-md-4">
             <div class="feature-card card">
                 <div class="card-body">
@@ -268,6 +275,8 @@
                 </div>
             </div>
         </div>
+        @endcan
+        @canany(['Review:Case', 'RecordClosure:Case', 'ReturnMagistratesReferral:Case'])
         <div class="col-md-4">
             <div class="feature-card card">
                 <div class="card-body">
@@ -283,6 +292,8 @@
                 </div>
             </div>
         </div>
+        @endcanany
+        @canany(['DecideAppealGrounds:Case', 'RecordCourtOfAppeal:Case', 'Allocate:Case', 'AllocateAppeal:Case'])
         <div class="col-md-4">
             <div class="feature-card card">
                 <div class="card-body">
@@ -298,6 +309,8 @@
                 </div>
             </div>
         </div>
+        @endcanany
+        @canany(['RecordCourtCase:Case', 'FileCourtCase:Case'])
         <div class="col-md-4">
             <div class="feature-card card">
                 <div class="card-body">
@@ -313,6 +326,8 @@
                 </div>
             </div>
         </div>
+        @endcanany
+        @can('Create:Case')
         <div class="col-md-4">
             <div class="feature-card card">
                 <div class="card-body">
@@ -328,6 +343,58 @@
                 </div>
             </div>
         </div>
+        @endcan
+        @can('DecideAppealGrounds:Case')
+        <div class="col-md-4">
+            <div class="feature-card card">
+                <div class="card-body">
+                    <div class="card-number">MODULE 07</div>
+                    <div class="icon-box">
+                        <i class="fas fa-scale-unbalanced fa-lg"></i>
+                    </div>
+                    <h5 class="card-title">Appeal Grounds Reviews</h5>
+                    <p class="card-text text-muted">Review lost, judged court cases for grounds to appeal.</p>
+                    <a href="{{ route('crime.appeal-grounds-reviews.index') }}" class="btn btn-action w-100">
+                        <i class="fas fa-gavel me-2"></i> Review Grounds
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endcan
+        @can('RecordCourtOfAppeal:Case')
+        <div class="col-md-4">
+            <div class="feature-card card">
+                <div class="card-body">
+                    <div class="card-number">MODULE 08</div>
+                    <div class="icon-box">
+                        <i class="fas fa-landmark fa-lg"></i>
+                    </div>
+                    <h5 class="card-title">Court of Appeal</h5>
+                    <p class="card-text text-muted">Track cases escalated to the Court of Appeal.</p>
+                    <a href="{{ route('crime.courtOfAppeal.index') }}" class="btn btn-action w-100">
+                        <i class="fas fa-university me-2"></i> View Court of Appeal
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endcan
+        @can('RecordCourtNotice:Case')
+        <div class="col-md-4">
+            <div class="feature-card card">
+                <div class="card-body">
+                    <div class="card-number">MODULE 09</div>
+                    <div class="icon-box">
+                        <i class="fas fa-envelope-open-text fa-lg"></i>
+                    </div>
+                    <h5 class="card-title">Court Notices</h5>
+                    <p class="card-text text-muted">PTC dates and hearing notices collected from the pigeon hole.</p>
+                    <a href="{{ route('crime.court-notices.index') }}" class="btn btn-action w-100">
+                        <i class="fas fa-inbox me-2"></i> View Court Notices
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endcan
     </div>
 </div>
 @endsection

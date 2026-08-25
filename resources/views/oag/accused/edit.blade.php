@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
 
     <!-- Breadcrumbs -->
@@ -10,15 +11,15 @@
     </nav>
 
     
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">Edit Accused</h1>
+    <h1 class="page-heading mb-4">Edit Accused</h1>
 
-    <form action="{{ route('crime.accused.update', $accused->id) }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.accused.update', $accused->id) }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
         @method('PUT')
        
         <!-- Case Selection -->
         <div class="form-group">
-            <label for="case_id" class="text-white">Case</label>
+            <label for="case_id">Case</label>
             <select class="form-control @error('case_id') is-invalid @enderror" id="case_id" name="case_id" required>
                 <option value="">Select a case</option>
                 @foreach($cases as $id => $name)
@@ -37,7 +38,7 @@
        
         <!-- First Name -->
         <div class="form-group">
-            <label for="first_name" class="text-white">First Name</label>
+            <label for="first_name">First Name</label>
             <input type="text" class="form-control @error('first_name') is-invalid @enderror" id="first_name" name="first_name" value="{{ old('first_name', $accused->first_name) }}" required>
             @error('first_name')
                 <span class="invalid-feedback" role="alert">
@@ -48,7 +49,7 @@
 
         <!-- Last Name -->
         <div class="form-group">
-            <label for="last_name" class="text-white">Last Name</label>
+            <label for="last_name">Last Name</label>
             <input type="text" class="form-control @error('last_name') is-invalid @enderror" id="last_name" name="last_name" value="{{ old('last_name', $accused->last_name) }}" required>
             @error('last_name')
                 <span class="invalid-feedback" role="alert">
@@ -59,7 +60,7 @@
 
         <!-- Accused Particulars -->
         <div class="form-group">
-            <label for="accused_particulars" class="text-white">Accused Particulars</label>
+            <label for="accused_particulars">Accused Particulars</label>
             <textarea class="form-control @error('accused_particulars') is-invalid @enderror" id="accused_particulars" name="accused_particulars" rows="3" required>{{ old('accused_particulars', $accused->accused_particulars) }}</textarea>
             @error('accused_particulars')
                 <span class="invalid-feedback" role="alert">
@@ -70,7 +71,7 @@
 
         <!-- Gender Selection -->
         <div class="form-group">
-            <label for="gender" class="text-white">Gender</label>
+            <label for="gender">Gender</label>
             <select class="form-control @error('gender') is-invalid @enderror" id="gender" name="gender" required>
                 <option value="">Select gender</option>
                 <option value="Male" {{ old('gender', $accused->gender) == 'Male' ? 'selected' : '' }}>Male</option>
@@ -86,7 +87,7 @@
 
         <!-- Date of Birth -->
         <div class="form-group">
-            <label for="date_of_birth" class="text-white">Date of Birth</label>
+            <label for="date_of_birth">Date of Birth</label>
             <input type="date" class="form-control @error('date_of_birth') is-invalid @enderror" id="date_of_birth" name="date_of_birth" value="{{ old('date_of_birth', $accused->date_of_birth) }}" required>
             @error('date_of_birth')
                 <span class="invalid-feedback" role="alert">
@@ -97,12 +98,12 @@
 
         <!-- Offences -->
         <div class="form-group">
-            <label class="text-white">Offences Group By Offence Categories</label>
+            <label>Offences Group By Offence Categories</label>
 
             <div class="row">
                 @foreach($offencesByCategory as $category => $offences)
                     <div class="col-md-4 mb-3">
-                        <h5 class="text-white">{{ $category }}</h5>
+                        <h5>{{ $category }}</h5>
                         @foreach($offences as $id => $name)
                             <div class="form-check">
                                 <input 
@@ -113,7 +114,7 @@
                                     class="form-check-input @error('offences') is-invalid @enderror"
                                     {{ in_array($id, old('offences', $accusedOffences ?? [])) ? 'checked' : '' }}
                                 >
-                                <label class="form-check-label text-white" for="offence_{{ $id }}">
+                                <label class="form-check-label" for="offence_{{ $id }}">
                                     {{ $name }}
                                 </label>
                             </div>
@@ -125,7 +126,7 @@
             <!-- Checkbox for adding a custom offence -->
             <div class="form-check">
                 <input type="checkbox" id="add_custom_offence" class="form-check-input" {{ $accused->custom_offence ? 'checked' : '' }}>
-                <label class="form-check-label text-white" for="add_custom_offence">
+                <label class="form-check-label" for="add_custom_offence">
                     Add Custom Offence
                 </label>
             </div>

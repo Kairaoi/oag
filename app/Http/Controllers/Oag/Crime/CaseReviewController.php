@@ -225,6 +225,11 @@ class CaseReviewController extends Controller
             $syncData[$offence->id] = [
                 'category_id' => $categoryId,
                 'is_domestic_violence' => !empty($row['domestic_violence']),
+                // The charge document's per-count "Statement of Offence"
+                // ("... contrary to [statute_reference]") and "Particular
+                // of Offence" narrative.
+                'statute_reference' => trim($row['statute_reference'] ?? '') ?: null,
+                'particulars' => trim($row['particulars'] ?? '') ?: null,
             ];
         }
 
@@ -248,7 +253,18 @@ class CaseReviewController extends Controller
         // so the case must be looked up via the review's case_id, not $id itself.
         $review = $this->caseReviewRepository->getById($id);
         $case = $review ? $this->criminalCaseRepository->getById($review->case_id) : null;
-        $case?->load('offences');
+        abort_if(!$case, 404);
+
+        // This form serves two different actors via its action_type dropdown:
+        // the case's own lawyer editing/resubmitting the brief, or DPP
+        // reallocating it (see update()'s matching split) — was previously
+        // reachable by any authenticated user regardless of either.
+        $user = auth()->user();
+        if (!$user->hasRole('super_admin') && !$user->can('Reallocate:Case')) {
+            $this->assertCanActOnCase($case, $user);
+        }
+
+        $case->load('offences');
 
         $reasonsForClosure = $this->reasonsForClosureRepository->pluck();
         $councils = $this->userRepository->pluck();
@@ -279,6 +295,19 @@ class CaseReviewController extends Controller
 
         $validated = $request->validated();
         $actionType = $validated['action_type'] ?? 'review';
+
+        // Reallocation is a DPP action, already permission-checked by
+        // CaseReviewUpdateRequest (no per-case ownership restriction for
+        // DPP). Every other action_type edits the brief itself, which — like
+        // create() — only the case's own allocated lawyer (or super_admin)
+        // may do; this was previously unchecked, letting any authenticated
+        // user rewrite any case's evidence status/offences/closure via a
+        // guessed review id.
+        if ($actionType !== 'reallocate') {
+            $case = $this->criminalCaseRepository->getById($validated['case_id']);
+            abort_if(!$case, 404);
+            $this->assertCanActOnCase($case, auth()->user());
+        }
 
         // action_type and reallocation_reason are form-only concepts with no
         // matching column on case_reviews (only new_lawyer_id is a real
@@ -398,6 +427,12 @@ class CaseReviewController extends Controller
 
     public function destroy($id)
     {
+        // Deleting a review isn't part of any documented workflow role — it
+        // was previously reachable by any authenticated user, permission or
+        // not. Restricted to super_admin, the only role with no per-case
+        // ownership restriction and full permission grant.
+        abort_unless(auth()->user()->hasRole('super_admin'), 403);
+
         $deleted = $this->caseReviewRepository->deleteById($id);
 
         if (!$deleted) {

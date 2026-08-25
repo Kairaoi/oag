@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -8,7 +9,7 @@
     </nav>
 
     <!-- Title -->
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">
+    <h1 class="page-heading mb-4">
         Submit Case to the AG
     </h1>
 
@@ -21,19 +22,19 @@
     </div>
 
     <!-- Form -->
-    <form action="{{ route('crime.ag-reviews.store') }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.ag-reviews.store') }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
 
         <!-- Case (read-only) -->
         <div class="form-group">
-            <label class="text-white">Case</label>
+            <label>Case</label>
             <input type="text" class="form-control" value="{{ $case->case_name }}" disabled>
             <input type="hidden" name="case_id" value="{{ $case->id }}">
         </div>
 
         <!-- Submitted At -->
         <div class="form-group">
-            <label for="submitted_at" class="text-white">Submitted to AG</label>
+            <label for="submitted_at">Submitted to AG</label>
             <input type="date" name="submitted_at" id="submitted_at"
                    class="form-control @error('submitted_at') is-invalid @enderror"
                    value="{{ old('submitted_at', now()->format('Y-m-d')) }}" required>
@@ -44,7 +45,7 @@
 
         <!-- Submission Notes -->
         <div class="form-group">
-            <label for="submission_notes" class="text-white">Notes for the AG</label>
+            <label for="submission_notes">Notes for the AG</label>
             <textarea name="submission_notes" id="submission_notes"
                       class="form-control @error('submission_notes') is-invalid @enderror"
                       rows="3">{{ old('submission_notes') }}</textarea>

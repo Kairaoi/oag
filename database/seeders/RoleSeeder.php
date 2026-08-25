@@ -33,6 +33,13 @@ class RoleSeeder extends Seeder
             'Create:Case', 'Allocate:Case', 'Reallocate:Case', 'Review:Case',
             'DecideAgReview:Case', 'Reject:Case',
             'FileCourtCase:Case',
+            // Allocating a *judgment appeal* (as opposed to allocating the
+            // original case, still DPP-only via Allocate:Case) — per the OAG
+            // procedure's appeal clause, DPP normally does this, but "the AG
+            // can also allocate direct" for a won-and-appealed case. Kept
+            // distinct from Allocate:Case so AG doesn't also gain the power
+            // to allocate original case files, which stays DPP-only.
+            'AllocateAppeal:Case',
             // Registrar is the only one who creates a case — closes a gap
             // where case creation (and its accused/victim/incident intake
             // sub-steps) had no role gate at all.
@@ -46,6 +53,11 @@ class RoleSeeder extends Seeder
             // the same tracked-closure pattern as RecordClosure:Case /
             // ReturnMagistratesReferral:Case, for the third (win) track.
             'RecordCourtCaseClosure:Case',
+            // The Registry's two "physical handoff" confirmations: the
+            // signed charge copy coming back from Court and being given to
+            // the lawyer, and any court notice (PTC, etc.) arriving via the
+            // pigeon hole and being relayed to the lawyer.
+            'RecordCourtNotice:Case',
             // UserPolicy (and the Filament User resource) authorize against these,
             // but nothing previously created the rows — staff/super_admin synced
             // against permissions that didn't exist, so both ended up with none
@@ -99,17 +111,20 @@ class RoleSeeder extends Seeder
 
         $dpp = Role::firstOrCreate(['name' => 'dpp', 'guard_name' => 'web']);
         $dpp->syncPermissions(
-            Permission::whereIn('name', ['Allocate:Case', 'Reallocate:Case', 'Review:Case', 'Reject:Case'])->get(),
+            Permission::whereIn('name', ['Allocate:Case', 'Reallocate:Case', 'Review:Case', 'Reject:Case', 'AllocateAppeal:Case'])->get(),
         );
 
         $ag = Role::firstOrCreate(['name' => 'ag', 'guard_name' => 'web']);
         $ag->syncPermissions(
-            Permission::whereIn('name', ['DecideAgReview:Case', 'DecideAppealGrounds:Case'])->get(),
+            // AllocateAppeal:Case: "the AG can also allocate direct" — the
+            // procedure's exception for a won-and-appealed case, letting AG
+            // allocate the appeal without waiting on DPP.
+            Permission::whereIn('name', ['DecideAgReview:Case', 'DecideAppealGrounds:Case', 'AllocateAppeal:Case'])->get(),
         );
 
         $lawClerk = Role::firstOrCreate(['name' => 'law_clerk', 'guard_name' => 'web']);
         $lawClerk->syncPermissions(
-            Permission::whereIn('name', ['FileCourtCase:Case', 'ReturnMagistratesReferral:Case', 'RecordCourtCaseClosure:Case'])->get(),
+            Permission::whereIn('name', ['FileCourtCase:Case', 'ReturnMagistratesReferral:Case', 'RecordCourtCaseClosure:Case', 'RecordCourtNotice:Case'])->get(),
         );
     }
 }

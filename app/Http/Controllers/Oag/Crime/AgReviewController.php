@@ -164,6 +164,12 @@ class AgReviewController extends Controller
 
     public function destroy($id)
     {
+        // Deleting an AG decision isn't part of any documented workflow
+        // role — it was previously reachable by any authenticated user,
+        // permission or not. Restricted to super_admin, matching
+        // CaseReviewController::destroy().
+        abort_unless(auth()->user()->hasRole('super_admin'), 403);
+
         $deleted = $this->agReviewRepository->deleteById($id);
 
         if (!$deleted) {

@@ -1,28 +1,31 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
-        
+
         {{ Breadcrumbs::render() }}
-        
+
     </nav>
-   
+
     <!-- Heading -->
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
-        Criminal Cases DataTable
+    <h2 class="page-heading mb-4">
+        Criminal Cases
     </h2>
 
     <!-- Create Button -->
-    <div class="text-center mb-3">
-        <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-lg px-5" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s;">
-            Create New Criminal Case
+    @can('Create:Case')
+    <div class="mb-3">
+        <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-action">
+            <i class="fas fa-plus-circle me-2"></i> Create New Criminal Case
         </a>
     </div>
+    @endcan
 
     <!-- Table -->
-    <div class="table-responsive shadow-lg rounded-3" style="background: linear-gradient(145deg, #f1f1f1, #ffffff); border: 2px solid #007bff; border-radius: 20px;">
+    <div class="table-responsive shadow-lg rounded-3 page-card">
         <table class="table table-striped table-hover" id="criminal-case-table">
             <thead class="thead-dark">
                 <tr>
@@ -314,10 +317,12 @@
         canCaseReview: {{ auth()->user()->hasRole('user') ? 'true' : 'false' }},
         canCourtCase: {{ auth()->user()->can('RecordCourtCase:Case') ? 'true' : 'false' }},
         canReallocate: {{ auth()->user()->can('Reallocate:Case') ? 'true' : 'false' }},
-        // Filing the first Appeal is now a DPP action (DPP allocates the
-        // lawyer who handles it); Court of Appeal remains the lawyer's own
-        // escalation of an appeal already allocated to them.
-        canAllocateAppeal: {{ auth()->user()->can('Allocate:Case') ? 'true' : 'false' }},
+        // Filing the first Appeal allocates the lawyer who handles it —
+        // normally a DPP action, but the AG can also allocate direct for a
+        // won-and-appealed case (per the OAG procedure). Court of Appeal
+        // remains the lawyer's own escalation of an appeal already
+        // allocated to them.
+        canAllocateAppeal: {{ auth()->user()->can('AllocateAppeal:Case') ? 'true' : 'false' }},
         canCourtOfAppeal: {{ auth()->user()->can('RecordCourtOfAppeal:Case') ? 'true' : 'false' }},
         canallocate: {{ auth()->user()->can('Allocate:Case') ? 'true' : 'false' }},
         canDppFinalize: {{ auth()->user()->can('Review:Case') ? 'true' : 'false' }},
@@ -502,8 +507,39 @@ $(document).ready(function () {
                         'Charge Signed — Pending Court Filing': 'bg-success',
                         'Charge Filed in Court': 'bg-primary',
                     };
+                    // Hovering the badge explains what this status means and,
+                    // where relevant, who's expected to act on it next — the
+                    // status text alone (e.g. "Pending AG Grounds Review")
+                    // didn't say *who* that was waiting on.
+                    const statusExplanations = {
+                        'Pending': 'Case has just been created — waiting on DPP to allocate it to a lawyer.',
+                        'Allocated': 'Allocated to a lawyer — waiting on them to accept or reject it.',
+                        'Rejected': 'The allocated lawyer rejected this case — waiting on DPP to reallocate it.',
+                        'Reallocated': 'Reallocated to a new lawyer — waiting on them to accept or reject it.',
+                        'Under Review': 'Accepted by the lawyer — they\'re preparing the brief & charge.',
+                        'Brief Submitted — Pending DPP Review': 'Lawyer submitted the brief & charge — waiting on DPP to finalize it.',
+                        'Returned by DPP for Revision': 'DPP sent it back — waiting on the lawyer to revise and resubmit.',
+                        'Finalized — Pending AG Submission': 'DPP finalized the brief — ready for DPP to submit to the AG.',
+                        'Awaiting AG Decision': 'Submitted to the AG — waiting on their decision.',
+                        'Returned by AG — Pending DPP': 'AG had comments — waiting on DPP to relay them to the lawyer.',
+                        'AG Approved Closure — Pending Registry': 'AG approved closing this (insufficient evidence) — waiting on the Registry to record it and return the file to Police.',
+                        'AG Approved Referral — Pending Law Clerk': 'AG approved the Magistrate\'s Court referral — waiting on the Law Clerk to record it and return the file to Police.',
+                        'Charge Signed — Pending Court Filing': 'AG signed the charge — waiting on the Law Clerk to file it in Court.',
+                        'Charge Filed in Court': 'Charge has been filed — waiting on a court hearing and judgment.',
+                        'Pending in Court': 'Charge has been filed — waiting on a court hearing and judgment.',
+                        'Closed — Insufficient Evidence': 'Closed and returned to Police — insufficient evidence to prosecute.',
+                        'Returned to Police for Magistrate\'s Court Prosecution': 'Returned to Police to prosecute in the Magistrate\'s Court.',
+                        'Judgment Delivered': 'Court judgment recorded — if won, waiting on the lawyer/Law Clerk to return the file to Police to close it out; if lost, waiting on the AG\'s grounds-for-appeal decision.',
+                        'Pending AG Grounds Review': 'Case was lost in court — waiting on the AG to decide whether there are grounds to appeal.',
+                        'Appeal — Pending DPP Filing': 'Eligible for appeal (grounds found, or the other party appealed a win) — waiting on DPP to allocate the appeal to a lawyer (AG can also allocate direct for a won-and-appealed case).',
+                        'Appealed': 'Appeal allocated to a lawyer — waiting on them to work it.',
+                        'Court of Appeal': 'Escalated to the Court of Appeal — waiting on the final outcome.',
+                        'Appeal Withdrawn': 'The appeal was withdrawn — no further action.',
+                        'Completed': 'This case is closed — no further action needed.',
+                    };
                     const badgeClass = badgeClasses[caseStatus] || 'bg-secondary';
-                    return `<span class="badge ${badgeClass}">${caseStatus}</span>`;
+                    const explanation = statusExplanations[caseStatus] || caseStatus;
+                    return `<span class="badge ${badgeClass}" style="cursor: help;" title="${explanation.replace(/"/g, '&quot;')}">${caseStatus}</span>`;
                 }
             },
             {

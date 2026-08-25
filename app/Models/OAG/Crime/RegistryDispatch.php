@@ -22,12 +22,16 @@ class RegistryDispatch extends Model
         'dispatched_by',
         'date_dispatched',
         'dispatched_to',
+        'copy_returned_at',
+        'given_to_lawyer_at',
         'created_by',
         'updated_by',
     ];
 
     protected $casts = [
         'date_dispatched' => 'date',
+        'copy_returned_at' => 'datetime',
+        'given_to_lawyer_at' => 'datetime',
     ];
 
     public function case()

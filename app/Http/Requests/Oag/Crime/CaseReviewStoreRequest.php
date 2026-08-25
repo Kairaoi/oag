@@ -44,7 +44,12 @@ class CaseReviewStoreRequest extends FormRequest
             'offences.*.offence_name' => 'required_with:offences.*.category_id|nullable|string|max:255',
             'offences.*.category_id' => 'required_with:offences.*.offence_name|nullable|exists:offence_categories,id',
             'offences.*.domestic_violence' => 'nullable|boolean',
-            'offence_particulars' => 'required_if:evidence_status,sufficient_evidence|nullable|string',
+            'offences.*.statute_reference' => 'nullable|string|max:255',
+            'offences.*.particulars' => 'nullable|string',
+            // No longer collected on the create form — superseded by the
+            // per-offence "particulars" above, which capture this more
+            // precisely per count instead of one summary for the whole brief.
+            'offence_particulars' => 'nullable|string',
         ];
     }
 

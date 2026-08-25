@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -8,7 +9,7 @@
     </nav>
 
     <!-- Title -->
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">
+    <h1 class="page-heading mb-4">
         Registry Dispatch
     </h1>
 
@@ -21,19 +22,19 @@
     </div>
 
     <!-- Form -->
-    <form action="{{ route('crime.registry-dispatches.store') }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.registry-dispatches.store') }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
 
         <!-- Case (read-only) -->
         <div class="form-group">
-            <label class="text-white">Case</label>
+            <label>Case</label>
             <input type="text" class="form-control" value="{{ $case->case_name }}" disabled>
             <input type="hidden" name="case_id" value="{{ $case->id }}">
         </div>
 
         <!-- Date Dispatched -->
         <div class="form-group">
-            <label for="date_dispatched" class="text-white">Date Dispatched</label>
+            <label for="date_dispatched">Date Dispatched</label>
             <input type="date" name="date_dispatched" id="date_dispatched"
                    class="form-control @error('date_dispatched') is-invalid @enderror"
                    value="{{ old('date_dispatched', now()->format('Y-m-d')) }}" required>
@@ -44,7 +45,7 @@
 
         <!-- Dispatched To -->
         <div class="form-group">
-            <label for="dispatched_to" class="text-white">Dispatched To</label>
+            <label for="dispatched_to">Dispatched To</label>
             <input type="text" name="dispatched_to" id="dispatched_to"
                    class="form-control @error('dispatched_to') is-invalid @enderror"
                    value="{{ old('dispatched_to', 'High Court Registry') }}" required>

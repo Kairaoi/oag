@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -14,10 +15,10 @@
     </nav>
 
     <!-- Heading -->
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">Create New Incident</h1>
+    <h1 class="page-heading mb-4">Create New Incident</h1>
 
     <!-- Form -->
-    <form action="{{ route('crime.incident.store') }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.incident.store') }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
 
         <!-- Hidden field for tracking if from case -->
@@ -27,7 +28,7 @@
 
         <!-- Case Selection -->
         <div class="form-group">
-            <label for="case_id" class="text-white">Case</label>
+            <label for="case_id">Case</label>
             <select class="form-control @error('case_id') is-invalid @enderror" id="case_id" name="case_id" required>
                 <option value="">Select a case</option>
                 @foreach($cases as $id => $name)
@@ -45,7 +46,7 @@
 
         <!-- Lawyer Selection -->
         <div class="form-group">
-            <label for="lawyer_id" class="text-white">Lawyer</label>
+            <label for="lawyer_id">Lawyer</label>
             <select class="form-control @error('lawyer_id') is-invalid @enderror" id="lawyer_id" name="lawyer_id" required>
                 <option value="">Select a lawyer</option>
                 @foreach($lawyers as $id => $name)
@@ -62,7 +63,7 @@
         </div>
 
         <div class="form-group">
-            <label for="island_id" class="text-white">Island</label>
+            <label for="island_id">Island</label>
             <select class="form-control @error('island_id') is-invalid @enderror" id="island_id" name="island_id" required>
                 <option value="">Select an island</option>
                 @foreach($islands as $id => $name)
@@ -79,7 +80,7 @@
         </div>
 
         <div class="form-group">
-            <label for="date_of_incident_start" class="text-white">Date of Incident Start</label>
+            <label for="date_of_incident_start">Date of Incident Start</label>
             <input type="date" class="form-control @error('date_of_incident_start') is-invalid @enderror" id="date_of_incident_start" name="date_of_incident_start" value="{{ old('date_of_incident_start') }}" required>
             @error('date_of_incident_start')
                 <span class="invalid-feedback" role="alert">
@@ -89,7 +90,7 @@
         </div>
 
         <div class="form-group">
-            <label for="date_of_incident_end" class="text-white">Date of Incident End</label>
+            <label for="date_of_incident_end">Date of Incident End</label>
             <input type="date" class="form-control @error('date_of_incident_end') is-invalid @enderror" id="date_of_incident_end" name="date_of_incident_end" value="{{ old('date_of_incident_end') }}">
             @error('date_of_incident_end')
                 <span class="invalid-feedback" role="alert">
@@ -99,7 +100,7 @@
         </div>
 
         <div class="form-group">
-            <label for="place_of_incident" class="text-white">Place of Incident</label>
+            <label for="place_of_incident">Place of Incident</label>
             <input type="text" class="form-control @error('place_of_incident') is-invalid @enderror" id="place_of_incident" name="place_of_incident" value="{{ old('place_of_incident') }}" required>
             @error('place_of_incident')
                 <span class="invalid-feedback" role="alert">
@@ -110,15 +111,15 @@
 
         <div class="form-group mt-4">
             <div class="d-flex justify-content-between">
-                <button type="submit" class="btn btn-light" style="border-radius: 30px; font-weight: bold;">
+                <button type="submit" class="btn btn-action">
                     Create Incident
                 </button>
-                
-                <button type="submit" name="add_another_incident" value="1" class="btn btn-info" style="border-radius: 30px; font-weight: bold;">
+
+                <button type="submit" name="add_another_incident" value="1" class="btn btn-outline-primary">
                     Create & Add Another Incident
                 </button>
-                
-                <button type="submit" name="return_to_case" value="1" class="btn btn-success" style="border-radius: 30px; font-weight: bold;">
+
+                <button type="submit" name="return_to_case" value="1" class="btn btn-success">
                     Create & Return to Case
                 </button>
             </div>

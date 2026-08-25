@@ -1,14 +1,15 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <nav aria-label="breadcrumb">
         {{ Breadcrumbs::render() }}
     </nav>
 
-    <h2 class="text-center mb-4">AG Reviews</h2>
+    <h2 class="page-heading mb-4">AG Reviews</h2>
 
-    <div class="table-responsive shadow-lg rounded-3">
+    <div class="table-responsive shadow-lg rounded-3 page-card">
         <table class="table table-striped table-hover" id="ag-review-table">
             <thead class="thead-dark">
                 <tr>
@@ -27,9 +28,19 @@
 </div>
 @endsection
 
+@push('styles')
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="https://cdn.datatables.net/buttons/1.7.1/css/buttons.dataTables.min.css">
+@endpush
+
 @push('scripts')
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.datatables.net/1.10.25/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/1.7.1/js/dataTables.buttons.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.2.2/jszip.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/1.7.1/js/buttons.html5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/pdfmake.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/vfs_fonts.js"></script>
 
 <script>
 $(document).ready(function () {
@@ -43,6 +54,13 @@ $(document).ready(function () {
         processing: true,
         serverSide: true,
         ajax: '{{ route('crime.ag-reviews.datatables') }}',
+        dom: 'Bfrtip',
+        buttons: [
+            { extend: 'copy', className: 'btn btn-sm btn-secondary', exportOptions: { columns: ':not(:last-child)' } },
+            { extend: 'csv', className: 'btn btn-sm btn-secondary', exportOptions: { columns: ':not(:last-child)' } },
+            { extend: 'excel', className: 'btn btn-sm btn-secondary', exportOptions: { columns: ':not(:last-child)' } },
+            { extend: 'pdf', className: 'btn btn-sm btn-secondary', exportOptions: { columns: ':not(:last-child)' } },
+        ],
         columns: [
             { data: 'id' },
             { data: 'case_name', defaultContent: '' },

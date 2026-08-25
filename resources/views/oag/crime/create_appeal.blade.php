@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -12,7 +13,7 @@
     </nav>
 
     <!-- Main Title -->
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">
+    <h1 class="page-heading mb-4">
         Create Appeal Case
     </h1>
 
@@ -29,12 +30,12 @@
     </div>
 
     <!-- Form -->
-    <form action="{{ route('crime.criminalCase.storeAppeal') }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.criminalCase.storeAppeal') }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
         
         <!-- Original Case -->
         <div class="form-group">
-            <label for="original_case_id" class="text-white">Original Case</label>
+            <label for="original_case_id">Original Case</label>
             <select name="original_case_id" id="original_case_id" class="form-control @error('original_case_id') is-invalid @enderror" required>
                 <option value="">-- Select Case --</option>
                 @foreach($originalCases as $caseId => $caseName)
@@ -52,9 +53,9 @@
 
         <!-- Case File Number -->
         <div class="form-group">
-            <label for="case_file_number" class="text-white">Appeal File Number</label>
+            <label for="case_file_number">Appeal File Number</label>
             <input type="text" class="form-control @error('case_file_number') is-invalid @enderror" id="case_file_number" name="case_file_number" value="{{ old('case_file_number') }}" required>
-            <small class="form-text text-white">A unique identifier for this appeal case</small>
+            <small class="form-text text-muted">A unique identifier for this appeal case</small>
             @error('case_file_number')
                 <span class="invalid-feedback" role="alert">
                     <strong>{{ $message }}</strong>
@@ -64,7 +65,7 @@
 
         <!-- Basic Fields -->
         <div class="form-group">
-            <label for="case_name" class="text-white">Appeal Case Name</label>
+            <label for="case_name">Appeal Case Name</label>
             <input type="text" class="form-control @error('case_name') is-invalid @enderror" id="case_name" name="case_name" value="{{ old('case_name') ?? ($suggestedValues['case_name'] ?? '') }}" required>
             @error('case_name')
                 <span class="invalid-feedback" role="alert">
@@ -74,9 +75,9 @@
         </div>
 
         <div class="form-group">
-            <label for="date_file_received" class="text-white">Date Appeal Received</label>
+            <label for="date_file_received">Date Appeal Received</label>
             <input type="date" class="form-control @error('date_file_received') is-invalid @enderror" id="date_file_received" name="date_file_received" value="{{ old('date_file_received') ?? date('Y-m-d') }}" max="{{ date('Y-m-d') }}" required>
-            <small class="form-text text-white">Cannot be a future date</small>
+            <small class="form-text text-muted">Cannot be a future date</small>
             @error('date_file_received')
                 <span class="invalid-feedback" role="alert">
                     <strong>{{ $message }}</strong>
@@ -86,7 +87,7 @@
 
         <!-- Court of Appeal -->
         <div class="form-group">
-            <label for="court_of_appeal_id" class="text-white">Court of Appeal</label>
+            <label for="court_of_appeal_id">Court of Appeal</label>
             <select class="form-control @error('court_of_appeal_id') is-invalid @enderror" id="court_of_appeal_id" name="court_of_appeal_id" required>
                 <option value="">Select Court of Appeal</option>
                 @foreach($courtsOfAppeal as $id => $court)
@@ -104,9 +105,9 @@
 
         <!-- Appeal Grounds -->
         <div class="form-group">
-            <label for="appeal_grounds" class="text-white">Appeal Grounds</label>
+            <label for="appeal_grounds">Appeal Grounds</label>
             <textarea class="form-control @error('appeal_grounds') is-invalid @enderror" id="appeal_grounds" name="appeal_grounds" rows="4" required>{{ old('appeal_grounds') }}</textarea>
-            <small class="form-text text-white">Specify the legal grounds for this appeal</small>
+            <small class="form-text text-muted">Specify the legal grounds for this appeal</small>
             @error('appeal_grounds')
                 <span class="invalid-feedback" role="alert">
                     <strong>{{ $message }}</strong>
@@ -116,7 +117,7 @@
 
         <!-- Lawyer Field -->
         <div class="form-group">
-            <label for="lawyer_id" class="text-white">Appeal Lawyer</label>
+            <label for="lawyer_id">Appeal Lawyer</label>
             <select class="form-control @error('lawyer_id') is-invalid @enderror" id="lawyer_id" name="lawyer_id" required>
                 <option value="">Select a lawyer</option>
                 @foreach($lawyers as $id => $name)
@@ -134,7 +135,7 @@
 
         <!-- Island Field -->
         <div class="form-group">
-            <label for="island_id" class="text-white">Island</label>
+            <label for="island_id">Island</label>
             <select class="form-control @error('island_id') is-invalid @enderror" id="island_id" name="island_id" required>
                 <option value="">Select an island</option>
                 @foreach($islands as $id => $name)

@@ -120,15 +120,58 @@ class CourtCaseController extends Controller
     public function update(\App\Http\Requests\Oag\Crime\CourtCaseUpdateRequest $request, $id)
     {
         $courtCase = $this->courtCaseRepository->getById($id);
+        $wasAppealed = (bool) $courtCase?->is_appealed;
 
         $data = $request->validated();
 
         $data['updated_by'] = auth()->id();
 
-        $this->courtCaseRepository->update($id, $data);
+        $updated = $this->courtCaseRepository->update($id, $data);
+
+        // The moment the other party's appeal against a won judgment gets
+        // flagged — not on every save, and not if it was already flagged.
+        if (!$wasAppealed && $courtCase?->court_outcome === 'win' && !empty($data['is_appealed'])) {
+            $this->notifyCourtCaseAppealed($updated);
+        }
 
         return redirect()->route('crime.court-cases.index')
             ->with('success', 'Court case updated successfully.');
+    }
+
+    /**
+     * Tells the AG who approved this case and the DPP who allocated it that
+     * the other party has appealed a won judgment — see
+     * App\Notifications\CourtCaseAppealed for the procedure clause this
+     * digitizes (15.3: "the law clerk will bring up the appeal to the AG").
+     */
+    private function notifyCourtCaseAppealed(\App\Models\OAG\Crime\CourtCase $courtCase): void
+    {
+        $case = $this->criminalCaseRepository->getById($courtCase->case_id);
+
+        if (!$case) {
+            return;
+        }
+
+        $agReview = \App\Models\OAG\Crime\AgReview::where('case_id', $case->id)
+            ->orderByDesc('id')
+            ->first();
+
+        $recipients = collect([
+            $agReview?->updatedBy,   // the AG who approved the case
+            $case->allocatedBy,      // the DPP who allocated it
+        ])->filter()->unique('id');
+
+        foreach ($recipients as $recipient) {
+            try {
+                $recipient->notify(new \App\Notifications\CourtCaseAppealed($courtCase));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Court-case-appealed notification failed', [
+                    'recipient_id' => $recipient->id,
+                    'court_case_id' => $courtCase->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     public function destroy($id)

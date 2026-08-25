@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -8,7 +9,7 @@
     </nav>
 
     <!-- Title -->
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0,0,0,0.2);">
+    <h1 class="page-heading mb-4">
         Record AG Decision
     </h1>
 
@@ -41,15 +42,24 @@
                 <div class="row">
                     <div class="col-md-6 mb-2"><strong>Evidence Status:</strong> {{ ucfirst(str_replace('_', ' ', $caseReview->evidence_status)) }}</div>
                     <div class="col-md-6 mb-2"><strong>Review Date:</strong> {{ $caseReview->review_date ? \Carbon\Carbon::parse($caseReview->review_date)->format('d M Y') : 'N/A' }}</div>
-                    <div class="col-md-6 mb-2"><strong>Offences Charged:</strong> {{ $caseReview->offence_names ?: 'None recorded' }}</div>
-                    <div class="col-md-6 mb-2"><strong>Offence Category:</strong> {{ $caseReview->category_names ?: 'N/A' }}</div>
-                    <div class="col-12 mb-2"><strong>Offence Particulars:</strong> {{ $caseReview->offence_particulars ?: 'N/A' }}</div>
+                    @if($agReview->case->offences->contains(fn ($o) => $o->pivot->is_domestic_violence))
+                        <div class="col-12 mb-2"><span class="badge bg-danger">Domestic Violence</span></div>
+                    @endif
                 </div>
             @else
                 <p class="mb-0 text-muted">No case review found for this case.</p>
             @endif
         </div>
     </div>
+
+    <!-- Charge Preview — same layout the Information document will use -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-dark text-white">Charge Preview — as it will be filed</div>
+        <div class="card-body p-0">
+            @include('oag.crime.partials._charge_document', ['case' => $agReview->case, 'showFooter' => false, 'class' => 'charge-doc--preview'])
+        </div>
+    </div>
+    @include('oag.crime.partials._charge_document_styles')
 
     <!-- Lawyer's Submission Notes -->
     <div class="card shadow-sm mb-4">
@@ -91,13 +101,13 @@
     @endif
 
     <!-- Decision Form -->
-    <form action="{{ route('crime.ag-reviews.update', $agReview->id) }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.ag-reviews.update', $agReview->id) }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
         @method('PUT')
 
         <!-- AG Decision -->
         <div class="form-group">
-            <label for="ag_decision" class="text-white">AG Decision</label>
+            <label for="ag_decision">AG Decision</label>
             <select name="ag_decision" id="ag_decision" class="form-control @error('ag_decision') is-invalid @enderror" required>
                 <option value="">-- Select Decision --</option>
                 <option value="approved" {{ old('ag_decision', $agReview->ag_decision) == 'approved' ? 'selected' : '' }}>Approved</option>
@@ -110,7 +120,7 @@
 
         <!-- Decision Date -->
         <div class="form-group">
-            <label for="decision_date" class="text-white">Decision Date</label>
+            <label for="decision_date">Decision Date</label>
             <input type="date" name="decision_date" id="decision_date"
                    class="form-control @error('decision_date') is-invalid @enderror"
                    value="{{ old('decision_date', $agReview->decision_date ? \Carbon\Carbon::parse($agReview->decision_date)->format('Y-m-d') : now()->format('Y-m-d')) }}" required>
@@ -121,7 +131,7 @@
 
         <!-- AG Comments -->
         <div class="form-group">
-            <label for="ag_comments" class="text-white">AG Comments <span class="text-white-50">(revision instructions if rejected)</span></label>
+            <label for="ag_comments">AG Comments <span class="text-muted">(revision instructions if rejected)</span></label>
             <textarea name="ag_comments" id="ag_comments"
                       class="form-control @error('ag_comments') is-invalid @enderror"
                       rows="4">{{ old('ag_comments', $agReview->ag_comments) }}</textarea>
@@ -132,10 +142,10 @@
 
         <div class="row mt-4">
             <div class="col-md-6 mb-2">
-                <a href="{{ route('crime.ag-reviews.index') }}" class="btn btn-light btn-lg btn-block rounded-pill font-weight-bold">Cancel</a>
+                <a href="{{ route('crime.ag-reviews.index') }}" class="btn btn-outline-secondary w-100">Cancel</a>
             </div>
             <div class="col-md-6">
-                <button type="submit" class="btn btn-light btn-lg btn-block rounded-pill font-weight-bold">Save Decision</button>
+                <button type="submit" class="btn btn-action w-100">Save Decision</button>
             </div>
         </div>
     </form>

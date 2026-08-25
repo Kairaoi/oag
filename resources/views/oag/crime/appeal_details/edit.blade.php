@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <nav aria-label="breadcrumb">
         {{ Breadcrumbs::render() }}
@@ -8,12 +9,12 @@
 
     <h1 class="text-center mb-4" style="font-family: 'Courier New', monospace;">Edit Appeal Case</h1>
 
-    <form action="{{ route('crime.appeal.update', $appeal->id) }}" method="POST" class="p-4 shadow rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.appeal.update', $appeal->id) }}" method="POST" class="p-4 shadow rounded page-card">
         @csrf
         @method('PUT')
 
         <div class="form-group">
-            <label for="high_court_case_number" class="text-white">High Court Case Number</label>
+            <label for="high_court_case_number">High Court Case Number</label>
             <input type="text" name="high_court_case_number" id="high_court_case_number" class="form-control @error('high_court_case_number') is-invalid @enderror" value="{{ old('high_court_case_number', $appeal->high_court_case_number) }}">
             @error('high_court_case_number')
                 <div class="invalid-feedback">{{ $message }}</div>
@@ -21,7 +22,7 @@
         </div>
 
         <div class="form-group">
-            <label for="magistrate_court_case_number" class="text-white">Magistrate Court Case Number</label>
+            <label for="magistrate_court_case_number">Magistrate Court Case Number</label>
             <input type="text" name="magistrate_court_case_number" id="magistrate_court_case_number" class="form-control @error('magistrate_court_case_number') is-invalid @enderror" value="{{ old('magistrate_court_case_number', $appeal->magistrate_court_case_number) }}">
             @error('magistrate_court_case_number')
                 <div class="invalid-feedback">{{ $message }}</div>
@@ -29,7 +30,7 @@
         </div>
 
         <div class="form-group">
-            <label for="appeal_case_number" class="text-white">Appeal Case Number</label>
+            <label for="appeal_case_number">Appeal Case Number</label>
             <input type="text" name="appeal_case_number" id="appeal_case_number" class="form-control @error('appeal_case_number') is-invalid @enderror" value="{{ old('appeal_case_number', $appeal->appeal_case_number) }}">
             @error('appeal_case_number')
                 <div class="invalid-feedback">{{ $message }}</div>
@@ -37,7 +38,7 @@
         </div>
 
         <div class="form-group">
-            <label for="appeal_filing_date" class="text-white">Appeal Filing Date</label>
+            <label for="appeal_filing_date">Appeal Filing Date</label>
             <input type="date" name="appeal_filing_date" id="appeal_filing_date" class="form-control @error('appeal_filing_date') is-invalid @enderror" value="{{ old('appeal_filing_date', $appeal->appeal_filing_date ? \Carbon\Carbon::parse($appeal->appeal_filing_date)->format('Y-m-d') : '') }}">
             @error('appeal_filing_date')
                 <div class="invalid-feedback">{{ $message }}</div>
@@ -45,7 +46,7 @@
         </div>
 
         <div class="form-group">
-            <label for="filing_date_source" class="text-white">Select Date Source</label>
+            <label for="filing_date_source">Select Date Source</label>
             <select name="filing_date_source" id="filing_date_source" class="form-control @error('filing_date_source') is-invalid @enderror">
                 <option value="court" {{ old('filing_date_source', $appeal->filing_date_source) == 'court' ? 'selected' : '' }}>Date from Court</option>
                 <option value="defendant" {{ old('filing_date_source', $appeal->filing_date_source) == 'defendant' ? 'selected' : '' }}>Date from Defendant</option>
@@ -56,7 +57,7 @@
         </div>
 
         <div class="form-group">
-            <label for="appeal_status" class="text-white">Appeal Status</label>
+            <label for="appeal_status">Appeal Status</label>
             <select name="appeal_status" id="appeal_status" class="form-control @error('appeal_status') is-invalid @enderror" required>
                 <option value="">-- Select Status --</option>
                 @foreach(['pending', 'appealed', 'dismissed', 'withdrawn'] as $status)
@@ -71,7 +72,7 @@
         </div>
 
         <div class="form-group">
-            <label for="appeal_grounds" class="text-white">Appeal Grounds</label>
+            <label for="appeal_grounds">Appeal Grounds</label>
             <textarea name="appeal_grounds" id="appeal_grounds" class="form-control @error('appeal_grounds') is-invalid @enderror" rows="3">{{ old('appeal_grounds', $appeal->appeal_grounds) }}</textarea>
             @error('appeal_grounds')
                 <div class="invalid-feedback">{{ $message }}</div>
@@ -79,7 +80,7 @@
         </div>
 
         <div class="form-group">
-            <label for="appeal_decision" class="text-white">Appeal Decision</label>
+            <label for="appeal_decision">Appeal Decision</label>
             <textarea name="appeal_decision" id="appeal_decision" class="form-control @error('appeal_decision') is-invalid @enderror" rows="3">{{ old('appeal_decision', $appeal->appeal_decision) }}</textarea>
             @error('appeal_decision')
                 <div class="invalid-feedback">{{ $message }}</div>
@@ -87,7 +88,7 @@
         </div>
 
         <div class="form-group">
-            <label for="appeal_decision_date" class="text-white">Appeal Decision Date</label>
+            <label for="appeal_decision_date">Appeal Decision Date</label>
             <input type="date" name="appeal_decision_date" id="appeal_decision_date" class="form-control @error('appeal_decision_date') is-invalid @enderror" value="{{ old('appeal_decision_date', $appeal->appeal_decision_date ? \Carbon\Carbon::parse($appeal->appeal_decision_date)->format('Y-m-d') : '') }}">
             @error('appeal_decision_date')
                 <div class="invalid-feedback">{{ $message }}</div>

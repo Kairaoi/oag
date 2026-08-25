@@ -1,12 +1,13 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <nav aria-label="breadcrumb">
         {{ Breadcrumbs::render() }}
     </nav>
 
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">
+    <h1 class="page-heading mb-4">
         Grounds for Appeal
     </h1>
 
@@ -19,12 +20,12 @@
         </div>
     </div>
 
-    <form action="{{ route('crime.appeal-grounds-reviews.store') }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.appeal-grounds-reviews.store') }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
         <input type="hidden" name="court_case_id" value="{{ $courtCase->id }}">
 
         <div class="form-group">
-            <label for="ag_decision" class="text-white">Grounds for Appeal?</label>
+            <label for="ag_decision">Grounds for Appeal?</label>
             <select name="ag_decision" id="ag_decision" class="form-control @error('ag_decision') is-invalid @enderror" required>
                 <option value="">-- Select Decision --</option>
                 <option value="grounds_exist" {{ old('ag_decision') == 'grounds_exist' ? 'selected' : '' }}>Grounds exist — proceed with appeal</option>
@@ -36,7 +37,7 @@
         </div>
 
         <div class="form-group">
-            <label for="decision_date" class="text-white">Decision Date</label>
+            <label for="decision_date">Decision Date</label>
             <input type="date" name="decision_date" id="decision_date"
                    class="form-control @error('decision_date') is-invalid @enderror"
                    value="{{ old('decision_date', now()->format('Y-m-d')) }}" required>
@@ -46,7 +47,7 @@
         </div>
 
         <div class="form-group">
-            <label for="ag_comments" class="text-white">Comments</label>
+            <label for="ag_comments">Comments</label>
             <textarea name="ag_comments" id="ag_comments" class="form-control @error('ag_comments') is-invalid @enderror" rows="4">{{ old('ag_comments') }}</textarea>
             @error('ag_comments')
                 <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
