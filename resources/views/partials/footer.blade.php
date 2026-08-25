@@ -28,27 +28,10 @@
 
 <footer class="site-footer py-4">
     <div class="container">
-        <div class="row gy-4">
-            <div class="col-md-4">
+        <div class="row">
+            <div class="col text-center">
                 <h5>Office of the Attorney General</h5>
-                <p class="mb-1">Republic of Kiribati</p>
-                <p class="mb-0">Bairiki, Tarawa</p>
-            </div>
-
-            <div class="col-md-4">
-                <h5>Case Management</h5>
-                <p class="mb-1"><a href="{{ route('crime.criminalCase.index') }}">Criminal Case List</a></p>
-                <p class="mb-1"><a href="{{ route('crime.CaseReview.index') }}">Case Reviews</a></p>
-                <p class="mb-1"><a href="{{ route('crime.court-hearings.index') }}">Court Hearings</a></p>
-                <p class="mb-1"><a href="{{ route('crime.ag-reviews.index') }}">AG Reviews</a></p>
-                <p class="mb-0"><a href="{{ route('crime.registry-dispatches.index') }}">Registry Dispatches</a></p>
-            </div>
-
-            <div class="col-md-4">
-                <h5>Other Divisions</h5>
-                <p class="mb-1"><a href="{{ route('civil.boards.index') }}">Civil Case</a></p>
-                <p class="mb-1"><a href="{{ route('legal.boards.index') }}">Legal Advice</a></p>
-                <p class="mb-0"><a href="{{ route('draft.boards.index') }}">Drafting</a></p>
+                <p class="mb-0">Republic of Kiribati &middot; Bairiki, Tarawa</p>
             </div>
         </div>
 

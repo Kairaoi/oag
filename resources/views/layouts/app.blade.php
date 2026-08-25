@@ -75,6 +75,47 @@
                 <div class="collapse navbar-collapse" id="navbarSupportedContent">
                     <!-- Left Side Of Navbar -->
                     <ul class="navbar-nav me-auto">
+                        @auth
+                            <li class="nav-item dropdown">
+                                <a id="caseManagementDropdown" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    Case Management
+                                </a>
+                                <div class="dropdown-menu" aria-labelledby="caseManagementDropdown">
+                                    @unless(auth()->user()->hasRole('staff'))
+                                        <a class="dropdown-item" href="{{ route('crime.criminalCase.index') }}">Criminal Case List</a>
+                                    @endunless
+                                    @canany(['Review:Case', 'RecordClosure:Case', 'ReturnMagistratesReferral:Case'])
+                                        <a class="dropdown-item" href="{{ route('crime.CaseReview.index') }}">Case Reviews</a>
+                                    @endcanany
+                                    @canany(['RecordCourtCase:Case', 'FileCourtCase:Case'])
+                                        <a class="dropdown-item" href="{{ route('crime.court-hearings.index') }}">Court Hearings</a>
+                                    @endcanany
+                                    @canany(['Review:Case', 'DecideAgReview:Case'])
+                                        <a class="dropdown-item" href="{{ route('crime.ag-reviews.index') }}">AG Reviews</a>
+                                    @endcanany
+                                    @canany(['FileCourtCase:Case', 'RecordCourtNotice:Case'])
+                                        <a class="dropdown-item" href="{{ route('crime.registry-dispatches.index') }}">Registry Dispatches</a>
+                                    @endcanany
+                                    @can('RecordCourtNotice:Case')
+                                        <a class="dropdown-item" href="{{ route('crime.court-notices.index') }}">Court Notices</a>
+                                    @endcan
+                                    @canany(['DecideAppealGrounds:Case', 'RecordCourtOfAppeal:Case', 'Allocate:Case', 'AllocateAppeal:Case'])
+                                        <a class="dropdown-item" href="{{ route('crime.appeal.index') }}">Appeal Cases</a>
+                                    @endcanany
+                                    @can('DecideAppealGrounds:Case')
+                                        <a class="dropdown-item" href="{{ route('crime.appeal-grounds-reviews.index') }}">Appeal Grounds Reviews</a>
+                                    @endcan
+                                    @can('RecordCourtOfAppeal:Case')
+                                        <a class="dropdown-item" href="{{ route('crime.courtOfAppeal.index') }}">Court of Appeal</a>
+                                    @endcan
+                                    <div class="dropdown-divider"></div>
+                                    <a class="dropdown-item" href="{{ route('civil.boards.index') }}">Civil Case</a>
+                                    <a class="dropdown-item" href="{{ route('civil2.cases.index') }}">Civil Case II</a>
+                                    <a class="dropdown-item" href="{{ route('legal.boards.index') }}">Legal Advice</a>
+                                    <a class="dropdown-item" href="{{ route('draft.boards.index') }}">Drafting</a>
+                                </div>
+                            </li>
+                        @endauth
                     </ul>
 
                     <span class="badge-official d-none d-lg-inline">Official Government Portal</span>
@@ -117,15 +158,9 @@
                                 </a>
 
                                 <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
-                                    <a class="dropdown-item" href="{{ route('crime.boards.index') }}">Criminal Case</a>
-                                    <a class="dropdown-item" href="{{ route('civil.boards.index') }}">Civil Case</a>
-                                    <a class="dropdown-item" href="{{ route('civil2.cases.index') }}">Civil Case II</a>
-                                    <a class="dropdown-item" href="{{ route('legal.boards.index') }}">Legal Advice</a>
-                                    <a class="dropdown-item" href="{{ route('draft.boards.index') }}">Drafting</a>
-                                    @role('cm.sysadmin')
-                                        <li>
-                                            <a href="{{ route('filament.admin.resources.users.index') }}">Roles Management</a>
-                                        </li>
+                                    @role('super_admin')
+                                        <a class="dropdown-item" href="{{ route('filament.admin.resources.users.index') }}">Roles Management</a>
+                                        <div class="dropdown-divider"></div>
                                     @endrole
 
                                     <a class="dropdown-item" href="{{ route('logout') }}"
