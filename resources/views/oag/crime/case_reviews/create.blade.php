@@ -132,7 +132,7 @@
         <!-- Review Date -->
         <div class="form-group">
             <label for="review_date">Review Date</label>
-            <input type="datetime-local" class="form-control @error('review_date') is-invalid @enderror" id="review_date" name="review_date" value="{{ old('review_date') }}" required>
+            <input type="datetime-local" class="form-control @error('review_date') is-invalid @enderror" id="review_date" name="review_date" value="{{ old('review_date', now()->format('Y-m-d\TH:i')) }}" required>
             @error('review_date')
                 <span class="invalid-feedback" role="alert">
                     <strong>{{ $message }}</strong>
