@@ -23,7 +23,10 @@ return [
     'super_admin' => [
         'enabled' => true,
         'name' => 'cm.sysadmin',
-        'define_via_gate' => false,
+        // true = cm.sysadmin passes every Gate/policy check (Gate::before), so the
+        // system admin can see and use Users/Roles/Permissions without first
+        // being granted each individual Shield permission.
+        'define_via_gate' => true,
         'intercept_gate' => 'before', // after
     ],
 
