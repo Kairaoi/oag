@@ -277,9 +277,9 @@
     const userRoles = {
         canCaseReview: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
         canCourtCase: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canReallocate: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
+        canReallocate: {{ auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES) ? 'true' : 'false' }},
         canAppeal: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canallocate: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
+        canallocate: {{ auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES) ? 'true' : 'false' }},
         canSubmitToAg: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
         canDispatch: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
         canCloseCase: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},

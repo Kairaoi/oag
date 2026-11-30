@@ -208,9 +208,9 @@
                                             <td><span class="badge stage-badge stage-{{ $st['color'] }}">{{ $row->case_status }}</span></td>
                                             <td class="pe-3 text-end">
                                                 @if ($row->status === 'rejected')
-                                                    @role('cm.admin')
+                                                    @hasanyrole('cm.admin|cm.allocator')
                                                         <a href="{{ route('crime.criminalCase.showReallocationForm', $row->id) }}" class="btn btn-sm btn-outline-danger">Reallocate</a>
-                                                    @endrole
+                                                    @endhasanyrole
                                                 @else
                                                     <a href="{{ route('crime.criminalCase.show', $row->id) }}" class="btn btn-sm btn-outline-primary">View</a>
                                                 @endif

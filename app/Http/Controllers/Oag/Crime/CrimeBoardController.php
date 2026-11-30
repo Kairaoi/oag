@@ -66,9 +66,12 @@ class CrimeBoardController extends Controller
             }
         };
 
-        if ($user->hasRole('cm.admin')) {
+        if ($user->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES)) {
             $add('Cases to allocate to a lawyer', $rows->where('case_status', 'Pending Allocation')->count(), $stageUrl('allocation'), 'fa-inbox');
             $add('Rejected cases to reallocate', $rows->where('case_status', 'Rejected')->count(), $stageUrl('rejected'), 'fa-exchange-alt');
+        }
+
+        if ($user->hasRole('cm.admin')) {
             $add('Finished matters ready to close', $rows->where('can_close', true)->count(), route('crime.criminalCase.index'), 'fa-lock');
             foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_PENDING_HOD)->latest('id')->get() as $a) {
                 $add('Grounds for appeal to review: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-balance-scale');

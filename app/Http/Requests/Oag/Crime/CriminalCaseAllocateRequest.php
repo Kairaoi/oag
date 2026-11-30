@@ -10,6 +10,13 @@ class CriminalCaseAllocateRequest extends FormRequest
 {
     use AuthorizesCriminalCase;
 
+    /**
+     * Who may allocate or reallocate a case to a lawyer: the HOD (cm.admin)
+     * and the allocation-only cm.allocator role, which holds none of the
+     * HOD's other powers (closing cases, appeal-grounds decisions).
+     */
+    public const ROLES = ['cm.admin', 'cm.allocator'];
+
     public function authorize(): bool
     {
         // Closing a pre-existing gap: this action previously had no
@@ -17,7 +24,7 @@ class CriminalCaseAllocateRequest extends FormRequest
         // non-admins) — allocation is a cm.admin action everywhere else in
         // this module (reallocateCase, the reallocate branch of Case Review
         // edit), so it belongs here too.
-        abort_unless($this->user()->hasRole('cm.admin'), 403);
+        abort_unless($this->user()->hasAnyRole(self::ROLES), 403);
 
         $case = app(CriminalCaseRepository::class)->getById($this->route('id'));
 

@@ -8,7 +8,7 @@ class CriminalCaseReallocateRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.admin'), 403, 'Unauthorized action.');
+        abort_unless($this->user()->hasAnyRole(CriminalCaseAllocateRequest::ROLES), 403, 'Unauthorized action.');
 
         return true;
     }

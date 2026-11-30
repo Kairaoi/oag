@@ -424,6 +424,7 @@ public function reject(\App\Http\Requests\Oag\Crime\CriminalCaseRejectRequest $r
 
 public function showReallocationForm($id)
 {
+    abort_unless(auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES), 403);
     $case = $this->criminalCaseRepository->getById($id);
     $lawyers = $this->userRepository->pluck();
     return view('oag.crime.reallocate', compact('case', 'lawyers'));
@@ -817,6 +818,7 @@ public function showCaseTimeline($id)
  */
 public function showAllocationForm($id)
 {
+    abort_unless(auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES), 403);
     // Attempt to find the criminal case
     $criminalCase = $this->criminalCaseRepository->getById($id);
     
@@ -880,7 +882,7 @@ public function allocateLawyer(\App\Http\Requests\Oag\Crime\CriminalCaseAllocate
 
         // Update the case regardless
         $updateData = [
-            'reallocation_reason' => $validated['reallocation_reason'],
+            'reallocation_reason' => $validated['reallocation_reason'] ?? null,
             'reallocation_date' => $validated['reallocation_date'],
             'lawyer_id' => $request->to_lawyer_id,
             'status' => $isReallocation ? 'reallocated' : 'allocated',

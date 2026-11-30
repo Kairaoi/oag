@@ -28,6 +28,10 @@ class UserSeeder extends Seeder
         // AG Review gate: approves/rejects a case before it can be dispatched
         // to court — distinct from cm.admin (allocation) and cm.user (review).
         Role::firstOrCreate(['name' => 'cm.ag', 'guard_name' => 'web']);
+        // Allocation-only: assigns/reassigns cases to lawyers (the HOD's
+        // allocate + reallocate powers) without closing cases or deciding
+        // appeal grounds. See CriminalCaseAllocateRequest::ROLES.
+        Role::firstOrCreate(['name' => 'cm.allocator', 'guard_name' => 'web']);
         // System administration: the only role User::canAccessPanel() lets
         // into the Filament admin panel (/admin — users & roles). Without it
         // seeded, nobody can reach the panel after migrate:fresh --seed.
@@ -86,5 +90,11 @@ class UserSeeder extends Seeder
             ['name' => 'AG Reviewer', 'password' => Hash::make('Password123!')]
         );
         $agReviewer->syncRoles(['cm.ag']);
+
+        $allocator = User::updateOrCreate(
+            ['email' => 'allocator@example.com'],
+            ['name' => 'Case Allocator', 'password' => Hash::make('Password123!')]
+        );
+        $allocator->syncRoles(['cm.allocator']);
     }
 }
