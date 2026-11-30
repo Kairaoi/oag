@@ -13,13 +13,21 @@
     .feature-card {
         border: 1px solid #dfe3ea;
         border-top: 3px solid #0a2463;
-        border-radius: 4px;
+        border-radius: 6px;
         box-shadow: none;
-        transition: box-shadow 0.2s ease;
+        transition: box-shadow 0.2s ease, transform 0.2s ease;
         height: 100%;
     }
     .feature-card:hover {
-        box-shadow: 0 2px 12px rgba(10, 36, 99, 0.1);
+        box-shadow: 0 10px 28px rgba(10, 36, 99, 0.10);
+        transform: translateY(-2px);
+    }
+    .feature-card .card-body {
+        display: flex;
+        flex-direction: column;
+    }
+    .feature-card .card-text {
+        flex: 1;
     }
     .feature-card .card-body {
         padding: 1.5rem;
@@ -56,8 +64,11 @@
         color: #fff;
     }
     .reports-section {
-        background: #0a2463;
-        border-radius: 4px;
+        background:
+            radial-gradient(circle at 90% 10%, rgba(127, 227, 238, 0.16), transparent 40%),
+            linear-gradient(160deg, #0a2463 0%, #071a4a 100%);
+        border-bottom: 4px solid #f5a623;
+        border-radius: 8px;
         padding: 2.25rem 2.5rem;
         color: #fff;
         margin-bottom: 1.5rem;
@@ -120,7 +131,7 @@
         color: #fff;
     }
     .quick-action {
-        border-radius: 4px;
+        border-radius: 6px;
         padding: 1.1rem 1.4rem;
         margin-bottom: 0.9rem;
         display: flex;
@@ -183,6 +194,19 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
+
+    <!-- Greeting -->
+    @php
+        $hour = now()->hour;
+        $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
+    @endphp
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+        <div>
+            <div class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 1px;">Dashboard</div>
+            <h2 class="h4 mb-0" style="color: #0a2463;">{{ $greeting }}, {{ Auth::user()->name }}</h2>
+        </div>
+        <div class="text-muted small"><i class="far fa-calendar-alt me-1"></i>{{ now()->format('l, j F Y') }}</div>
+    </div>
 
     <!-- Hero / Reports Section -->
     <div class="reports-section">

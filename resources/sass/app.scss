@@ -1,8 +1,249 @@
 // Fonts
-@import url('https://fonts.bunny.net/css?family=Nunito');
+@import url('https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap');
 
 // Variables
 @import 'variables';
 
 // Bootstrap
 @import 'bootstrap/scss/bootstrap';
+
+// ---------------------------------------------------------------------------
+// App shell
+// ---------------------------------------------------------------------------
+html, body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+}
+
+#app {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.font-serif-heading {
+    font-family: Georgia, 'Times New Roman', serif;
+}
+
+// Thin government utility bar
+.navbar-utility {
+    background: $oag-navy-dark !important;
+    font-size: 12.5px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+
+    .navbar-brand {
+        font-size: 12px;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        color: #b9c4e0 !important;
+        white-space: normal;
+    }
+
+    .nav-link,
+    .dropdown-toggle {
+        color: #d7deee !important;
+
+        &:hover {
+            color: #fff !important;
+        }
+    }
+
+    .badge-official {
+        color: #7fe3ee;
+        font-weight: 600;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        font-size: 11px;
+    }
+
+    .user-avatar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: $oag-gold;
+        color: $oag-navy-dark;
+        font-size: 11px;
+        font-weight: 700;
+        margin-right: 6px;
+    }
+
+    .dropdown-menu {
+        font-size: 0.875rem;
+        min-width: 14rem;
+    }
+}
+
+// Masthead (crest + system title)
+.site-header {
+    background: #fff;
+    border-bottom: 1px solid $oag-line;
+    padding: 12px 0;
+
+    .header-crest {
+        max-height: 48px;
+    }
+
+    .header-title {
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 19px;
+        font-weight: 700;
+        color: $oag-navy;
+        line-height: 1.2;
+    }
+
+    .header-subtitle {
+        font-size: 11px;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        color: $oag-muted;
+    }
+
+    .header-breadcrumb {
+        font-size: 13px;
+        color: $oag-muted;
+    }
+}
+
+// Module navigation
+.module-nav {
+    background: $oag-navy;
+    border-bottom: 3px solid $oag-gold;
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+
+    .nav {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    .nav-link {
+        color: #c3ccdf;
+        font-size: 0.85rem;
+        font-weight: 500;
+        padding: 0.75rem 1rem;
+        white-space: nowrap;
+        border-bottom: 3px solid transparent;
+        margin-bottom: -3px;
+
+        i {
+            opacity: 0.75;
+            margin-right: 0.4rem;
+        }
+
+        &:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        &.active {
+            color: #fff;
+            border-bottom-color: #fff;
+        }
+    }
+}
+
+// Footer
+.site-footer {
+    background: $oag-navy;
+    color: #c3ccdf;
+    flex-shrink: 0;
+
+    h5 {
+        color: #fff;
+        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        margin-bottom: 0.9rem;
+    }
+
+    a {
+        color: #c3ccdf;
+        text-decoration: none;
+
+        &:hover {
+            color: #7fe3ee;
+        }
+    }
+
+    .footer-bottom {
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        color: #8b98b8;
+        font-size: 12px;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Global component polish (light-touch so page-level styles still win)
+// ---------------------------------------------------------------------------
+.card {
+    box-shadow: 0 1px 2px rgba($oag-navy, 0.04);
+}
+
+.card-header {
+    font-weight: 600;
+    color: $oag-navy;
+    border-bottom-color: $oag-line;
+}
+
+.breadcrumb {
+    font-size: 0.82rem;
+    background: transparent;
+    padding: 0;
+    margin-bottom: 1rem;
+
+    a {
+        text-decoration: none;
+    }
+}
+
+.table > thead th {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.form-label,
+.col-form-label {
+    font-weight: 500;
+}
+
+.btn {
+    font-weight: 500;
+}
+
+.alert {
+    border-left-width: 4px;
+}
+
+.dropdown-item {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+}
+
+@media print {
+    .navbar-utility,
+    .site-header,
+    .module-nav,
+    .site-footer {
+        display: none !important;
+    }
+}

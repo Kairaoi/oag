@@ -1,36 +1,11 @@
-<!-- resources/views/partials/footer.blade.php -->
-<style>
-    .site-footer {
-        background: #0a2463;
-        color: #c3ccdf;
-    }
-    .site-footer h5 {
-        color: #fff;
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 1px;
-        text-transform: uppercase;
-        margin-bottom: 0.9rem;
-    }
-    .site-footer a {
-        color: #c3ccdf;
-        text-decoration: none;
-    }
-    .site-footer a:hover {
-        color: #7fe3ee;
-    }
-    .site-footer .footer-bottom {
-        border-top: 1px solid rgba(255, 255, 255, 0.12);
-        color: #8b98b8;
-        font-size: 12.5px;
-    }
-</style>
-
-<footer class="site-footer py-4">
+<footer class="site-footer py-4 mt-4">
     <div class="container">
         <div class="row gy-4">
             <div class="col-md-4">
-                <h5>Office of the Attorney General</h5>
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <img src="{{ asset('images/oag_logo.png') }}" alt="" style="height: 36px;">
+                    <h5 class="mb-0">Office of the Attorney General</h5>
+                </div>
                 <p class="mb-1">Republic of Kiribati</p>
                 <p class="mb-0">Bairiki, Tarawa</p>
             </div>

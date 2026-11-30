@@ -9,55 +9,14 @@
 
     <title>{{ config('app.name', 'Laravel') }}</title>
 
-    <!-- Fonts -->
+    <!-- Fonts & icons -->
     <link rel="dns-prefetch" href="//fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=Nunito" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
 
     <!-- Scripts -->
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
-    <style>
-        html, body {
-            height: 100%;
-            margin: 0;
-        }
-        body {
-            display: flex;
-            flex-direction: column;
-        }
-        #app {
-            flex: 1;
-        }
-        footer {
-            background-color: #f8f9fa;
-            padding: 20px;
-            text-align: center;
-            border-top: 1px solid #e0e0e0;
-        }
-        .navbar-utility {
-            background: #0a2463 !important;
-            font-size: 12.5px;
-            padding-top: 6px;
-            padding-bottom: 6px;
-        }
-        .navbar-utility .navbar-brand {
-            font-size: 12.5px;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
-            color: #b9c4e0 !important;
-        }
-        .navbar-utility .nav-link,
-        .navbar-utility .dropdown-toggle {
-            color: #d7deee !important;
-        }
-        .navbar-utility .badge-official {
-            color: #7fe3ee;
-            font-weight: 600;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
-            font-size: 11.5px;
-        }
-    </style>
-     {{-- Styles from @stack('styles') --}}
+
+    {{-- Styles from @stack('styles') --}}
     @stack('styles')
 </head>
 <body>
@@ -72,15 +31,11 @@
                 </button>
 
                 <div class="collapse navbar-collapse" id="navbarSupportedContent">
-                    <!-- Left Side Of Navbar -->
-                    <ul class="navbar-nav me-auto">
-                    </ul>
+                    <ul class="navbar-nav me-auto"></ul>
 
-                    <span class="badge-official d-none d-lg-inline">Official Government Portal</span>
+                    <span class="badge-official d-none d-lg-inline me-3">Official Government Portal</span>
 
-                    <!-- Right Side Of Navbar -->
                     <ul class="navbar-nav ms-auto">
-                        <!-- Authentication Links -->
                         @guest
                             @if (Route::has('login'))
                                 <li class="nav-item">
@@ -95,26 +50,28 @@
                             @endif
                         @else
                             <li class="nav-item dropdown">
-                                <a id="navbarDropdown" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" v-pre>
+                                <a id="navbarDropdown" class="nav-link dropdown-toggle d-flex align-items-center" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" v-pre>
+                                    <span class="user-avatar">{{ strtoupper(mb_substr(Auth::user()->name, 0, 1)) }}</span>
                                     {{ Auth::user()->name }}
                                 </a>
 
                                 <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
-                                    <a class="dropdown-item" href="{{ route('crime.boards.index') }}">Criminal Case</a>
-                                    <a class="dropdown-item" href="{{ route('civil.boards.index') }}">Civil Case</a>
-                                    <a class="dropdown-item" href="{{ route('civil2.cases.index') }}">Civil Case II</a>
-                                    <a class="dropdown-item" href="{{ route('legal.boards.index') }}">Legal Advice</a>
-                                    <a class="dropdown-item" href="{{ route('draft.boards.index') }}">Drafting</a>
+                                    <h6 class="dropdown-header">Divisions</h6>
+                                    <a class="dropdown-item" href="{{ route('crime.boards.index') }}"><i class="fas fa-gavel fa-fw me-2 text-muted"></i>Criminal Case</a>
+                                    <a class="dropdown-item" href="{{ route('civil.boards.index') }}"><i class="fas fa-balance-scale fa-fw me-2 text-muted"></i>Civil Case</a>
+                                    <a class="dropdown-item" href="{{ route('civil2.cases.index') }}"><i class="fas fa-folder fa-fw me-2 text-muted"></i>Civil Case II</a>
+                                    <a class="dropdown-item" href="{{ route('legal.boards.index') }}"><i class="fas fa-comments fa-fw me-2 text-muted"></i>Legal Advice</a>
+                                    <a class="dropdown-item" href="{{ route('draft.boards.index') }}"><i class="fas fa-pen-nib fa-fw me-2 text-muted"></i>Drafting</a>
                                     @role('cm.sysadmin')
-                                        <li>
-                                            <a href="{{ route('filament.admin.resources.users.index') }}">Roles Management</a>
-                                        </li>
+                                        <div class="dropdown-divider"></div>
+                                        <a class="dropdown-item" href="{{ route('filament.admin.resources.users.index') }}"><i class="fas fa-user-cog fa-fw me-2 text-muted"></i>Roles Management</a>
                                     @endrole
 
+                                    <div class="dropdown-divider"></div>
                                     <a class="dropdown-item" href="{{ route('logout') }}"
                                        onclick="event.preventDefault();
                                                      document.getElementById('logout-form').submit();">
-                                        {{ __('Logout') }}
+                                        <i class="fas fa-sign-out-alt fa-fw me-2 text-muted"></i>{{ __('Logout') }}
                                     </a>
 
                                     <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">

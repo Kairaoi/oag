@@ -1,7 +1,37 @@
+// Brand palette — Office of the Attorney General, Republic of Kiribati
+$oag-navy: #0a2463;
+$oag-navy-dark: #071a4a;
+$oag-gold: #f5a623;
+$oag-teal: #17a2b8;
+$oag-ink: #1c2434;
+$oag-muted: #5d6779;
+$oag-line: #dfe3ea;
+
 // Body
-$body-bg: #f8fafc;
+$body-bg: #f4f6fa;
+$body-color: $oag-ink;
+
+// Theme colours (drives btn-primary, links, focus rings, etc.)
+$primary: $oag-navy;
+$info: $oag-teal;
+$warning: $oag-gold;
 
 // Typography
-$font-family-sans-serif: 'Nunito', sans-serif;
+$font-family-sans-serif: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 $font-size-base: 0.9rem;
 $line-height-base: 1.6;
+$headings-font-weight: 700;
+
+// Shape
+$border-radius: 0.375rem;
+$border-radius-sm: 0.25rem;
+$border-radius-lg: 0.5rem;
+$border-color: $oag-line;
+
+// Components
+$card-border-color: $oag-line;
+$card-cap-bg: #fff;
+$input-focus-border-color: lighten($oag-navy, 35%);
+$input-btn-focus-color: rgba($oag-navy, 0.18);
+$dropdown-link-active-bg: $oag-navy;
+$breadcrumb-divider: quote("›");
