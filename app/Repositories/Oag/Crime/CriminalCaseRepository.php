@@ -107,6 +107,9 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL AND court_cases.is_appealed = 0) as confirmed_not_appealed_court_case_count'),
             DB::raw('(SELECT ag_decision FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_decision'),
             DB::raw('(SELECT COUNT(*) FROM registry_dispatches WHERE registry_dispatches.case_id = cases.id AND registry_dispatches.deleted_at IS NULL) as registry_dispatch_count'),
+            'cases.closed_at',
+            DB::raw("(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.appeal_status = 'pending' AND appeal_details.judgment_delivered_date IS NULL) as pending_appeal_count"),
+            DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.status IN ('pending_hod','pending_ag','returned')) as open_assessment_count"),
         ]);
 
     // 🔐 Role-based filtering: a plain cm.user (lawyer) can see only unassigned +
@@ -149,6 +152,13 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
 
     return $query->get()->map(function ($row) {
         $row->case_status = $this->determineCaseStatus($row);
+        // UI hint only — CaseClosureController re-checks via caseClosureBlockers().
+        $row->can_close = $row->status === 'accepted'
+            && $row->judged_court_case_count > 0
+            && $row->open_court_case_count == 0
+            && $row->pending_appeal_count == 0
+            && $row->open_court_of_appeal_count == 0
+            && $row->open_assessment_count == 0;
         return $row;
     });
 }
@@ -161,6 +171,13 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
  */
 private function determineCaseStatus($row): string
 {
+    // Closed by the HOD (matter finished) or by the AG confirming no grounds
+    // for appeal. Review closures (insufficient evidence) have no closed_at
+    // and keep their more specific label further down.
+    if ($row->status === 'closed' && !empty($row->closed_at)) {
+        return 'Closed';
+    }
+
     if ($row->judged_court_of_appeal_count > 0) {
         return 'Completed';
     }

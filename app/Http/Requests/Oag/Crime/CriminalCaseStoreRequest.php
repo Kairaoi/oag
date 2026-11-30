@@ -7,13 +7,17 @@ use Illuminate\Foundation\Http\FormRequest;
 class CriminalCaseStoreRequest extends FormRequest
 {
     /**
-     * Case creation has no role gate today — any authenticated user may
-     * register a new case file.
+     * Registering a case file is for criminal case-management staff: the
+     * Registry (cm.registrar, its main job), HOD (cm.admin) and lawyers
+     * (cm.user). Other logged-in staff (e.g. Civil/Legal/Drafting only, or
+     * the AG reviewer) cannot.
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->hasAnyRole(self::ROLES);
     }
+
+    public const ROLES = ['cm.registrar', 'cm.admin', 'cm.user'];
 
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>

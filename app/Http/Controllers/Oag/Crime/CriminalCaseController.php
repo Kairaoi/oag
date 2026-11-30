@@ -123,6 +123,12 @@ class CriminalCaseController extends Controller
      */
     public function create()
     {
+        abort_unless(
+            auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseStoreRequest::ROLES),
+            403,
+            'Only criminal case-management staff can register a case.'
+        );
+
         $islands = $this->islandRepository->pluck();
         $lawyers = $this->userRepository->pluck();
         $reasons = $this->reasonsForClosureRepository->pluck();

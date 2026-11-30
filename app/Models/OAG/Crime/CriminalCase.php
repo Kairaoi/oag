@@ -58,6 +58,7 @@ class CriminalCase extends Model
         'lawyer_id', 'island_id', 'created_by', 'updated_by', 'status', 'reviewer_id', 'reviewed_at', 'rejection_reason',
         'is_appeal_case', 'is_on_appeal', 'accepted_at', 'rejected_at', 'accepted_by', 'rejected_by',
         'date_of_allocation', 'allocated_by',
+        'closed_at', 'closed_by', 'closure_notes',
     ];
     
 
@@ -73,6 +74,10 @@ class CriminalCase extends Model
      * @var array
      */
     protected $dates = ['deleted_at'];
+
+    protected $casts = [
+        'closed_at' => 'date',
+    ];
 
     /**
      * Validation rules for the model.

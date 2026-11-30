@@ -1,0 +1,63 @@
+@extends('layouts.app')
+
+@section('content')
+<div class="container" style="max-width: 760px;">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
+            <li class="breadcrumb-item"><a href="{{ route('crime.criminalCase.index') }}">Criminal Cases</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Close Case</li>
+        </ol>
+    </nav>
+
+    <h2 class="h4 mb-1" style="color: #0a2463;">Close case</h2>
+    <p class="text-muted mb-4">{{ $case->case_name }} &middot; {{ $case->case_file_number }}</p>
+
+    @if ($errors->has('case'))
+        <div class="alert alert-danger">
+            <strong>This case can't be closed yet:</strong>
+            <ul class="mb-0 mt-1">@foreach ($errors->get('case') as $msg)<li>{{ $msg }}</li>@endforeach</ul>
+        </div>
+    @endif
+
+    @if ($blockers)
+        <div class="alert alert-warning">
+            <strong>This case can't be closed yet:</strong>
+            <ul class="mb-0 mt-1">@foreach ($blockers as $msg)<li>{{ $msg }}</li>@endforeach</ul>
+        </div>
+        <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-outline-secondary">Back to cases</a>
+    @else
+        <div class="card">
+            <div class="card-body">
+                <p class="text-muted small">
+                    Judgment has been delivered and no appeal or grounds-for-appeal assessment is still running.
+                    Closing marks the matter as finished; it will no longer appear with workflow actions.
+                </p>
+                <form method="POST" action="{{ route('crime.criminalCase.close.store', $case->id) }}">
+                    @csrf
+                    <div class="mb-3">
+                        <label for="closed_at" class="form-label">Date closed</label>
+                        <input type="date" name="closed_at" id="closed_at" max="{{ now()->toDateString() }}"
+                               class="form-control @error('closed_at') is-invalid @enderror"
+                               value="{{ old('closed_at', now()->toDateString()) }}" required>
+                        @error('closed_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="mb-3">
+                        <label for="closure_notes" class="form-label">Reason / final outcome</label>
+                        <textarea name="closure_notes" id="closure_notes" rows="4" required
+                                  class="form-control @error('closure_notes') is-invalid @enderror"
+                                  placeholder="e.g. Convicted and sentenced; no appeal lodged within time.">{{ old('closure_notes') }}</textarea>
+                        @error('closure_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-danger" onclick="return confirm('Close this case?');">
+                            <i class="fas fa-lock me-1"></i>Close case
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+</div>
+@endsection

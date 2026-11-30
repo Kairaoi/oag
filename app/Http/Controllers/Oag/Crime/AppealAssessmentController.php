@@ -217,6 +217,10 @@ class AppealAssessmentController extends Controller
             if ($data['decision'] === 'confirmed' && ! $assessment->has_grounds && $assessment->case) {
                 $assessment->case->update([
                     'status' => 'closed',
+                    'closed_at' => now()->toDateString(),
+                    'closed_by' => auth()->id(),
+                    'closure_notes' => 'No grounds for appeal (confirmed by the Attorney General).'
+                        . (! empty($data['comments']) ? ' ' . $data['comments'] : ''),
                     'updated_by' => auth()->id(),
                 ]);
                 $closedCase = true;

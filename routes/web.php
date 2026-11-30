@@ -180,6 +180,12 @@ Route::get('appeal-assessments/{appeal_assessment}/documents/{document}', [\App\
     ->whereIn('document', ['judgment', 'transcript'])
     ->name('appeal-assessments.document');
 
+// HOD closes a finished matter (judgment in, nothing still running)
+Route::get('criminalCase/{id}/close', [\App\Http\Controllers\Oag\Crime\CaseClosureController::class, 'create'])
+    ->name('criminalCase.close');
+Route::post('criminalCase/{id}/close', [\App\Http\Controllers\Oag\Crime\CaseClosureController::class, 'store'])
+    ->name('criminalCase.close.store');
+
 
 });
 

@@ -96,6 +96,68 @@ trait AuthorizesCriminalCase
             ->exists();
     }
 
+    /**
+     * An appeal (or Court of Appeal filing) is against a judgment, so one
+     * must have been delivered first: on a court case, or for a Court of
+     * Appeal filing, on an earlier appeal.
+     */
+    private function assertJudgmentDeliveredForAppeal(CriminalCase $case, bool $allowAppealJudgment = false): void
+    {
+        $judged = \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id)
+            ->whereNotNull('judgment_delivered_date')
+            ->exists();
+
+        if (! $judged && $allowAppealJudgment) {
+            $judged = \App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)
+                ->whereNotNull('judgment_delivered_date')
+                ->exists();
+        }
+
+        abort_unless(
+            $judged,
+            403,
+            'An appeal can only be filed once a judgment has been delivered. Record the judgment delivered date on the court case first.'
+        );
+    }
+
+    /**
+     * Reasons a case cannot be closed yet (empty = it can be). A matter is
+     * finished only once judgment is in and nothing is still running: no
+     * court case awaiting judgment, no pending appeal or Court of Appeal,
+     * and no grounds-for-appeal assessment mid-review.
+     */
+    private function caseClosureBlockers(CriminalCase $case): array
+    {
+        $blockers = [];
+
+        if ($case->status !== 'accepted') {
+            return ['Only an active (accepted) case can be closed.'];
+        }
+
+        $courtCases = \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id);
+
+        if (! (clone $courtCases)->whereNotNull('judgment_delivered_date')->exists()) {
+            $blockers[] = 'No judgment has been delivered on a court case yet.';
+        }
+        if ((clone $courtCases)->whereNull('judgment_delivered_date')->exists()) {
+            $blockers[] = 'A court case is still awaiting judgment.';
+        }
+        if (\App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)
+            ->where('appeal_status', 'pending')->whereNull('judgment_delivered_date')->exists()) {
+            $blockers[] = 'An appeal is still pending.';
+        }
+        if (\App\Models\OAG\Crime\CourtOfAppeal::where('case_id', $case->id)
+            ->whereNull('judgment_delivered_date')->exists()) {
+            $blockers[] = 'A Court of Appeal matter is still awaiting judgment.';
+        }
+        if (\App\Models\OAG\Crime\AppealAssessment::where('case_id', $case->id)
+            ->whereIn('status', ['pending_hod', 'pending_ag', 'returned'])->exists()) {
+            $blockers[] = 'A grounds-for-appeal assessment is still under review.';
+        }
+
+        return $blockers;
+    }
+
     private function groundsNotConfirmedMessage(): string
     {
         return 'An appeal by the Republic can only be filed after the Attorney General has confirmed there are grounds. '

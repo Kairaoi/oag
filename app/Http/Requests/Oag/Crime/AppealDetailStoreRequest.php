@@ -25,6 +25,7 @@ class AppealDetailStoreRequest extends FormRequest
         $this->assertCanActOnCase($case, $this->user());
         $this->assertCaseIsActionable($case);
         $this->assertAgHasApprovedCase($case);
+        $this->assertJudgmentDeliveredForAppeal($case);
 
         return true;
     }

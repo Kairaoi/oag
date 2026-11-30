@@ -15,11 +15,13 @@
     </h2>
 
     <!-- Create Button -->
+    @hasanyrole('cm.registrar|cm.admin|cm.user')
     <div class="text-center mb-3">
         <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-lg px-5" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s;">
             Create New Criminal Case
         </a>
     </div>
+    @endhasanyrole
 
     <!-- Table -->
     <div class="table-responsive shadow-lg rounded-3" style="background: linear-gradient(145deg, #f1f1f1, #ffffff); border: 2px solid #007bff; border-radius: 20px;">
@@ -280,6 +282,7 @@
         canallocate: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
         canSubmitToAg: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
         canDispatch: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
+        canCloseCase: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
         canViewRelatedRecords: {{ (auth()->user()->hasRole('cm.user') || auth()->user()->hasRole('cm.admin')) ? 'true' : 'false' }},
     };
 
@@ -294,6 +297,7 @@
         appeal: @json(route('crime.appeal.create', ':id')),
         courtOfAppeal: @json(route('crime.courtOfAppeal.create', ':id')),
         agReview: @json(route('crime.AgReview.create', ':id')),
+        closeCase: @json(route('crime.criminalCase.close', ':id')),
         registryDispatch: @json(route('crime.RegistryDispatch.create', ':id')),
         destroy: @json(route('crime.criminalCase.destroy', ':id')),
         reviewedCases: @json(route('crime.casereview.reviewed', ':id')),
@@ -459,7 +463,15 @@ $(document).ready(function () {
                     // a lawyer could file an "Appeal" before the AG had even
                     // approved the case for court. Now gated the same way as
                     // "Dispatch to Court": the AG must have approved it.
-                    const canAppealNow = userRoles.canAppeal && row.status === 'accepted' && row.latest_ag_decision === 'approved';
+                    // ...and an appeal is against a judgment, so one must have
+                    // been delivered (AuthorizesCriminalCase::assertJudgmentDeliveredForAppeal).
+                    // Court of Appeal may also follow an earlier appeal's judgment.
+                    const canAppealNow = userRoles.canAppeal && row.status === 'accepted' && row.latest_ag_decision === 'approved'
+                        && row.judged_court_case_count > 0;
+                    const canCourtOfAppealNow = userRoles.canAppeal && row.status === 'accepted' && row.latest_ag_decision === 'approved'
+                        && (row.judged_court_case_count > 0 || row.judged_appeal_count > 0);
+                    // HOD closes a finished matter — see CaseClosureController.
+                    const canCloseNow = userRoles.canCloseCase && row.can_close;
                     // A case is ready for AG submission once reviewed with
                     // sufficient evidence, and either has no submission yet or
                     // its last one was rejected (the lawyer can revise and
@@ -468,7 +480,7 @@ $(document).ready(function () {
                         && (!row.latest_ag_decision || row.latest_ag_decision === 'rejected');
                     const canDispatchNow = userRoles.canDispatch && row.latest_ag_decision === 'approved' && !row.registry_dispatch_count;
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow
-                        || canAppealNow || canSubmitToAgNow || canDispatchNow;
+                        || canAppealNow || canCourtOfAppealNow || canSubmitToAgNow || canDispatchNow || canCloseNow;
 
                     // Record actions dropdown: Edit / Show / Delete only
                     let actions = `<div class="d-md-flex gap-2">`;
@@ -569,13 +581,20 @@ $(document).ready(function () {
                             </li>`;
                         }
 
-                        if (canAppealNow) {
+                        if (canCourtOfAppealNow) {
                             actions += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.courtOfAppeal.replace(':id', row.id)}">
                                     <span><i class="fas fa-balance-scale text-danger"></i> Court of Appeal</span>
                                     ${row.court_of_appeal_count > 0 ? '<span class="badge bg-danger">✓</span>' : ''}
                                 </a>
                             </li>`;
+                        }
+
+                        if (canCloseNow) {
+                            actions += `<li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="${routeUrls.closeCase.replace(':id', row.id)}">
+                                <i class="fas fa-lock"></i> Close Case
+                            </a></li>`;
                         }
 
                         actions += `

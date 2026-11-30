@@ -24,6 +24,7 @@ class CourtOfAppealStoreRequest extends FormRequest
         $this->assertCanActOnCase($case, $this->user());
         $this->assertCaseIsActionable($case);
         $this->assertAgHasApprovedCase($case);
+        $this->assertJudgmentDeliveredForAppeal($case, allowAppealJudgment: true);
 
         return true;
     }
