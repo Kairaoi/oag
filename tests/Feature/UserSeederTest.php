@@ -25,6 +25,11 @@ class UserSeederTest extends TestCase
         // Still keeps the case-management roles it had before.
         $this->assertTrue($admin->hasAllRoles(['cm.admin', 'cm.user']));
 
+        // The admin panel's permissions exist, so the Roles page can grant them.
+        foreach (['view_any_user', 'create_user', 'view_any_role', 'update_role', 'view_any_permission', 'force_delete_any_permission'] as $permission) {
+            $this->assertDatabaseHas('permissions', ['name' => $permission, 'guard_name' => 'web']);
+        }
+
         foreach (['adminassistant@example.com', 'agreviewer@example.com', 'lawyer1@example.com', 'lawyer2@example.com'] as $email) {
             $this->assertFalse(User::where('email', $email)->firstOrFail()->canAccessPanel($panel), "$email should not reach /admin");
         }

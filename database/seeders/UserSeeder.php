@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Hash;
 
@@ -31,6 +32,25 @@ class UserSeeder extends Seeder
         // into the Filament admin panel (/admin — users & roles). Without it
         // seeded, nobody can reach the panel after migrate:fresh --seed.
         Role::firstOrCreate(['name' => 'cm.sysadmin', 'guard_name' => 'web']);
+
+        // Filament Shield permissions for the admin panel's Users / Roles /
+        // Permissions pages — the same 30 rows `php artisan shield:generate
+        // --all --option=permissions --panel=admin` creates. Seeded here so the
+        // Roles page has permissions to tick after migrate:fresh --seed.
+        // (cm.sysadmin itself bypasses these via Shield's super_admin gate.)
+        $resourcePrefixes = config('filament-shield.permission_prefixes.resource');
+        $shieldPermissions = [
+            'user' => $resourcePrefixes,
+            'permission' => $resourcePrefixes,
+            // Shield's own RoleResource only exposes these six.
+            'role' => ['view', 'view_any', 'create', 'update', 'delete', 'delete_any'],
+        ];
+        foreach ($shieldPermissions as $entity => $prefixes) {
+            foreach ($prefixes as $prefix) {
+                Permission::firstOrCreate(['name' => "{$prefix}_{$entity}", 'guard_name' => 'web']);
+            }
+        }
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
         $admin = User::updateOrCreate(
             ['email' => 'adminuser@example.com'],
