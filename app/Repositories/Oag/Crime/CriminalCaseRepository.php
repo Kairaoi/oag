@@ -108,6 +108,7 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw('(SELECT ag_decision FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_decision'),
             DB::raw('(SELECT COUNT(*) FROM registry_dispatches WHERE registry_dispatches.case_id = cases.id AND registry_dispatches.deleted_at IS NULL) as registry_dispatch_count'),
             'cases.closed_at',
+            'cases.lawyer_id',
             DB::raw("(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.appeal_status = 'pending' AND appeal_details.judgment_delivered_date IS NULL) as pending_appeal_count"),
             DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.status IN ('pending_hod','pending_ag','returned')) as open_assessment_count"),
         ]);
