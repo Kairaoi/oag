@@ -79,5 +79,36 @@
             <a href="{{ route('crime.court-hearings.edit', $courtCase->id) }}" class="btn btn-warning">Edit</a>
         </div>
     </div>
+
+    <!-- Grounds for appeal (after judgment) -->
+    @php $appealAssessment = $courtCase->appealAssessment; @endphp
+    <div class="card mt-4" id="grounds-for-appeal">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fas fa-balance-scale me-2"></i>Grounds for appeal</span>
+            @if ($appealAssessment)
+                <span class="badge bg-secondary">{{ $appealAssessment->status_label }}</span>
+            @endif
+        </div>
+        <div class="card-body">
+            @if (session('error'))
+                <div class="alert alert-warning">{{ session('error') }}</div>
+            @endif
+
+            @if ($appealAssessment)
+                <p class="mb-3">
+                    {{ $appealAssessment->has_grounds ? 'The lawyer has identified grounds for appeal' : 'The lawyer found no grounds for appeal' }}
+                    @if ($appealAssessment->has_grounds) ({{ $appealAssessment->grounds()->count() }} ground(s)) @endif.
+                </p>
+                <a href="{{ route('crime.appeal-assessments.show', $appealAssessment->id) }}" class="btn btn-primary">View assessment</a>
+            @elseif (! $courtCase->judgment_delivered_date)
+                <p class="text-muted mb-0">Once the judgment or ruling is issued (record the judgment delivered date), the responsible lawyer can assess whether there are grounds for appeal.</p>
+            @elseif (auth()->user()->hasAnyRole(['cm.user', 'cm.admin']))
+                <p class="text-muted">Judgment has been delivered. The responsible lawyer should study the judgment, with a senior lawyer, and record whether there are grounds to appeal for HOD review and AG confirmation.</p>
+                <a href="{{ route('crime.appeal-assessments.create', $courtCase->id) }}" class="btn btn-primary"><i class="fas fa-plus me-1"></i>Assess grounds for appeal</a>
+            @else
+                <p class="text-muted mb-0">No grounds-for-appeal assessment has been recorded yet.</p>
+            @endif
+        </div>
+    </div>
 </div>
 @endsection

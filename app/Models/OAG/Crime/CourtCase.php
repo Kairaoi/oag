@@ -98,4 +98,10 @@ class CourtCase extends Model
     {
         return $this->belongsTo(User::class, 'updated_by');
     }
+
+    // Grounds-for-appeal assessment made after this court case's judgment
+    public function appealAssessment()
+    {
+        return $this->hasOne(AppealAssessment::class, 'court_case_id');
+    }
 }
