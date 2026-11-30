@@ -27,12 +27,16 @@ class UserSeeder extends Seeder
         // AG Review gate: approves/rejects a case before it can be dispatched
         // to court — distinct from cm.admin (allocation) and cm.user (review).
         Role::firstOrCreate(['name' => 'cm.ag', 'guard_name' => 'web']);
+        // System administration: the only role User::canAccessPanel() lets
+        // into the Filament admin panel (/admin — users & roles). Without it
+        // seeded, nobody can reach the panel after migrate:fresh --seed.
+        Role::firstOrCreate(['name' => 'cm.sysadmin', 'guard_name' => 'web']);
 
         $admin = User::updateOrCreate(
             ['email' => 'adminuser@example.com'],
             ['name' => 'Admin User', 'password' => Hash::make('Password123!')]
         );
-        $admin->syncRoles(['cm.admin', 'cm.user']);
+        $admin->syncRoles(['cm.admin', 'cm.user', 'cm.sysadmin']);
 
         // Named "Registrar", not "Lawyer 1" — this account only ever holds
         // cm.registrar (case intake + Registry dispatch), never cm.user, so a
