@@ -176,6 +176,9 @@ Route::get('appeal-assessments/{appeal_assessment}/outcome', [\App\Http\Controll
     ->name('appeal-assessments.outcome.edit');
 Route::put('appeal-assessments/{appeal_assessment}/outcome', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'updateOutcome'])
     ->name('appeal-assessments.outcome.update');
+Route::get('appeal-assessments/{appeal_assessment}/documents/{document}', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'download'])
+    ->whereIn('document', ['judgment', 'transcript'])
+    ->name('appeal-assessments.document');
 
 
 });

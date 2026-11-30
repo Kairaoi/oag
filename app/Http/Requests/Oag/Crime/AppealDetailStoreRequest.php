@@ -30,6 +30,23 @@ class AppealDetailStoreRequest extends FormRequest
     }
 
     /**
+     * "Appellant" (filing_date_type = court) means the Republic is appealing,
+     * which needs the AG's confirmation of grounds on record first.
+     */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty() || $this->input('filing_date_type') !== 'court') {
+                return;
+            }
+
+            if (! $this->hasAgConfirmedGroundsForAppeal((int) $this->input('case_id'))) {
+                $validator->errors()->add('filing_date_type', $this->groundsNotConfirmedMessage());
+            }
+        });
+    }
+
+    /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array

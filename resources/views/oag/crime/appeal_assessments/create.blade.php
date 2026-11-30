@@ -12,7 +12,7 @@
 
     <h2 class="h4 mb-4" style="color: #0a2463;">Grounds for appeal assessment</h2>
 
-    <form method="POST" action="{{ route('crime.appeal-assessments.store') }}">
+    <form method="POST" action="{{ route('crime.appeal-assessments.store') }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="court_case_id" value="{{ $courtCase->id }}">
 

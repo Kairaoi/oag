@@ -80,11 +80,15 @@
        <!-- Date Source Dropdown -->
 <div class="form-group">
     <label for="filing_date_type" class="text-white">Party Positions</label>
-    <select id="filing_date_type" name="filing_date_type" class="form-control" onchange="toggleFilingDateInput()" required>
+    <select id="filing_date_type" name="filing_date_type" class="form-control @error('filing_date_type') is-invalid @enderror" onchange="toggleFilingDateInput()" required>
         <option value="">-- Select Source --</option>
         <option value="court" {{ old('filing_date_type') == 'court' ? 'selected' : '' }}>Appellant</option>
         <option value="defendant" {{ old('filing_date_type') == 'defendant' ? 'selected' : '' }}>Defendant</option>
     </select>
+    @error('filing_date_type')
+        <div class="invalid-feedback d-block">{{ $message }}</div>
+    @enderror
+    <small class="form-text text-muted">Appellant (Republic appealing) requires the AG to have confirmed grounds for appeal on the court case.</small>
 </div>
 
 <!-- Dynamic Date Input -->

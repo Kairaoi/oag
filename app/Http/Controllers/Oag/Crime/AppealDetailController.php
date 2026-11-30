@@ -156,7 +156,18 @@ $data = [
     public function edit($id)
     {
         $appeal = $this->appealDetailRepository->getById($id);
-        return view('oag.crime.appeal_details.edit', compact('appeal'));
+
+        // Grounds are now recorded on the grounds-for-appeal assessment; the
+        // old free-text appeal_grounds field is shown read-only for history.
+        $groundsAssessment = $appeal
+            ? \App\Models\OAG\Crime\AppealAssessment::with('grounds')
+                ->where('case_id', $appeal->case_id)
+                ->where('has_grounds', true)
+                ->latest('id')
+                ->first()
+            : null;
+
+        return view('oag.crime.appeal_details.edit', compact('appeal', 'groundsAssessment'));
     }
 
     public function update(\App\Http\Requests\Oag\Crime\AppealDetailUpdateRequest $request, $id)

@@ -82,4 +82,23 @@ trait AuthorizesCriminalCase
             'This case must be approved by the Attorney General before an appeal can be filed.'
         );
     }
+
+    /**
+     * An appeal brought by the Republic (OAG as appellant) may only be filed
+     * once the AG has confirmed, through a grounds-for-appeal assessment,
+     * that there are grounds. Defence appeals (OAG responding) are not gated.
+     */
+    private function hasAgConfirmedGroundsForAppeal(int $caseId): bool
+    {
+        return \App\Models\OAG\Crime\AppealAssessment::where('case_id', $caseId)
+            ->where('status', \App\Models\OAG\Crime\AppealAssessment::STATUS_CONFIRMED)
+            ->where('has_grounds', true)
+            ->exists();
+    }
+
+    private function groundsNotConfirmedMessage(): string
+    {
+        return 'An appeal by the Republic can only be filed after the Attorney General has confirmed there are grounds. '
+            . 'Complete the "Grounds for appeal" assessment on the court case first.';
+    }
 }

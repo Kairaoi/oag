@@ -20,7 +20,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('crime.appeal-assessments.update', $assessment->id) }}">
+    <form method="POST" action="{{ route('crime.appeal-assessments.update', $assessment->id) }}" enctype="multipart/form-data">
         @csrf
         @method('PUT')
 

@@ -57,6 +57,23 @@
                     @endforeach
                 </select>
             </div>
+            @foreach (['judgment' => 'Judgment / ruling', 'transcript' => 'Court transcript'] as $doc => $docLabel)
+                @php [$pathCol, $nameCol] = \App\Models\OAG\Crime\AppealAssessment::DOCUMENTS[$doc]; @endphp
+                <div class="col-md-6">
+                    <label for="{{ $doc }}_file" class="form-label">{{ $docLabel }} file <span class="text-muted fw-normal">(optional)</span></label>
+                    <input type="file" name="{{ $doc }}_file" id="{{ $doc }}_file" accept=".pdf,.doc,.docx"
+                           class="form-control @error($doc . '_file') is-invalid @enderror">
+                    @error($doc . '_file')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                    <div class="form-text">
+                        PDF or Word, up to 20 MB.
+                        @if ($assessment->exists && $assessment->$pathCol)
+                            Current: <a href="{{ route('crime.appeal-assessments.document', [$assessment->id, $doc]) }}">{{ $assessment->$nameCol }}</a> — uploading a new file replaces it.
+                        @endif
+                    </div>
+                </div>
+            @endforeach
             <div class="col-md-6">
                 <label for="senior_lawyer_id" class="form-label">Senior lawyer consulted</label>
                 <select name="senior_lawyer_id" id="senior_lawyer_id" class="form-select">

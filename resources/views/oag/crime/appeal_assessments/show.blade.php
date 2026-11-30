@@ -121,6 +121,18 @@
                         <dd class="col-sm-7">{{ optional($assessment->judgment_reviewed_date)->format('j M Y') ?? '—' }}</dd>
                         <dt class="col-sm-5">Transcript</dt>
                         <dd class="col-sm-7">{{ AppealAssessment::TRANSCRIPT_STATUSES[$assessment->transcript_status] ?? '—' }}</dd>
+                        <dt class="col-sm-5">Documents</dt>
+                        <dd class="col-sm-7">
+                            @php $anyDoc = false; @endphp
+                            @foreach (['judgment' => 'Judgment', 'transcript' => 'Transcript'] as $doc => $docLabel)
+                                @php [$pathCol, $nameCol] = AppealAssessment::DOCUMENTS[$doc]; @endphp
+                                @if ($assessment->$pathCol)
+                                    @php $anyDoc = true; @endphp
+                                    <div><a href="{{ route('crime.appeal-assessments.document', [$assessment->id, $doc]) }}"><i class="fas fa-file-download me-1"></i>{{ $docLabel }}</a> <span class="text-muted small">{{ $assessment->$nameCol }}</span></div>
+                                @endif
+                            @endforeach
+                            @unless ($anyDoc) — @endunless
+                        </dd>
                         <dt class="col-sm-5">Notes</dt>
                         <dd class="col-sm-7 mb-0" style="white-space: pre-line;">{{ $assessment->assessment_notes ?: '—' }}</dd>
                     </dl>

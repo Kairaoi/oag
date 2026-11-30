@@ -7,7 +7,9 @@ use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -181,5 +183,151 @@ class AppealAssessmentWorkflowTest extends TestCase
         $this->actingAs($this->lawyer)
             ->get(route('crime.appeal-assessments.create', $pending->id))
             ->assertRedirect(route('crime.court-cases.show', $pending->id));
+    }
+
+    /** Push an assessment all the way to AG confirmation. */
+    private function confirmAssessment(CourtCase $courtCase, bool $hasGrounds, array $extra = []): AppealAssessment
+    {
+        $this->actingAs($this->lawyer)->post(route('crime.appeal-assessments.store'), array_merge([
+            'court_case_id' => $courtCase->id,
+            'has_grounds' => $hasGrounds ? '1' : '0',
+            'grounds' => $hasGrounds ? ['Misdirection on the law'] : [],
+        ], $extra));
+        $assessment = AppealAssessment::where('court_case_id', $courtCase->id)->firstOrFail();
+        $this->actingAs($this->hod)->post(route('crime.appeal-assessments.hod-decision', $assessment->id), ['decision' => 'agreed']);
+        $this->actingAs($this->ag)->post(route('crime.appeal-assessments.ag-decision', $assessment->id), ['decision' => 'confirmed']);
+
+        return $assessment->fresh();
+    }
+
+    private function approveByAg(CourtCase $courtCase): void
+    {
+        DB::table('ag_reviews')->insert([
+            'case_id' => $courtCase->case_id,
+            'submitted_by' => $this->lawyer->id,
+            'submitted_at' => now()->toDateString(),
+            'ag_decision' => 'approved',
+            'created_by' => $this->lawyer->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function appealPayload(CourtCase $courtCase, string $party): array
+    {
+        return [
+            'case_id' => $courtCase->case_id,
+            'appeal_case_number' => 'APP-' . uniqid(),
+            'filing_date_type' => $party,
+            'filing_date_value' => now()->toDateString(),
+            'court_outcome' => 'lose',
+            'appeal_status' => 'pending',
+        ];
+    }
+
+    public function test_republic_appeal_requires_ag_confirmed_grounds_but_defence_appeal_does_not(): void
+    {
+        $courtCase = $this->makeCourtCase();
+        $this->approveByAg($courtCase);
+
+        // Republic (Appellant) without a confirmed assessment -> blocked.
+        $this->actingAs($this->lawyer)
+            ->post(route('crime.appeal.store'), $this->appealPayload($courtCase, 'court'))
+            ->assertSessionHasErrors('filing_date_type');
+        $this->assertDatabaseMissing('appeal_details', ['case_id' => $courtCase->case_id]);
+
+        // Defence appeal -> not gated.
+        $this->actingAs($this->lawyer)
+            ->post(route('crime.appeal.store'), $this->appealPayload($courtCase, 'defendant'))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('appeal_details', ['case_id' => $courtCase->case_id, 'filing_date_source' => 'defendant']);
+
+        // After the AG confirms grounds, the Republic's appeal goes through.
+        $this->confirmAssessment($courtCase, hasGrounds: true);
+        $this->actingAs($this->lawyer)
+            ->post(route('crime.appeal.store'), $this->appealPayload($courtCase, 'court'))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('appeal_details', ['case_id' => $courtCase->case_id, 'filing_date_source' => 'court']);
+    }
+
+    public function test_confirmed_no_grounds_does_not_unlock_republic_appeal(): void
+    {
+        $courtCase = $this->makeCourtCase();
+        $this->approveByAg($courtCase);
+        $this->confirmAssessment($courtCase, hasGrounds: false);
+
+        // Case is closed by then, so the existing "actionable" rule also applies;
+        // either way no Republic appeal is recorded.
+        $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), $this->appealPayload($courtCase, 'court'));
+        $this->assertDatabaseMissing('appeal_details', ['case_id' => $courtCase->case_id]);
+    }
+
+    public function test_judgment_and_transcript_can_be_uploaded_replaced_and_downloaded(): void
+    {
+        Storage::fake('local');
+        $courtCase = $this->makeCourtCase();
+
+        $this->actingAs($this->lawyer)->post(route('crime.appeal-assessments.store'), [
+            'court_case_id' => $courtCase->id,
+            'has_grounds' => '1',
+            'grounds' => ['Misdirection'],
+            'judgment_file' => UploadedFile::fake()->create('judgment.pdf', 200, 'application/pdf'),
+        ])->assertSessionHasNoErrors();
+
+        $assessment = AppealAssessment::where('court_case_id', $courtCase->id)->firstOrFail();
+        $this->assertSame('judgment.pdf', $assessment->judgment_file_name);
+        Storage::disk('local')->assertExists($assessment->judgment_file_path);
+        $this->assertNull($assessment->transcript_file_path, 'uploads are optional');
+
+        // HOD and AG can download what the lawyer studied.
+        $this->actingAs($this->hod)->get(route('crime.appeal-assessments.document', [$assessment->id, 'judgment']))->assertOk();
+        $this->actingAs($this->ag)->get(route('crime.appeal-assessments.document', [$assessment->id, 'judgment']))->assertOk();
+        $this->actingAs($this->ag)->get(route('crime.appeal-assessments.document', [$assessment->id, 'transcript']))->assertNotFound();
+
+        // Replacing deletes the old file.
+        $oldPath = $assessment->judgment_file_path;
+        $this->actingAs($this->lawyer)->put(route('crime.appeal-assessments.update', $assessment->id), [
+            'has_grounds' => '1',
+            'grounds' => ['Misdirection'],
+            'judgment_file' => UploadedFile::fake()->create('judgment-v2.pdf', 100, 'application/pdf'),
+            'transcript_file' => UploadedFile::fake()->create('transcript.docx', 100),
+        ])->assertSessionHasNoErrors();
+        $assessment->refresh();
+        Storage::disk('local')->assertMissing($oldPath);
+        $this->assertSame('judgment-v2.pdf', $assessment->judgment_file_name);
+        $this->assertSame('transcript.docx', $assessment->transcript_file_name);
+
+        // Only PDF/Word accepted.
+        $this->actingAs($this->lawyer)->put(route('crime.appeal-assessments.update', $assessment->id), [
+            'has_grounds' => '1',
+            'grounds' => ['Misdirection'],
+            'judgment_file' => UploadedFile::fake()->create('photo.exe', 10),
+        ])->assertSessionHasErrors('judgment_file');
+    }
+
+    public function test_legacy_appeal_grounds_text_is_read_only(): void
+    {
+        $courtCase = $this->makeCourtCase();
+        $appealId = DB::table('appeal_details')->insertGetId([
+            'case_id' => $courtCase->case_id,
+            'appeal_case_number' => 'APP-' . uniqid(),
+            'appeal_status' => 'pending',
+            'filing_date_source' => 'defendant',
+            'appeal_grounds' => 'Legacy free-text grounds',
+            'created_by' => $this->lawyer->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->lawyer)->get(route('crime.appeal.edit', $appealId))
+            ->assertOk()
+            ->assertSee('Legacy free-text grounds')
+            ->assertDontSee('name="appeal_grounds"', false);
+
+        $this->actingAs($this->lawyer)->put(route('crime.appeal.update', $appealId), [
+            'appeal_status' => 'pending',
+            'appeal_grounds' => 'Overwritten',
+        ]);
+        $this->assertSame('Legacy free-text grounds', DB::table('appeal_details')->where('id', $appealId)->value('appeal_grounds'));
     }
 }

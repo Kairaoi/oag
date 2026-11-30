@@ -7,6 +7,8 @@ use Illuminate\Validation\Rule;
 
 class AppealDetailUpdateRequest extends FormRequest
 {
+    use \App\Http\Controllers\Concerns\AuthorizesCriminalCase;
+
     /**
      * Closing a pre-existing gap — edit/update had no role check at all
      * (create/store already required cm.user).
@@ -16,6 +18,29 @@ class AppealDetailUpdateRequest extends FormRequest
         abort_unless($this->user()->hasRole('cm.user'), 403);
 
         return true;
+    }
+
+    /**
+     * Switching an existing appeal to "Republic is appellant" is held to the
+     * same grounds-confirmed rule as filing one. Appeals already recorded as
+     * the Republic's are left editable, so legacy records aren't locked out.
+     */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty() || $this->input('filing_date_source') !== 'court') {
+                return;
+            }
+
+            $appeal = \App\Models\OAG\Crime\AppealDetail::find($this->route('appeal'));
+            if (! $appeal || $appeal->filing_date_source === 'court') {
+                return;
+            }
+
+            if (! $this->hasAgConfirmedGroundsForAppeal((int) $appeal->case_id)) {
+                $validator->errors()->add('filing_date_source', $this->groundsNotConfirmedMessage());
+            }
+        });
     }
 
     /**
@@ -35,7 +60,7 @@ class AppealDetailUpdateRequest extends FormRequest
             'appeal_filing_date' => 'nullable|date',
             'filing_date_source' => 'nullable|in:court,defendant',
             'appeal_status' => 'required|in:pending,appealed,dismissed,withdrawn',
-            'appeal_grounds' => 'nullable|string',
+            // appeal_grounds is read-only now (see AppealAssessment grounds)
             'appeal_decision' => 'nullable|string',
             'appeal_decision_date' => 'nullable|date',
         ];

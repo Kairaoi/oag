@@ -9,6 +9,7 @@ use App\Models\OAG\Crime\CourtCase;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /**
@@ -81,6 +82,8 @@ class AppealAssessmentController extends Controller
             return $assessment;
         });
 
+        $this->storeDocuments($assessment, $request);
+
         return redirect()->route('crime.appeal-assessments.show', $assessment->id)
             ->with('status', 'Assessment submitted to the Head of Department for review.');
     }
@@ -144,6 +147,8 @@ class AppealAssessmentController extends Controller
 
             $this->syncGrounds($assessment, $data);
         });
+
+        $this->storeDocuments($assessment, $request);
 
         return redirect()->route('crime.appeal-assessments.show', $assessment->id)
             ->with('status', 'Assessment updated and resubmitted to the Head of Department.');
@@ -276,7 +281,52 @@ class AppealAssessmentController extends Controller
             ->with('status', 'Appeal outcome recorded.');
     }
 
+    /**
+     * Download an attached judgment/transcript. Files live on the private
+     * local disk, so this route is the only way to reach them.
+     */
+    public function download($id, string $document)
+    {
+        abort_unless(auth()->user()->hasAnyRole(['cm.user', 'cm.admin', 'cm.ag']), 403);
+        abort_unless(isset(AppealAssessment::DOCUMENTS[$document]), 404);
+
+        $assessment = AppealAssessment::findOrFail($id);
+        [$pathColumn, $nameColumn] = AppealAssessment::DOCUMENTS[$document];
+
+        abort_unless($assessment->$pathColumn && Storage::disk('local')->exists($assessment->$pathColumn), 404);
+
+        return Storage::disk('local')->download($assessment->$pathColumn, $assessment->$nameColumn);
+    }
+
     // ------------------------------------------------------------------
+
+    /**
+     * Save any uploaded judgment/transcript, replacing (and deleting) the
+     * previous file for that slot. Uploads are optional.
+     */
+    private function storeDocuments(AppealAssessment $assessment, Request $request): void
+    {
+        $changes = [];
+
+        foreach (AppealAssessment::DOCUMENTS as $document => [$pathColumn, $nameColumn]) {
+            $file = $request->file($document . '_file');
+            if (! $file) {
+                continue;
+            }
+
+            $old = $assessment->$pathColumn;
+            $changes[$pathColumn] = $file->store('appeal-assessments/' . $assessment->id, 'local');
+            $changes[$nameColumn] = $file->getClientOriginalName();
+
+            if ($old && $old !== $changes[$pathColumn]) {
+                Storage::disk('local')->delete($old);
+            }
+        }
+
+        if ($changes) {
+            $assessment->update($changes);
+        }
+    }
 
     private function validateAssessment(Request $request): array
     {
@@ -288,7 +338,11 @@ class AppealAssessmentController extends Controller
             'assessment_notes' => 'nullable|string',
             'grounds' => 'array',
             'grounds.*' => 'nullable|string',
+            'judgment_file' => 'nullable|file|mimes:pdf,doc,docx|max:20480',
+            'transcript_file' => 'nullable|file|mimes:pdf,doc,docx|max:20480',
         ], [
+            'judgment_file.mimes' => 'The judgment must be a PDF or Word document.',
+            'transcript_file.mimes' => 'The transcript must be a PDF or Word document.',
             'has_grounds.required' => 'Please indicate whether there are grounds for appeal.',
         ]);
 

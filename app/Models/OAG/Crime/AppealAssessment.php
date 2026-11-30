@@ -32,6 +32,12 @@ class AppealAssessment extends Model
         'not_available' => 'Not available',
     ];
 
+    // Uploadable documents: form field => [path column, original-name column]
+    public const DOCUMENTS = [
+        'judgment' => ['judgment_file_path', 'judgment_file_name'],
+        'transcript' => ['transcript_file_path', 'transcript_file_name'],
+    ];
+
     public const OUTCOMES = [
         'allowed' => 'Appeal allowed',
         'partly_allowed' => 'Appeal partly allowed',
@@ -48,6 +54,10 @@ class AppealAssessment extends Model
         'judgment_reviewed_date',
         'transcript_status',
         'assessment_notes',
+        'judgment_file_path',
+        'judgment_file_name',
+        'transcript_file_path',
+        'transcript_file_name',
         'status',
         'hod_id',
         'hod_decision',

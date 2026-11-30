@@ -70,12 +70,29 @@
             @enderror
         </div>
 
+        {{-- Grounds are recorded on the grounds-for-appeal assessment, not here. --}}
         <div class="form-group">
-            <label for="appeal_grounds" class="text-white">Appeal Grounds</label>
-            <textarea name="appeal_grounds" id="appeal_grounds" class="form-control @error('appeal_grounds') is-invalid @enderror" rows="3">{{ old('appeal_grounds', $appeal->appeal_grounds) }}</textarea>
-            @error('appeal_grounds')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
+            <label class="text-white">Appeal Grounds</label>
+            <div class="card card-body bg-light">
+                @if ($groundsAssessment && $groundsAssessment->grounds->isNotEmpty())
+                    <ol class="mb-2 ps-3">
+                        @foreach ($groundsAssessment->grounds as $ground)
+                            <li style="white-space: pre-line;">{{ $ground->ground }}</li>
+                        @endforeach
+                    </ol>
+                    <a href="{{ route('crime.appeal-assessments.show', $groundsAssessment->id) }}" class="small">
+                        View or update in the grounds-for-appeal assessment ({{ $groundsAssessment->status_label }}) &rarr;
+                    </a>
+                @else
+                    <span class="text-muted small">No grounds-for-appeal assessment recorded for this case. Grounds are recorded from the court case page.</span>
+                @endif
+
+                @if ($appeal->appeal_grounds)
+                    <hr class="my-2">
+                    <div class="small text-muted mb-1">Previously recorded (read-only):</div>
+                    <div class="small" style="white-space: pre-line;">{{ $appeal->appeal_grounds }}</div>
+                @endif
+            </div>
         </div>
 
         <div class="form-group">
