@@ -38,6 +38,10 @@ $(document).ready(function () {
         show: @json(route('crime.ag-reviews.show', ':id')),
         destroy: @json(route('crime.ag-reviews.destroy', ':id')),
     };
+    // Mirrors AgReview::canRecordDecision() / canBeDeletedBy(): both only
+    // apply while the review is still pending.
+    const canRecordDecision = {{ auth()->user()->hasRole('cm.ag') ? 'true' : 'false' }};
+    const canWithdraw = {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }};
 
     const table = $('#ag-review-table').DataTable({
         processing: true,
@@ -62,18 +66,22 @@ $(document).ready(function () {
                 orderable: false,
                 searchable: false,
                 render: function (row) {
-                    return `
-                        <a href="${routeUrls.show.replace(':id', row.id)}" class="btn btn-sm btn-info">Show</a>
-                        <a href="${routeUrls.edit.replace(':id', row.id)}" class="btn btn-sm btn-primary">Edit</a>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="deleteAgReview(${row.id})">Delete</button>
-                    `;
+                    const pending = row.ag_decision === 'pending';
+                    let html = `<a href="${routeUrls.show.replace(':id', row.id)}" class="btn btn-sm btn-info">Show</a>`;
+                    if (pending && canRecordDecision) {
+                        html += ` <a href="${routeUrls.edit.replace(':id', row.id)}" class="btn btn-sm btn-primary">Record Decision</a>`;
+                    }
+                    if (pending && canWithdraw) {
+                        html += ` <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteAgReview(${row.id})">Withdraw</button>`;
+                    }
+                    return html;
                 }
             }
         ]
     });
 
     window.deleteAgReview = function (id) {
-        if (!confirm('Delete this AG review record?')) {
+        if (!confirm('Withdraw this submission? The lawyer will need to submit the case to the AG again.')) {
             return;
         }
 
@@ -85,7 +93,7 @@ $(document).ready(function () {
                 table.ajax.reload(null, false);
             },
             error: function () {
-                alert('Failed to delete the AG review.');
+                alert('Could not withdraw this submission. Only the HOD can withdraw a submission, and only while the AG decision is still pending.');
             }
         });
     };

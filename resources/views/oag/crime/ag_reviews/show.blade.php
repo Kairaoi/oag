@@ -39,7 +39,9 @@
 
         <div class="card-footer text-center">
             <a href="{{ route('crime.ag-reviews.index') }}" class="btn btn-primary">Back to AG Reviews</a>
-            <a href="{{ route('crime.ag-reviews.edit', $agReview->id) }}" class="btn btn-warning">Edit</a>
+            @if ($agReview->canRecordDecision(auth()->user()))
+                <a href="{{ route('crime.ag-reviews.edit', $agReview->id) }}" class="btn btn-warning">Record Decision</a>
+            @endif
         </div>
     </div>
 </div>

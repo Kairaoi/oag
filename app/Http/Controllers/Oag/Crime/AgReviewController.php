@@ -105,6 +105,7 @@ class AgReviewController extends Controller
 
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
+        abort_unless($agReview->isPending(), 403, 'This AG decision has already been recorded and cannot be changed.');
 
         // The AG previously only saw the case name and submission date —
         // nothing about the actual legal work — so there was no way to
@@ -144,6 +145,16 @@ class AgReviewController extends Controller
 
     public function destroy($id)
     {
+        $agReview = $this->agReviewRepository->getById($id);
+        abort_if(!$agReview, 404);
+        abort_unless(
+            $agReview->canBeDeletedBy(auth()->user()),
+            403,
+            $agReview->isPending()
+                ? 'Only the HOD can withdraw a pending AG submission.'
+                : 'A decided AG review is a permanent record and cannot be deleted.'
+        );
+
         $deleted = $this->agReviewRepository->deleteById($id);
 
         if (!$deleted) {

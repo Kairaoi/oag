@@ -53,4 +53,29 @@ class AgReview extends Model
     {
         return $this->belongsTo(User::class, 'updated_by');
     }
+
+    public function isPending(): bool
+    {
+        return $this->ag_decision === 'pending';
+    }
+
+    /**
+     * Only the AG records the decision, and only once: after approval the
+     * case moves on to Registry, and after rejection the lawyer resubmits
+     * as a new review, so a decided review is a record, not a draft.
+     */
+    public function canRecordDecision(User $user): bool
+    {
+        return $this->isPending() && $user->hasRole('cm.ag');
+    }
+
+    /**
+     * The HOD may withdraw a submission sent in error while it is still
+     * pending. Decided reviews are never deleted (an approval is what lets
+     * Registry dispatch the case).
+     */
+    public function canBeDeletedBy(User $user): bool
+    {
+        return $this->isPending() && $user->hasRole('cm.admin');
+    }
 }

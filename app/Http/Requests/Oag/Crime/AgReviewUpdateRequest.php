@@ -10,6 +10,9 @@ class AgReviewUpdateRequest extends FormRequest
     {
         abort_unless($this->user()->hasRole('cm.ag'), 403);
 
+        $agReview = \App\Models\OAG\Crime\AgReview::find($this->route('ag_review'));
+        abort_if($agReview && !$agReview->isPending(), 403, 'This AG decision has already been recorded and cannot be changed.');
+
         return true;
     }
 
