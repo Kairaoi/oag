@@ -21,7 +21,7 @@
         <div class="alert alert-danger">{{ $errors->first() }}</div>
     @endif
 
-    <form method="POST" action="{{ route('crime.appeal-assessments.advise.store', $courtCase->id) }}" class="card">
+    <form method="POST" action="{{ route('crime.appeal-assessments.advise.store', $courtCase->id) }}" enctype="multipart/form-data" class="card">
         @csrf
         <div class="card-body">
             <label class="form-label fw-semibold">Grounds of appeal</label>
@@ -36,7 +36,19 @@
             <button type="button" class="btn btn-sm btn-outline-secondary mb-3" id="add-ground"><i class="fas fa-plus me-1"></i>Add ground</button>
 
             <label for="ag_comments" class="form-label fw-semibold d-block">Advice to the DPP <span class="text-muted fw-normal">(optional)</span></label>
-            <textarea name="ag_comments" id="ag_comments" rows="3" class="form-control">{{ old('ag_comments') }}</textarea>
+            <textarea name="ag_comments" id="ag_comments" rows="3" class="form-control mb-3">{{ old('ag_comments') }}</textarea>
+
+            {{-- The appeal is argued from the judgment, not the case file; the transcript may be part of it. --}}
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label for="judgment_file" class="form-label fw-semibold">Judgment <span class="text-muted fw-normal">(optional, PDF or Word)</span></label>
+                    <input type="file" name="judgment_file" id="judgment_file" class="form-control" accept=".pdf,.doc,.docx">
+                </div>
+                <div class="col-md-6">
+                    <label for="transcript_file" class="form-label fw-semibold">Transcript <span class="text-muted fw-normal">(optional, if not part of the judgment)</span></label>
+                    <input type="file" name="transcript_file" id="transcript_file" class="form-control" accept=".pdf,.doc,.docx">
+                </div>
+            </div>
         </div>
         <div class="card-footer d-flex gap-2">
             <button type="submit" class="btn btn-primary"><i class="fas fa-balance-scale me-1"></i>Advise appeal</button>
