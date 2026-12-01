@@ -35,11 +35,12 @@ class UserSeederTest extends TestCase
         $this->assertTrue($dpp->hasRole('cm.admin'));
         $this->assertNull(User::where('email', 'adminassistant@example.com')->first());
 
-        // The Deputy DPP holds the allocation role, and can't reach /admin.
-        $deputy = User::where('email', 'deputydpp@example.com')->firstOrFail();
-        $this->assertSame('Deputy DPP', $deputy->name);
-        $this->assertTrue($deputy->hasRole('cm.allocator'));
-        $this->assertFalse($deputy->canAccessPanel($panel));
+        // DPP and Deputy DPP are one person: one DPP login, no separate
+        // allocation account; the allocation role remains available.
+        $this->assertNull(User::where('email', 'deputydpp@example.com')->first());
+        $this->assertNull(User::where('email', 'allocator@example.com')->first());
+        $this->assertDatabaseHas('roles', ['name' => 'cm.allocator']);
+        $this->assertSame(0, User::role('cm.allocator')->count());
 
         foreach (['dpp@example.com', 'agreviewer@example.com', 'lawyer1@example.com', 'lawyer2@example.com'] as $email) {
             $this->assertFalse(User::where('email', $email)->firstOrFail()->canAccessPanel($panel), "$email should not reach /admin");

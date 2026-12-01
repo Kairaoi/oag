@@ -28,9 +28,9 @@ class UserSeeder extends Seeder
         // AG Review gate: approves/rejects a case before it can be dispatched
         // to court — distinct from cm.admin (allocation) and cm.user (review).
         Role::firstOrCreate(['name' => 'cm.ag', 'guard_name' => 'web']);
-        // Deputy DPP: allocates/reallocates cases to lawyers on the DPP's
-        // behalf, without the DPP's other powers (reviewing submissions,
-        // forwarding to the AG, appeals, closing cases).
+        // Allocation-only (e.g. a Deputy DPP): allocates/reallocates cases on
+        // the DPP's behalf, without the DPP's other powers. Not assigned to
+        // anyone by default — the DPP allocates.
         // See CriminalCaseAllocateRequest::ROLES.
         Role::firstOrCreate(['name' => 'cm.allocator', 'guard_name' => 'web']);
         // System administration: the only role User::canAccessPanel() lets
@@ -102,16 +102,26 @@ class UserSeeder extends Seeder
         );
         $agReviewer->syncRoles(['cm.ag']);
 
-        // Deputy Director of Public Prosecutions — the allocation role. Takes
-        // over the earlier "Case Allocator" (allocator@example.com) test
-        // account if it is still there, so its history stays with it.
-        if (!User::where('email', 'deputydpp@example.com')->exists()) {
-            User::where('email', 'allocator@example.com')->update(['email' => 'deputydpp@example.com']);
+        // The DPP and the Deputy DPP are one person, so the DPP account above
+        // does the allocation too and no separate allocation-only account is
+        // seeded. The cm.allocator role stays available (created above) for a
+        // deputy appointed later. Remove the earlier test accounts that held
+        // it, moving any allocations they made to the DPP.
+        foreach (['deputydpp@example.com', 'allocator@example.com'] as $email) {
+            $old = User::where('email', $email)->first();
+            if (!$old) {
+                continue;
+            }
+            \Illuminate\Support\Facades\DB::table('cases')->where('allocated_by', $old->id)->update(['allocated_by' => $dpp->id]);
+            \Illuminate\Support\Facades\DB::table('cases')->where('updated_by', $old->id)->update(['updated_by' => $dpp->id]);
+            \Illuminate\Support\Facades\DB::table('case_reallocations')->where('created_by', $old->id)->update(['created_by' => $dpp->id]);
+            \Illuminate\Support\Facades\DB::table('case_reallocations')->where('updated_by', $old->id)->update(['updated_by' => $dpp->id]);
+            $old->syncRoles([]);
+            try {
+                $old->delete();
+            } catch (\Illuminate\Database\QueryException $e) {
+                // Still referenced elsewhere: keep the account, with no role.
+            }
         }
-        $deputy = User::updateOrCreate(
-            ['email' => 'deputydpp@example.com'],
-            ['name' => 'Deputy DPP', 'password' => Hash::make('Password123!')]
-        );
-        $deputy->syncRoles(['cm.allocator']);
     }
 }
