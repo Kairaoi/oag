@@ -10,14 +10,14 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * Procedure step 4: the DPP (cm.admin) allocates and reallocates cases;
- * nobody else can, and the lawyer can't be set any other way.
+ * cm.allocator (Deputy DPP): may allocate and reallocate cases to lawyers on
+ * the DPP's behalf, nothing more.
  */
-class CaseAllocationTest extends TestCase
+class CaseAllocatorRoleTest extends TestCase
 {
     use DatabaseTransactions;
 
-    private User $dpp;
+    private User $allocator;
     private User $lawyer;
     private User $otherLawyer;
 
@@ -25,12 +25,12 @@ class CaseAllocationTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin'] as $role) {
+        foreach (['cm.user', 'cm.admin', 'cm.allocator'] as $role) {
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->dpp = User::factory()->create()->assignRole('cm.admin');
+        $this->allocator = User::factory()->create()->assignRole('cm.allocator');
         $this->lawyer = User::factory()->create()->assignRole('cm.user');
         $this->otherLawyer = User::factory()->create()->assignRole('cm.user');
     }
@@ -45,16 +45,16 @@ class CaseAllocationTest extends TestCase
             'date_file_received' => now()->subMonth(),
             'island_id' => $islandId,
             'status' => 'pending',
-            'created_by' => $this->dpp->id,
+            'created_by' => $this->allocator->id,
         ]);
     }
 
-    public function test_dpp_allocates_a_new_case_to_a_lawyer(): void
+    public function test_allocator_can_allocate_a_new_case_to_a_lawyer(): void
     {
         $case = $this->makeCase();
 
-        $this->actingAs($this->dpp)->get(route('crime.criminalCase.allocateForm', $case->id))->assertOk();
-        $this->actingAs($this->dpp)->post(route('crime.criminalCase.allocateLawyer', $case->id), [
+        $this->actingAs($this->allocator)->get(route('crime.criminalCase.allocateForm', $case->id))->assertOk();
+        $this->actingAs($this->allocator)->post(route('crime.criminalCase.allocateLawyer', $case->id), [
             'to_lawyer_id' => $this->lawyer->id,
             'reallocation_date' => now()->toDateString(),
         ])->assertRedirect();
@@ -62,15 +62,15 @@ class CaseAllocationTest extends TestCase
         $case->refresh();
         $this->assertSame('allocated', $case->status);
         $this->assertSame($this->lawyer->id, (int) $case->lawyer_id);
-        $this->assertSame($this->dpp->id, (int) $case->allocated_by);
+        $this->assertSame($this->allocator->id, (int) $case->allocated_by);
     }
 
-    public function test_dpp_reallocates_a_rejected_case(): void
+    public function test_allocator_can_reallocate_a_rejected_case(): void
     {
         $case = $this->makeCase(['status' => 'rejected', 'lawyer_id' => $this->lawyer->id]);
 
-        $this->actingAs($this->dpp)->get(route('crime.criminalCase.showReallocationForm', $case->id))->assertOk();
-        $this->actingAs($this->dpp)->post(route('crime.criminalCase.reallocate', $case->id), [
+        $this->actingAs($this->allocator)->get(route('crime.criminalCase.showReallocationForm', $case->id))->assertOk();
+        $this->actingAs($this->allocator)->post(route('crime.criminalCase.reallocate', $case->id), [
             'to_lawyer_id' => $this->otherLawyer->id,
             'reallocation_reason' => 'Conflict of interest',
             'reallocation_date' => now()->toDateString(),
@@ -81,19 +81,25 @@ class CaseAllocationTest extends TestCase
         $this->assertSame($this->otherLawyer->id, (int) $case->lawyer_id);
     }
 
-    public function test_dpp_sees_allocation_work_on_the_crime_board(): void
+    public function test_allocator_sees_allocation_work_on_the_crime_board(): void
     {
         $this->makeCase();
 
-        $this->actingAs($this->dpp)->get(route('crime.boards.index'))
+        $this->actingAs($this->allocator)->get(route('crime.boards.index'))
             ->assertOk()
             ->assertSee('Cases to allocate to a lawyer')
             ->assertDontSee('Finished matters ready to close');
     }
 
-    public function test_there_is_no_separate_allocator_role(): void
+    public function test_allocator_has_none_of_the_other_hod_powers(): void
     {
-        $this->assertSame(['cm.admin'], \App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES);
+        $case = $this->makeCase(['status' => 'accepted', 'lawyer_id' => $this->lawyer->id]);
+
+        $this->actingAs($this->allocator)->get(route('crime.criminalCase.close', $case->id))->assertForbidden();
+        $this->actingAs($this->allocator)->post(route('crime.criminalCase.close.store', $case->id), [
+            'closed_at' => now()->toDateString(), 'closure_notes' => 'x',
+        ])->assertForbidden();
+        $this->assertNotSame('closed', $case->fresh()->status);
     }
 
     public function test_the_lawyer_cannot_be_set_by_editing_or_registering_a_case(): void

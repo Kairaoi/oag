@@ -11,10 +11,12 @@ class CriminalCaseAllocateRequest extends FormRequest
     use AuthorizesCriminalCase;
 
     /**
-     * Who may allocate or reallocate a case to a lawyer: the DPP (cm.admin)
-     * only — procedure step 4, "DPP allocates the file to lawyers".
+     * Who may allocate or reallocate a case to a lawyer: the DPP (cm.admin,
+     * procedure step 4) and the Deputy DPP (cm.allocator), who allocates on
+     * the DPP's behalf but holds none of the DPP's other powers (reviewing
+     * submissions, forwarding to the AG, appeals, closing cases).
      */
-    public const ROLES = ['cm.admin'];
+    public const ROLES = ['cm.admin', 'cm.allocator'];
 
     public function authorize(): bool
     {

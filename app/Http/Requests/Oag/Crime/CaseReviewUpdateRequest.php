@@ -17,7 +17,7 @@ class CaseReviewUpdateRequest extends FormRequest
         // someone else without approval. Every other action_type is
         // unrestricted here today, matching the original controller.
         if ($this->input('action_type') === 'reallocate') {
-            abort_unless($this->user()->hasAnyRole(CriminalCaseAllocateRequest::ROLES), 403, 'Only the DPP can reallocate a case.');
+            abort_unless($this->user()->hasAnyRole(CriminalCaseAllocateRequest::ROLES), 403, 'Only the DPP or Deputy DPP can reallocate a case.');
         }
 
         return true;

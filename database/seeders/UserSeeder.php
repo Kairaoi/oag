@@ -28,6 +28,11 @@ class UserSeeder extends Seeder
         // AG Review gate: approves/rejects a case before it can be dispatched
         // to court — distinct from cm.admin (allocation) and cm.user (review).
         Role::firstOrCreate(['name' => 'cm.ag', 'guard_name' => 'web']);
+        // Deputy DPP: allocates/reallocates cases to lawyers on the DPP's
+        // behalf, without the DPP's other powers (reviewing submissions,
+        // forwarding to the AG, appeals, closing cases).
+        // See CriminalCaseAllocateRequest::ROLES.
+        Role::firstOrCreate(['name' => 'cm.allocator', 'guard_name' => 'web']);
         // System administration: the only role User::canAccessPanel() lets
         // into the Filament admin panel (/admin — users & roles). Without it
         // seeded, nobody can reach the panel after migrate:fresh --seed.
@@ -97,22 +102,16 @@ class UserSeeder extends Seeder
         );
         $agReviewer->syncRoles(['cm.ag']);
 
-        // The DPP allocates cases (procedure step 4); there is no separate
-        // "Case Allocator". Fold the old seeded allocator account into the
-        // DPP — its allocations become the DPP's — and drop the role.
-        $oldAllocator = User::where('email', 'allocator@example.com')->first();
-        if ($oldAllocator) {
-            \Illuminate\Support\Facades\DB::table('cases')->where('allocated_by', $oldAllocator->id)->update(['allocated_by' => $dpp->id]);
-            \Illuminate\Support\Facades\DB::table('cases')->where('updated_by', $oldAllocator->id)->update(['updated_by' => $dpp->id]);
-            \Illuminate\Support\Facades\DB::table('case_reallocations')->where('created_by', $oldAllocator->id)->update(['created_by' => $dpp->id]);
-            \Illuminate\Support\Facades\DB::table('case_reallocations')->where('updated_by', $oldAllocator->id)->update(['updated_by' => $dpp->id]);
-            $oldAllocator->syncRoles([]);
-            try {
-                $oldAllocator->delete();
-            } catch (\Illuminate\Database\QueryException $e) {
-                // Still referenced elsewhere: keep the account, with no role.
-            }
+        // Deputy Director of Public Prosecutions — the allocation role. Takes
+        // over the earlier "Case Allocator" (allocator@example.com) test
+        // account if it is still there, so its history stays with it.
+        if (!User::where('email', 'deputydpp@example.com')->exists()) {
+            User::where('email', 'allocator@example.com')->update(['email' => 'deputydpp@example.com']);
         }
-        Role::where('name', 'cm.allocator')->where('guard_name', 'web')->delete();
+        $deputy = User::updateOrCreate(
+            ['email' => 'deputydpp@example.com'],
+            ['name' => 'Deputy DPP', 'password' => Hash::make('Password123!')]
+        );
+        $deputy->syncRoles(['cm.allocator']);
     }
 }

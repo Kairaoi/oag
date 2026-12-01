@@ -49,7 +49,7 @@ class UserResource extends Resource
                     ->multiple()
                     ->preload()
                     ->options(Role::pluck('name', 'id'))
-                    ->helperText('Roles govern what this user can do in each module (Crime module: cm.admin = DPP (also allocates cases), cm.user = Lawyer, cm.registrar = Registrar / law clerk, cm.ag = Attorney General).'),
+                    ->helperText('Roles govern what this user can do in each module (Crime module: cm.admin = DPP, cm.allocator = Deputy DPP (allocates cases), cm.user = Lawyer, cm.registrar = Registrar / law clerk, cm.ag = Attorney General).'),
             ]);
     }
 

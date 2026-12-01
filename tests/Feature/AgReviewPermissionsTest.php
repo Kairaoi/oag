@@ -27,7 +27,7 @@ class AgReviewPermissionsTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar'] as $role) {
+        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar', 'cm.allocator'] as $role) {
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
@@ -37,7 +37,7 @@ class AgReviewPermissionsTest extends TestCase
             'lawyer' => User::factory()->create()->assignRole('cm.user'),
             'ag' => User::factory()->create()->assignRole('cm.ag'),
             'registrar' => User::factory()->create()->assignRole('cm.registrar'),
-            'allocator' => User::factory()->create() /* no crime role */,
+            'allocator' => User::factory()->create()->assignRole('cm.allocator'),
         ];
 
         $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);
