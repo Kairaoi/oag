@@ -249,6 +249,63 @@ class AppealProcedureTest extends TestCase
         $this->actingAs($this->dpp)->get(route('crime.boards.index', ['outcome' => 'won']))->assertSee('Republic vs Winner');
     }
 
+    // --- 16 Lost case: the AG advises an appeal, the DPP passes it on ------
+
+    public function test_ag_advises_an_appeal_and_the_dpp_passes_it_to_the_lawyer(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('not_guilty');
+        $advise = route('crime.appeal-assessments.advise', $courtCase->id);
+        $store = route('crime.appeal-assessments.advise.store', $courtCase->id);
+
+        // Only the AG advises.
+        $this->actingAs($this->lawyer)->get($advise)->assertForbidden();
+        $this->actingAs($this->dpp)->post($store, ['grounds' => ['x']])->assertForbidden();
+        $this->actingAs($this->ag)->get(route('crime.court-cases.show', $courtCase->id))->assertOk()->assertSee('Advise appeal');
+        $this->actingAs($this->ag)->get($advise)->assertOk();
+
+        $this->actingAs($this->ag)->post($store, ['grounds' => ['', ' ']])->assertSessionHasErrors('grounds');
+        $this->actingAs($this->ag)->post($store, [
+            'grounds' => ['The judge misdirected on identification.', 'Fresh evidence.'],
+            'ag_comments' => 'Lodge within time.',
+        ])->assertRedirect();
+
+        $assessment = \App\Models\OAG\Crime\AppealAssessment::where('court_case_id', $courtCase->id)->firstOrFail();
+        $this->assertSame('advised_by_ag', $assessment->status);
+        $this->assertTrue($assessment->isAgAdvice());
+        $this->assertSame(2, $assessment->grounds()->count());
+        $this->assertSame($this->lawyer->id, (int) $assessment->lawyer_id);
+        $this->assertSame('advised_by_ag', $this->row($case, $this->dpp)->latest_assessment_status);
+
+        // While with the DPP the lawyer can't file the Republic's appeal yet,
+        // and the case can't be closed.
+        $appeal = [
+            'case_id' => $case->id, 'appeal_case_number' => 'RA-' . uniqid(), 'filing_date_type' => 'court',
+            'filing_date_value' => now()->toDateString(), 'court_outcome' => 'lose', 'appeal_status' => 'pending',
+        ];
+        $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionHasErrors('filing_date_type');
+        $this->assertFalse($this->row($case, $this->dpp)->can_close);
+
+        // 16(2): the DPP passes the file to the assigned lawyer.
+        $this->actingAs($this->lawyer)->post(route('crime.appeal-assessments.dpp-pass', $assessment->id))->assertForbidden();
+        $this->actingAs($this->dpp)->get(route('crime.appeal-assessments.show', $assessment->id))->assertOk()->assertSee('Pass to lawyer');
+        $this->actingAs($this->dpp)->post(route('crime.appeal-assessments.dpp-pass', $assessment->id))->assertRedirect();
+        $this->assertSame('confirmed', $assessment->fresh()->status);
+
+        // Now the lawyer lodges the appeal.
+        $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionDoesntHaveErrors('filing_date_type');
+        $this->assertDatabaseHas('appeal_details', ['case_id' => $case->id, 'filing_date_source' => 'court']);
+    }
+
+    public function test_ag_cannot_advise_on_a_won_case_or_twice(): void
+    {
+        [, $won] = $this->judgedCase('guilty');
+        $this->actingAs($this->ag)->get(route('crime.appeal-assessments.advise', $won->id))->assertForbidden();
+
+        [, $lost] = $this->judgedCase('dismissed');
+        $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $lost->id), ['grounds' => ['One']])->assertRedirect();
+        $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $lost->id), ['grounds' => ['Two']])->assertForbidden();
+    }
+
     public function test_appeal_pages_render(): void
     {
         [$case] = $this->judgedCase();

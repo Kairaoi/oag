@@ -94,6 +94,9 @@ class CrimeBoardController extends Controller
             $add('Submissions to review (brief and charge)', $rows->where('case_status', 'With DPP')->count(), $stageUrl('dpp'), 'fa-user-tie');
             $add('Returned by the AG — send back to the lawyer', $rows->where('case_status', 'Returned by AG')->count(), $stageUrl('dpp'), 'fa-undo');
             $add('Appeals by the accused to allocate', \App\Models\OAG\Crime\AppealNotice::where('status', 'with_dpp')->count(), route('crime.appeal-notices.index'), 'fa-user-check');
+            foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_ADVISED)->latest('id')->get() as $a) {
+                $add('AG advised an appeal — pass to the lawyer: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-share');
+            }
             $add('Finished matters ready to close', $rows->where('can_close', true)->count(), route('crime.criminalCase.index'), 'fa-lock');
             foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_PENDING_HOD)->latest('id')->get() as $a) {
                 $add('Grounds for appeal to review: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-balance-scale');
@@ -122,6 +125,8 @@ class CrimeBoardController extends Controller
 
         if ($user->hasRole('cm.ag')) {
             $add('Cases submitted for your approval', $rows->where('case_status', 'Submitted to AG')->count(), route('crime.ag-reviews.index'), 'fa-stamp');
+            // Procedure 16(1): lost cases on which the AG may advise an appeal.
+            $add('Lost cases — consider advising an appeal', $rows->filter(fn ($r) => $r->case_status === 'Judgment — Lost' && !$r->latest_assessment_id)->count(), route('crime.boards.index', ['outcome' => 'lost']), 'fa-balance-scale');
             $add('Appeals by the accused to allocate or send to the DPP', \App\Models\OAG\Crime\AppealNotice::where('status', 'with_ag')->count(), route('crime.appeal-notices.index'), 'fa-file-import');
             foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_PENDING_AG)->latest('id')->get() as $a) {
                 $add('Grounds for appeal to confirm: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-balance-scale');

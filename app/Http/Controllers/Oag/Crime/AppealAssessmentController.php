@@ -102,7 +102,101 @@ class AppealAssessmentController extends Controller
             'canHodDecide' => $assessment->status === AppealAssessment::STATUS_PENDING_HOD && $user->hasRole('cm.admin'),
             'canAgDecide' => $assessment->status === AppealAssessment::STATUS_PENDING_AG && $user->hasRole('cm.ag'),
             'canRecordOutcome' => $assessment->canRecordOutcome() && $this->userCanActAsLawyer($assessment),
+            'canDppPass' => $assessment->status === AppealAssessment::STATUS_ADVISED && $user->hasRole('cm.admin'),
         ]);
+    }
+
+    /**
+     * Procedure 16(1): on a lost case the AG can advise the DPP to lodge an
+     * appeal, setting out the grounds.
+     */
+    public function adviseCreate($courtCaseId)
+    {
+        $courtCase = CourtCase::with('case')->findOrFail($courtCaseId);
+        $this->assertAgCanAdvise($courtCase);
+
+        if ($existing = AppealAssessment::where('court_case_id', $courtCase->id)->first()) {
+            return redirect()->route('crime.appeal-assessments.show', $existing->id)
+                ->with('status', 'Grounds for appeal are already being handled for this court case.');
+        }
+
+        return view('oag.crime.appeal_assessments.advise', compact('courtCase'));
+    }
+
+    public function adviseStore(Request $request, $courtCaseId)
+    {
+        $courtCase = CourtCase::with('case')->findOrFail($courtCaseId);
+        $this->assertAgCanAdvise($courtCase);
+        abort_if(AppealAssessment::where('court_case_id', $courtCase->id)->exists(), 403, 'Grounds for appeal are already being handled for this court case.');
+
+        $data = $request->validate([
+            'grounds' => 'required|array|min:1',
+            'grounds.*' => 'nullable|string|max:5000',
+            'ag_comments' => 'nullable|string|max:5000',
+        ]);
+        $grounds = array_values(array_filter(array_map('trim', $data['grounds']), 'strlen'));
+        if (!$grounds) {
+            return back()->withInput()->withErrors(['grounds' => 'Set out at least one ground of appeal.']);
+        }
+
+        $assessment = DB::transaction(function () use ($courtCase, $data, $grounds) {
+            $assessment = AppealAssessment::create([
+                'case_id' => $courtCase->case_id,
+                'court_case_id' => $courtCase->id,
+                'lawyer_id' => $courtCase->case->lawyer_id,
+                'has_grounds' => true,
+                'status' => AppealAssessment::STATUS_ADVISED,
+                'ag_id' => auth()->id(),
+                'ag_decision' => 'advised',
+                'ag_comments' => $data['ag_comments'] ?? null,
+                'ag_decided_at' => now(),
+                'created_by' => auth()->id(),
+            ]);
+            foreach ($grounds as $i => $text) {
+                $assessment->grounds()->create(['sort_order' => $i + 1, 'ground' => $text]);
+            }
+
+            return $assessment;
+        });
+
+        return redirect()->route('crime.appeal-assessments.show', $assessment->id)
+            ->with('status', 'Appeal advised. The DPP will pass the file to the assigned lawyer.');
+    }
+
+    /**
+     * Procedure 16(2): the DPP returns the file to the assigned lawyer to
+     * handle the appeal. This confirms the AG's grounds, so the lawyer can
+     * file the Republic's appeal.
+     */
+    public function dppPass(Request $request, $id)
+    {
+        $assessment = AppealAssessment::findOrFail($id);
+        abort_unless(auth()->user()->hasRole('cm.admin'), 403);
+        abort_unless($assessment->status === AppealAssessment::STATUS_ADVISED, 403, 'This appeal advice is not waiting for the DPP.');
+
+        $data = $request->validate(['comments' => 'nullable|string|max:5000']);
+
+        $assessment->update([
+            'status' => AppealAssessment::STATUS_CONFIRMED,
+            'hod_id' => auth()->id(),
+            'hod_decision' => 'agreed',
+            'hod_comments' => $data['comments'] ?? null,
+            'hod_decided_at' => now(),
+            'updated_by' => auth()->id(),
+        ]);
+
+        return redirect()->route('crime.appeal-assessments.show', $assessment->id)
+            ->with('status', 'File passed to ' . ($assessment->lawyer->name ?? 'the assigned lawyer') . ' to lodge the appeal.');
+    }
+
+    /** AG only, on an active case whose judgment was lost (not guilty / dismissed). */
+    private function assertAgCanAdvise(CourtCase $courtCase): void
+    {
+        abort_unless(auth()->user()->hasRole('cm.ag'), 403);
+        abort_unless($courtCase->case && $courtCase->case->status === 'accepted', 403, 'Only an active case can be appealed.');
+        abort_unless($courtCase->judgment_delivered_date, 403, 'No judgment has been delivered on this court case yet.');
+        abort_unless(in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true), 403, 'The AG advises appeals on lost cases (not guilty or dismissed).');
+        abort_unless($courtCase->case->lawyer_id, 403, 'The case has no assigned lawyer to handle the appeal.');
     }
 
     public function edit($id)

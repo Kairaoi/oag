@@ -190,6 +190,13 @@ Route::post('appeal-assessments/{appeal_assessment}/hod-decision', [\App\Http\Co
     ->name('appeal-assessments.hod-decision');
 Route::post('appeal-assessments/{appeal_assessment}/ag-decision', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'agDecision'])
     ->name('appeal-assessments.ag-decision');
+// Procedure 16: the AG advises an appeal on a lost case; the DPP passes it to the lawyer
+Route::get('court-cases/{courtCase}/appeal-advice/create', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'adviseCreate'])
+    ->name('appeal-assessments.advise');
+Route::post('court-cases/{courtCase}/appeal-advice', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'adviseStore'])
+    ->name('appeal-assessments.advise.store');
+Route::post('appeal-assessments/{appeal_assessment}/dpp-pass', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'dppPass'])
+    ->name('appeal-assessments.dpp-pass');
 Route::get('appeal-assessments/{appeal_assessment}/outcome', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'editOutcome'])
     ->name('appeal-assessments.outcome.edit');
 Route::put('appeal-assessments/{appeal_assessment}/outcome', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'updateOutcome'])

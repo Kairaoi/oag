@@ -169,7 +169,7 @@ trait AuthorizesCriminalCase
             $blockers[] = 'A Court of Appeal matter is still awaiting judgment.';
         }
         if (\App\Models\OAG\Crime\AppealAssessment::where('case_id', $case->id)
-            ->whereIn('status', ['pending_hod', 'pending_ag', 'returned'])->exists()) {
+            ->whereIn('status', \App\Models\OAG\Crime\AppealAssessment::OPEN_STATUSES)->exists()) {
             $blockers[] = 'A grounds-for-appeal assessment is still under review.';
         }
         if ($this->hasOpenAppealNotice($case->id)) {

@@ -8,14 +8,21 @@
         AppealAssessment::STATUS_PENDING_AG => 'bg-info text-white',
         AppealAssessment::STATUS_RETURNED => 'bg-danger',
         AppealAssessment::STATUS_CONFIRMED => 'bg-success',
+        AppealAssessment::STATUS_ADVISED => 'bg-primary',
     ][$assessment->status] ?? 'bg-secondary';
 
     // Workflow steps: done / current / upcoming
-    $steps = [
-        ['label' => 'Lawyer assessment', 'done' => true, 'who' => $assessment->lawyer->name ?? null, 'when' => $assessment->created_at],
-        ['label' => 'HOD review', 'done' => $assessment->hod_decision === 'agreed' && $assessment->status !== AppealAssessment::STATUS_PENDING_HOD, 'who' => $assessment->hod->name ?? null, 'when' => $assessment->hod_decided_at],
-        ['label' => 'AG confirmation', 'done' => $assessment->status === AppealAssessment::STATUS_CONFIRMED, 'who' => $assessment->ag->name ?? null, 'when' => $assessment->ag_decided_at],
-    ];
+    $steps = $assessment->isAgAdvice()
+        // Procedure 16: AG advises -> DPP passes the file to the lawyer.
+        ? [
+            ['label' => 'AG advises appeal', 'done' => true, 'who' => $assessment->ag->name ?? null, 'when' => $assessment->ag_decided_at],
+            ['label' => 'DPP passes to lawyer', 'done' => $assessment->status === AppealAssessment::STATUS_CONFIRMED, 'who' => $assessment->hod->name ?? null, 'when' => $assessment->hod_decided_at],
+        ]
+        : [
+            ['label' => 'Lawyer assessment', 'done' => true, 'who' => $assessment->lawyer->name ?? null, 'when' => $assessment->created_at],
+            ['label' => 'DPP review', 'done' => $assessment->hod_decision === 'agreed' && $assessment->status !== AppealAssessment::STATUS_PENDING_HOD, 'who' => $assessment->hod->name ?? null, 'when' => $assessment->hod_decided_at],
+            ['label' => 'AG confirmation', 'done' => $assessment->status === AppealAssessment::STATUS_CONFIRMED, 'who' => $assessment->ag->name ?? null, 'when' => $assessment->ag_decided_at],
+        ];
     if ($assessment->has_grounds) {
         $steps[] = ['label' => 'Appeal outcome', 'done' => (bool) $assessment->appeal_outcome, 'who' => null, 'when' => $assessment->appeal_outcome_date];
     }
@@ -144,9 +151,9 @@
             <div class="card h-100">
                 <div class="card-header">Review &amp; confirmation</div>
                 <div class="card-body">
-                    <h6 class="fw-semibold mb-1">Head of Department</h6>
+                    <h6 class="fw-semibold mb-1">DPP</h6>
                     @if ($assessment->hod_decision)
-                        <p class="mb-1">{{ $assessment->hod_decision === 'agreed' ? 'Agreed' : 'Returned' }} by {{ $assessment->hod->name ?? 'N/A' }} on {{ optional($assessment->hod_decided_at)->format('j M Y') }}</p>
+                        <p class="mb-1">{{ $assessment->hod_decision === 'agreed' ? ($assessment->isAgAdvice() ? 'Passed to the lawyer' : 'Agreed') : 'Returned' }} by {{ $assessment->hod->name ?? 'N/A' }} on {{ optional($assessment->hod_decided_at)->format('j M Y') }}</p>
                         @if ($assessment->hod_comments)<p class="text-muted small mb-3" style="white-space: pre-line;">{{ $assessment->hod_comments }}</p>@endif
                     @else
                         <p class="text-muted mb-3">Not yet reviewed.</p>
@@ -154,17 +161,28 @@
 
                     <h6 class="fw-semibold mb-1 mt-3">Attorney General</h6>
                     @if ($assessment->ag_decision)
-                        <p class="mb-1">{{ $assessment->ag_decision === 'confirmed' ? 'Confirmed' : 'Returned' }} by {{ $assessment->ag->name ?? 'N/A' }} on {{ optional($assessment->ag_decided_at)->format('j M Y') }}</p>
+                        <p class="mb-1">{{ ['confirmed' => 'Confirmed', 'advised' => 'Advised an appeal'][$assessment->ag_decision] ?? 'Returned' }} by {{ $assessment->ag->name ?? 'N/A' }} on {{ optional($assessment->ag_decided_at)->format('j M Y') }}</p>
                         @if ($assessment->ag_comments)<p class="text-muted small mb-0" style="white-space: pre-line;">{{ $assessment->ag_comments }}</p>@endif
                     @else
                         <p class="text-muted mb-0">Not yet confirmed.</p>
+                    @endif
+
+                    @if ($canDppPass)
+                        <hr>
+                        <form method="POST" action="{{ route('crime.appeal-assessments.dpp-pass', $assessment->id) }}">
+                            @csrf
+                            <p class="small mb-2">The AG has advised an appeal. Pass the file to {{ $assessment->lawyer->name ?? 'the assigned lawyer' }} to lodge it.</p>
+                            <label for="dpp_pass_comments" class="form-label">DPP comments (optional)</label>
+                            <textarea name="comments" id="dpp_pass_comments" class="form-control mb-3" rows="2">{{ old('comments') }}</textarea>
+                            <button type="submit" class="btn btn-success"><i class="fas fa-share me-1"></i>Pass to lawyer</button>
+                        </form>
                     @endif
 
                     @if ($canHodDecide || $canAgDecide)
                         <hr>
                         <form method="POST" action="{{ $canHodDecide ? route('crime.appeal-assessments.hod-decision', $assessment->id) : route('crime.appeal-assessments.ag-decision', $assessment->id) }}">
                             @csrf
-                            <label for="comments" class="form-label">{{ $canHodDecide ? 'HOD' : 'AG' }} comments</label>
+                            <label for="comments" class="form-label">{{ $canHodDecide ? 'DPP' : 'AG' }} comments</label>
                             <textarea name="comments" id="comments" class="form-control mb-3" rows="3" placeholder="Required when returning">{{ old('comments') }}</textarea>
                             <div class="d-flex flex-wrap gap-2">
                                 <button type="submit" name="decision" value="{{ $canHodDecide ? 'agreed' : 'confirmed' }}" class="btn btn-success"

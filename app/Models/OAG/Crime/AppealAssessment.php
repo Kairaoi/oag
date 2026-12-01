@@ -17,12 +17,19 @@ class AppealAssessment extends Model
     public const STATUS_PENDING_AG = 'pending_ag';
     public const STATUS_RETURNED = 'returned';
     public const STATUS_CONFIRMED = 'confirmed';
+    // Procedure 16(1): the AG advises an appeal on a lost case; the DPP then
+    // passes the file to the assigned lawyer (16(2)), which confirms it.
+    public const STATUS_ADVISED = 'advised_by_ag';
+
+    /** Not finished yet: blocks closing / returning the file. */
+    public const OPEN_STATUSES = [self::STATUS_PENDING_HOD, self::STATUS_PENDING_AG, self::STATUS_RETURNED, self::STATUS_ADVISED];
 
     public const STATUSES = [
-        self::STATUS_PENDING_HOD => 'Awaiting HOD review',
+        self::STATUS_PENDING_HOD => 'Awaiting DPP review',
         self::STATUS_PENDING_AG => 'Awaiting AG confirmation',
         self::STATUS_RETURNED => 'Returned to lawyer',
         self::STATUS_CONFIRMED => 'Confirmed by AG',
+        self::STATUS_ADVISED => 'AG advised appeal — with DPP',
     ];
 
     public const TRANSCRIPT_STATUSES = [
@@ -120,6 +127,12 @@ class AppealAssessment extends Model
     public function isEditableByLawyer(): bool
     {
         return in_array($this->status, [self::STATUS_PENDING_HOD, self::STATUS_RETURNED], true);
+    }
+
+    /** Started by the AG's advice (procedure 16) rather than by the lawyer. */
+    public function isAgAdvice(): bool
+    {
+        return $this->ag_decision === 'advised';
     }
 
     public function canRecordOutcome(): bool
