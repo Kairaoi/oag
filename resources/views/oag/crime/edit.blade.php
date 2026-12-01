@@ -63,22 +63,13 @@
             @enderror
         </div>
 
-        <!-- Lawyer Field -->
+        <!-- Lawyer (read-only): assigned only through Allocate / Reallocate by
+             the DPP or Case Allocator (procedure step 4), never by editing. -->
         <div class="form-group">
-            <label for="lawyer_id" class="text-white">Lawyer</label>
-            <select class="form-control @error('lawyer_id') is-invalid @enderror" id="lawyer_id" name="lawyer_id" required>
-                <option value="">Select a lawyer</option>
-                @foreach($lawyers as $id => $name)
-                    <option value="{{ $id }}" {{ old('lawyer_id', $criminalCase->lawyer_id) == $id ? 'selected' : '' }}>
-                        {{ $name }}
-                    </option>
-                @endforeach
-            </select>
-            @error('lawyer_id')
-                <span class="invalid-feedback" role="alert">
-                    <strong>{{ $message }}</strong>
-                </span>
-            @enderror
+            <label class="text-white">Lawyer</label>
+            <input type="text" class="form-control" disabled
+                   value="{{ $criminalCase->lawyer_id ? ($lawyers[$criminalCase->lawyer_id] ?? optional(\App\Models\User::find($criminalCase->lawyer_id))->name) : 'Not yet allocated' }}">
+            <small class="text-white-50">The DPP or Case Allocator assigns the lawyer (Workflow → Case Allocation / Reallocate).</small>
         </div>
         
         <!-- Island Field -->

@@ -290,12 +290,11 @@ class CriminalCaseController extends Controller
 
         $data['updated_by'] = auth()->id(); // Track who updated it
     
-        // Check if lawyer_id has changed
-        if ((int) $data['lawyer_id'] !== (int) $criminalCase->lawyer_id) {
-            $data['status'] = 'reallocated';
-            \Log::info('Status changed to reallocated');
-        }
-    
+        // The lawyer can't be changed here: allocation and reallocation go
+        // through allocateLawyer()/reallocateCase() (DPP or Case Allocator),
+        // which also keep the reallocation history.
+        unset($data['lawyer_id'], $data['status']);
+
         // Update the criminal case with the validated data
         // Ensure the status is updated correctly here
         $this->criminalCaseRepository->update($id, $data);

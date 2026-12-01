@@ -31,7 +31,9 @@ class CriminalCaseStoreRequest extends FormRequest
             'date_of_incident'      => 'nullable|date',
             'date_file_closed'      => 'nullable|date',
             'reason_for_closure_id' => 'nullable|exists:reasons_for_closure,id',
-            'lawyer_id'             => ['nullable', 'exists:users,id', new \App\Rules\UserHasRole('cm.user')],
+            // A new case waits for allocation by the DPP or Case Allocator
+            // (procedure steps 3-4); it is never registered pre-assigned.
+            'lawyer_id'             => ['prohibited'],
             'island_id'             => 'required|exists:islands,id',
             'court_case_number'     => 'nullable|string|max:255',
         ];

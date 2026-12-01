@@ -101,6 +101,32 @@ class CaseAllocatorRoleTest extends TestCase
         $this->assertNotSame('closed', $case->fresh()->status);
     }
 
+    public function test_the_lawyer_cannot_be_set_by_editing_or_registering_a_case(): void
+    {
+        Role::firstOrCreate(['name' => 'cm.registrar', 'guard_name' => 'web']);
+        $registrar = User::factory()->create()->assignRole('cm.registrar');
+        $case = $this->makeCase();
+
+        // The edit form shows the lawyer read-only, and an update can't set it.
+        $this->actingAs($registrar)->get(route('crime.criminalCase.edit', $case->id))
+            ->assertOk()->assertSee('Not yet allocated')->assertDontSee('name="lawyer_id"', false);
+        $this->actingAs($registrar)->put(route('crime.criminalCase.update', $case->id), [
+            'case_file_number' => $case->case_file_number, 'case_name' => 'Renamed',
+            'date_file_received' => now()->toDateString(), 'island_id' => $case->island_id,
+            'lawyer_id' => $this->lawyer->id,
+        ])->assertSessionHasErrors('lawyer_id');
+        $this->assertNull($case->fresh()->lawyer_id);
+        $this->assertSame('pending', $case->fresh()->status);
+
+        // Registering a case pre-assigned to a lawyer is refused too.
+        $this->actingAs($registrar)->post(route('crime.criminalCase.store'), [
+            'case_file_number' => 'NEW-' . uniqid(), 'case_name' => 'Republic vs Shortcut',
+            'date_file_received' => now()->toDateString(), 'island_id' => $case->island_id,
+            'lawyer_id' => $this->lawyer->id,
+        ])->assertSessionHasErrors('lawyer_id');
+        $this->assertDatabaseMissing('cases', ['case_name' => 'Republic vs Shortcut']);
+    }
+
     public function test_lawyers_cannot_allocate_or_reallocate(): void
     {
         $case = $this->makeCase();
