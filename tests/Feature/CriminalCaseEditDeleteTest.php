@@ -25,7 +25,7 @@ class CriminalCaseEditDeleteTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar', 'cm.allocator'] as $role) {
+        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar'] as $role) {
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
@@ -35,7 +35,7 @@ class CriminalCaseEditDeleteTest extends TestCase
             'registrar' => User::factory()->create()->assignRole('cm.registrar'),
             'lawyer' => User::factory()->create()->assignRole('cm.user'),
             'otherLawyer' => User::factory()->create()->assignRole('cm.user'),
-            'allocator' => User::factory()->create()->assignRole('cm.allocator'),
+            'allocator' => User::factory()->create() /* no crime role */,
             'ag' => User::factory()->create()->assignRole('cm.ag'),
         ];
 

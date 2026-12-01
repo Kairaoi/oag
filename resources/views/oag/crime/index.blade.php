@@ -547,7 +547,7 @@ $(document).ready(function () {
                     let actions = `<div class="d-flex flex-wrap gap-2">`;
 
                     // Show is always offered (except on a rejected case, which
-                    // only the HOD/allocator can move on, via Reallocate);
+                    // only the DPP can move on, via Reallocate);
                     // Edit/Delete only to those allowed to use them.
                     const canEditRow = userRoles.canEditAnyCase
                         || (userRoles.canEditBeforeAcceptance && userRoles.registrarEditableStatuses.includes(row.status));

@@ -35,6 +35,10 @@ class UserSeederTest extends TestCase
         $this->assertTrue($dpp->hasRole('cm.admin'));
         $this->assertNull(User::where('email', 'adminassistant@example.com')->first());
 
+        // No separate allocator: the DPP allocates (procedure step 4).
+        $this->assertNull(User::where('email', 'allocator@example.com')->first());
+        $this->assertDatabaseMissing('roles', ['name' => 'cm.allocator']);
+
         foreach (['dpp@example.com', 'agreviewer@example.com', 'lawyer1@example.com', 'lawyer2@example.com'] as $email) {
             $this->assertFalse(User::where('email', $email)->firstOrFail()->canAccessPanel($panel), "$email should not reach /admin");
         }

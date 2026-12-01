@@ -11,11 +11,10 @@ class CriminalCaseAllocateRequest extends FormRequest
     use AuthorizesCriminalCase;
 
     /**
-     * Who may allocate or reallocate a case to a lawyer: the HOD (cm.admin)
-     * and the allocation-only cm.allocator role, which holds none of the
-     * HOD's other powers (closing cases, appeal-grounds decisions).
+     * Who may allocate or reallocate a case to a lawyer: the DPP (cm.admin)
+     * only — procedure step 4, "DPP allocates the file to lawyers".
      */
-    public const ROLES = ['cm.admin', 'cm.allocator'];
+    public const ROLES = ['cm.admin'];
 
     public function authorize(): bool
     {

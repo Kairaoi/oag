@@ -26,7 +26,6 @@ class EndToEndWorkflowTest extends TestCase
 
     private User $registrar;
     private User $dpp;
-    private User $allocator;
     private User $lawyer;
     private User $lawyer2;
     private User $ag;
@@ -36,14 +35,13 @@ class EndToEndWorkflowTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.registrar', 'cm.admin', 'cm.allocator', 'cm.user', 'cm.ag'] as $role) {
+        foreach (['cm.registrar', 'cm.admin', 'cm.user', 'cm.ag'] as $role) {
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->registrar = User::factory()->create()->assignRole('cm.registrar');
         $this->dpp = User::factory()->create()->assignRole('cm.admin');
-        $this->allocator = User::factory()->create()->assignRole('cm.allocator');
         $this->lawyer = User::factory()->create()->assignRole('cm.user');
         $this->lawyer2 = User::factory()->create()->assignRole('cm.user');
         $this->ag = User::factory()->create()->assignRole('cm.ag');
@@ -85,7 +83,7 @@ class EndToEndWorkflowTest extends TestCase
         // 1-2. Only the law clerk registers.
         $data = ['case_file_number' => 'E2E-' . uniqid(), 'case_name' => $name,
             'date_file_received' => now()->subMonth()->toDateString(), 'island_id' => $island];
-        $this->refused([$this->dpp, $this->lawyer, $this->ag, $this->allocator], 'POST', route('crime.criminalCase.store'), $data);
+        $this->refused([$this->dpp, $this->lawyer, $this->ag, $this->outsider], 'POST', route('crime.criminalCase.store'), $data);
         $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $data)->assertSessionHasNoErrors();
         $case = CriminalCase::where('case_file_number', $data['case_file_number'])->firstOrFail();
         $this->assertSame('Pending Allocation', $this->caseStatus($case));
@@ -338,7 +336,7 @@ class EndToEndWorkflowTest extends TestCase
         $this->assertSame('Closed', $this->caseStatus($case));
     }
 
-    /** The lawyer rejects the allocation; the Allocator reallocates; the new lawyer accepts. */
+    /** The lawyer rejects the allocation; the DPP reallocates; the new lawyer accepts. */
     public function test_route_5_rejected_and_reallocated(): void
     {
         $case = $this->registerAllocateAccept('Republic vs Route Five');
@@ -348,11 +346,11 @@ class EndToEndWorkflowTest extends TestCase
         $this->actingAs($this->lawyer)->post(route('crime.criminalCase.reject', $case->id), [])->assertSessionHasErrors('rejection_reason');
         $this->actingAs($this->lawyer)->post(route('crime.criminalCase.reject', $case->id), ['rejection_reason' => 'Conflict of interest'])->assertRedirect();
         $this->assertSame('Rejected', $this->caseStatus($case));
-        $this->boardShows($this->allocator, 'Rejected cases to reallocate');
+        $this->boardShows($this->dpp, 'Rejected cases to reallocate');
 
         $realloc = ['to_lawyer_id' => $this->lawyer2->id, 'reallocation_reason' => 'Conflict', 'reallocation_date' => now()->toDateString()];
         $this->refused([$this->lawyer, $this->registrar, $this->ag], 'POST', route('crime.criminalCase.reallocate', $case->id), $realloc);
-        $this->actingAs($this->allocator)->post(route('crime.criminalCase.reallocate', $case->id), $realloc)->assertRedirect();
+        $this->actingAs($this->dpp)->post(route('crime.criminalCase.reallocate', $case->id), $realloc)->assertRedirect();
         $this->assertSame($this->lawyer2->id, (int) $case->fresh()->lawyer_id);
         $this->assertDatabaseHas('case_reallocations', ['case_id' => $case->id, 'to_lawyer_id' => $this->lawyer2->id]);
 
@@ -365,7 +363,7 @@ class EndToEndWorkflowTest extends TestCase
     public function test_every_role_can_open_its_pages(): void
     {
         $pages = ['crime.boards.index', 'crime.criminalCase.index', 'crime.ag-reviews.index', 'crime.police-returns.index', 'crime.appeal-notices.index', 'crime.registry-dispatches.index'];
-        foreach ([$this->registrar, $this->dpp, $this->allocator, $this->lawyer, $this->ag] as $user) {
+        foreach ([$this->registrar, $this->dpp, $this->lawyer, $this->ag] as $user) {
             foreach ($pages as $page) {
                 $this->actingAs($user)->get(route($page))->assertOk();
             }
