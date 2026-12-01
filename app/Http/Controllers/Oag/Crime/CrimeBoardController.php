@@ -72,6 +72,9 @@ class CrimeBoardController extends Controller
         }
 
         if ($user->hasRole('cm.admin')) {
+            // Procedure 5-9: the DPP reviews submissions and passes AG returns back to the lawyer.
+            $add('Submissions to review (brief and charge)', $rows->where('case_status', 'With DPP')->count(), $stageUrl('dpp'), 'fa-user-tie');
+            $add('Returned by the AG — send back to the lawyer', $rows->where('case_status', 'Returned by AG')->count(), $stageUrl('dpp'), 'fa-undo');
             $add('Finished matters ready to close', $rows->where('can_close', true)->count(), route('crime.criminalCase.index'), 'fa-lock');
             foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_PENDING_HOD)->latest('id')->get() as $a) {
                 $add('Grounds for appeal to review: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-balance-scale');
@@ -83,8 +86,8 @@ class CrimeBoardController extends Controller
             $add('Cases allocated to you to accept or reject', $mine->where('case_status', 'Allocated')->count(), $stageUrl('acceptance'), 'fa-user-check');
             $add('Accepted cases awaiting your case review', $mine->where('case_status', 'Under Review')->count(), $stageUrl('review'), 'fa-clipboard-list');
             $add('Returned by Police for further action', $mine->where('case_status', 'Returned — Further Action Required')->count(), $stageUrl('review'), 'fa-undo');
-            $add('Reviewed cases to submit to the AG', $mine->filter(fn ($r) => $r->case_status === 'Reviewed' && $r->evidence_status === 'sufficient_evidence')->count(), $stageUrl('review'), 'fa-stamp');
-            $add('Returned by the AG for revision', $mine->where('case_status', 'Returned for Revision')->count(), $stageUrl('ag'), 'fa-undo');
+            $add('Reviewed files to submit to the DPP', $mine->where('case_status', 'Reviewed')->count(), $stageUrl('review'), 'fa-stamp');
+            $add('Returned for revision (DPP or AG comments)', $mine->where('case_status', 'Returned for Revision')->count(), $stageUrl('review'), 'fa-undo');
             $add('Dispatched cases to file in court', $mine->where('case_status', 'Dispatched')->count(), $stageUrl('registry'), 'fa-gavel');
 
             $judgedIds = $mine->where('case_status', 'Judgment Delivered')->pluck('id');
@@ -105,6 +108,7 @@ class CrimeBoardController extends Controller
 
         if ($user->hasRole('cm.registrar')) {
             $add('AG-approved cases to dispatch to the High Court Registry', $rows->where('case_status', 'AG Approved')->count(), $stageUrl('registry'), 'fa-paper-plane');
+            $add('AG-approved files to return to the Police', $rows->where('case_status', 'Approved — Return to Police')->count(), $stageUrl('registry'), 'fa-undo-alt');
         }
 
         return $items;

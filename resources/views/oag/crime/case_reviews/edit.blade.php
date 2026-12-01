@@ -111,7 +111,7 @@
 
         <!-- Closure Decision (insufficient evidence only) -->
         <div class="form-group" id="closure_decision_container" style="display: none;">
-            <label for="closure_decision" class="text-white">Closure Decision</label>
+            <label for="closure_decision" class="text-white">Recommended closure <small class="opacity-75">(optional — the DPP and AG decide)</small></label>
             <select class="form-control @error('closure_decision') is-invalid @enderror" id="closure_decision" name="closure_decision">
                 <option value="">Select a decision</option>
                 <option value="nfa" {{ old('closure_decision', $caseReview->closure_decision) == 'nfa' ? 'selected' : '' }}>No Further Action (NFA)</option>

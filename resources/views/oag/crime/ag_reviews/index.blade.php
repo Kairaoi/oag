@@ -6,7 +6,8 @@
         {{ Breadcrumbs::render() }}
     </nav>
 
-    <h2 class="text-center mb-4">AG Reviews</h2>
+    <h2 class="text-center mb-2">DPP &amp; AG Submissions</h2>
+    <p class="text-center text-muted mb-4">The lawyer submits to the DPP, the DPP forwards to the AG, and returns come back through the DPP.</p>
 
     <div class="table-responsive shadow-lg rounded-3">
         <table class="table table-striped table-hover" id="ag-review-table">
@@ -14,10 +15,11 @@
                 <tr>
                     <th>ID</th>
                     <th>Case Name</th>
-                    <th>Submitted At</th>
-                    <th>Submitted By</th>
-                    <th>AG Decision</th>
-                    <th>Decision Date</th>
+                    <th>Recommendation</th>
+                    <th>Submitted</th>
+                    <th>Lawyer</th>
+                    <th>Stage</th>
+                    <th>AG Decision Date</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -38,10 +40,12 @@ $(document).ready(function () {
         show: @json(route('crime.ag-reviews.show', ':id')),
         destroy: @json(route('crime.ag-reviews.destroy', ':id')),
     };
-    // Mirrors AgReview::canRecordDecision() / canBeDeletedBy(): both only
-    // apply while the review is still pending.
-    const canRecordDecision = {{ auth()->user()->hasRole('cm.ag') ? 'true' : 'false' }};
-    const canWithdraw = {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }};
+    // Mirror AgReview::canRecordDecision() / canDppAct() / canBeDeletedBy().
+    const isAg = {{ auth()->user()->hasRole('cm.ag') ? 'true' : 'false' }};
+    const isDpp = {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }};
+    const stages = @json(\App\Models\OAG\Crime\AgReview::STATUSES);
+    const recommendations = @json(\App\Models\OAG\Crime\AgReview::RECOMMENDATIONS);
+    const stageBadges = { pending_dpp: 'bg-info', pending_ag: 'bg-warning text-dark', returned_by_ag: 'bg-danger', returned: 'bg-secondary', approved: 'bg-success' };
 
     const table = $('#ag-review-table').DataTable({
         processing: true,
@@ -50,28 +54,25 @@ $(document).ready(function () {
         columns: [
             { data: 'id' },
             { data: 'case_name', defaultContent: '' },
+            { data: 'recommendation', render: data => recommendations[data] || data || '' },
             { data: 'submitted_at', render: data => data ? new Date(data).toLocaleDateString() : '' },
             { data: 'submitted_by_name', defaultContent: '' },
-            {
-                data: 'ag_decision',
-                render: function (decision) {
-                    const badgeClasses = { pending: 'bg-warning', approved: 'bg-success', rejected: 'bg-danger' };
-                    const badgeClass = badgeClasses[decision] || 'bg-secondary';
-                    return `<span class="badge ${badgeClass}">${decision ? decision.charAt(0).toUpperCase() + decision.slice(1) : ''}</span>`;
-                }
-            },
+            { data: 'stage', render: data => `<span class="badge ${stageBadges[data] || 'bg-secondary'}">${stages[data] || data}</span>` },
             { data: 'decision_date', render: data => data ? new Date(data).toLocaleDateString() : '' },
             {
                 data: null,
                 orderable: false,
                 searchable: false,
                 render: function (row) {
-                    const pending = row.ag_decision === 'pending';
+                    const stage = row.stage;
                     let html = `<a href="${routeUrls.show.replace(':id', row.id)}" class="btn btn-sm btn-info">Show</a>`;
-                    if (pending && canRecordDecision) {
+                    if (isDpp && (stage === 'pending_dpp' || stage === 'returned_by_ag')) {
+                        html += ` <a href="${routeUrls.show.replace(':id', row.id)}" class="btn btn-sm btn-primary">DPP Review</a>`;
+                    }
+                    if (isAg && stage === 'pending_ag') {
                         html += ` <a href="${routeUrls.edit.replace(':id', row.id)}" class="btn btn-sm btn-primary">Record Decision</a>`;
                     }
-                    if (pending && canWithdraw) {
+                    if (isDpp && (stage === 'pending_dpp' || stage === 'pending_ag')) {
                         html += ` <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteAgReview(${row.id})">Withdraw</button>`;
                     }
                     return html;
@@ -81,7 +82,7 @@ $(document).ready(function () {
     });
 
     window.deleteAgReview = function (id) {
-        if (!confirm('Withdraw this submission? The lawyer will need to submit the case to the AG again.')) {
+        if (!confirm('Withdraw this submission? The lawyer will need to submit the file again.')) {
             return;
         }
 
@@ -93,7 +94,7 @@ $(document).ready(function () {
                 table.ajax.reload(null, false);
             },
             error: function () {
-                alert('Could not withdraw this submission. Only the HOD can withdraw a submission, and only while the AG decision is still pending.');
+                alert('Could not withdraw this submission. Only the DPP can withdraw one, and only before the AG has decided.');
             }
         });
     };

@@ -106,6 +106,12 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.is_appealed = 1) as flagged_appealed_court_case_count'),
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL AND court_cases.is_appealed = 0) as confirmed_not_appealed_court_case_count'),
             DB::raw('(SELECT ag_decision FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_decision'),
+            // DPP/AG submission round (see AgReview): where the latest one is,
+            // and what the lawyer recommended, decide the next step.
+            DB::raw('(SELECT ag_reviews.id FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_review_id'),
+            DB::raw('(SELECT ' . \App\Models\OAG\Crime\AgReview::EFFECTIVE_STATUS_SQL . ' FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_status'),
+            DB::raw("(SELECT COALESCE(ag_reviews.recommendation, 'prosecute') FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_recommendation"),
+            DB::raw('(SELECT COUNT(*) FROM police_returns WHERE police_returns.case_id = cases.id AND police_returns.deleted_at IS NULL) as police_return_count'),
             DB::raw('(SELECT COUNT(*) FROM registry_dispatches WHERE registry_dispatches.case_id = cases.id AND registry_dispatches.deleted_at IS NULL) as registry_dispatch_count'),
             'cases.closed_at',
             'cases.lawyer_id',
@@ -175,6 +181,12 @@ private function determineCaseStatus($row): string
     // Closed by the HOD (matter finished) or by the AG confirming no grounds
     // for appeal. Review closures (insufficient evidence) have no closed_at
     // and keep their more specific label further down.
+    // Registry returned the file to the Police (procedure 11-12) — the
+    // OAG's file is closed, but say why.
+    if ($row->police_return_count > 0) {
+        return 'Returned to Police';
+    }
+
     if ($row->status === 'closed' && !empty($row->closed_at)) {
         return 'Closed';
     }
@@ -238,19 +250,22 @@ private function determineCaseStatus($row): string
         return 'Dispatched';
     }
 
-    if ($row->latest_ag_decision === 'approved') {
-        return 'AG Approved';
-    }
-
-    if ($row->latest_ag_decision === 'pending') {
-        return 'Submitted to AG';
-    }
-
-    if ($row->latest_ag_decision === 'rejected') {
-        // Not a dead end — the case stays 'accepted' so the lawyer can revise
-        // and resubmit (AgReviewController::update()), same loop as an AG
-        // rejection in the source workflow doc.
-        return 'Returned for Revision';
+    // Lawyer -> DPP -> AG submission rounds (procedure 5-12). A return by
+    // the DPP, or by the AG via the DPP, is not a dead end: the case stays
+    // 'accepted' and the lawyer revises and resubmits.
+    switch ($row->latest_ag_status) {
+        case 'approved':
+            return ($row->latest_ag_recommendation ?? 'prosecute') === 'prosecute'
+                ? 'AG Approved'
+                : 'Approved — Return to Police';
+        case 'pending_ag':
+            return 'Submitted to AG';
+        case 'pending_dpp':
+            return 'With DPP';
+        case 'returned_by_ag':
+            return 'Returned by AG';
+        case 'returned':
+            return 'Returned for Revision';
     }
 
     if ($row->status === 'rejected') {

@@ -6,43 +6,54 @@
         {{ Breadcrumbs::render() }}
     </nav>
 
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
-        AG Review Details
-    </h2>
+    <h1 class="text-center mb-4">Submission Details</h1>
 
-    <div class="card shadow-lg rounded-3">
-        <div class="card-body">
-            <div class="mb-3">
-                <strong>Case Name:</strong> {{ $agReview->case->case_name ?? 'N/A' }}
-            </div>
-            <div class="mb-3">
-                <strong>Submitted At:</strong> {{ \Carbon\Carbon::parse($agReview->submitted_at)->format('d M Y') }}
-            </div>
-            <div class="mb-3">
-                <strong>Submitted By:</strong> {{ $agReview->submittedBy->name ?? 'N/A' }}
-            </div>
-            <div class="mb-3">
-                <strong>Notes for the AG:</strong>
-                <p>{{ $agReview->submission_notes ?? 'N/A' }}</p>
-            </div>
-            <div class="mb-3">
-                <strong>AG Decision:</strong> {{ ucfirst($agReview->ag_decision) }}
-            </div>
-            <div class="mb-3">
-                <strong>Decision Date:</strong> {{ $agReview->decision_date ? \Carbon\Carbon::parse($agReview->decision_date)->format('d M Y') : 'N/A' }}
-            </div>
-            <div class="mb-3">
-                <strong>AG Comments:</strong>
-                <p>{{ $agReview->ag_comments ?? 'N/A' }}</p>
+    @include('oag.crime.ag_reviews._case_summary')
+    @include('oag.crime.ag_reviews._submission')
+    @include('oag.crime.ag_reviews._history')
+
+    @if ($agReview->canDppAct(auth()->user()))
+        @php $fromAg = $agReview->stage() === \App\Models\OAG\Crime\AgReview::STATUS_RETURNED_BY_AG; @endphp
+        <div class="card shadow-sm mb-4 border-primary">
+            <div class="card-header bg-primary text-white">DPP Review</div>
+            <div class="card-body">
+                @if ($fromAg)
+                    <p>The AG returned this file with comments. Send it back to {{ $agReview->case->lawyer->name ?? 'the assigned lawyer' }} to work on them; they will resubmit it to you.</p>
+                @else
+                    <p>Forward the file to the AG once the brief and charge are final, or return it to {{ $agReview->case->lawyer->name ?? 'the assigned lawyer' }} with what to work on.</p>
+                @endif
+
+                <form method="POST" action="{{ route('crime.ag-reviews.dpp-decision', $agReview->id) }}">
+                    @csrf
+                    <div class="mb-3">
+                        <label for="dpp_comments" class="form-label">
+                            Comments {{ $fromAg ? '(optional, added to the AG\'s)' : '(required when returning)' }}
+                        </label>
+                        <textarea name="dpp_comments" id="dpp_comments" rows="3" class="form-control @error('dpp_comments') is-invalid @enderror">{{ old('dpp_comments') }}</textarea>
+                        @error('dpp_comments')
+                            <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+                        @enderror
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        @unless ($fromAg)
+                            <button type="submit" name="action" value="forward" class="btn btn-primary">
+                                <i class="fas fa-share me-1"></i> Forward to AG
+                            </button>
+                        @endunless
+                        <button type="submit" name="action" value="return" class="btn btn-outline-danger">
+                            <i class="fas fa-undo me-1"></i> Return to lawyer
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
+    @endif
 
-        <div class="card-footer text-center">
-            <a href="{{ route('crime.ag-reviews.index') }}" class="btn btn-primary">Back to AG Reviews</a>
-            @if ($agReview->canRecordDecision(auth()->user()))
-                <a href="{{ route('crime.ag-reviews.edit', $agReview->id) }}" class="btn btn-warning">Record Decision</a>
-            @endif
-        </div>
+    <div class="text-center mb-5">
+        <a href="{{ route('crime.ag-reviews.index') }}" class="btn btn-primary">Back to Submissions</a>
+        @if ($agReview->canRecordDecision(auth()->user()))
+            <a href="{{ route('crime.ag-reviews.edit', $agReview->id) }}" class="btn btn-warning">Record Decision</a>
+        @endif
     </div>
 </div>
 @endsection

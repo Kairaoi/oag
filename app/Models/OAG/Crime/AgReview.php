@@ -22,9 +22,22 @@ class AgReview extends Model
         'submitted_by',
         'submitted_at',
         'submission_notes',
+        'status',
+        'recommendation',
+        'dpp_id',
+        'dpp_comments',
+        'dpp_decided_at',
+        'forwarded_to_ag_at',
         'ag_decision',
         'decision_date',
         'ag_comments',
+        'charge_signed_at',
+        'brief_file_path',
+        'brief_file_name',
+        'charge_file_path',
+        'charge_file_name',
+        'signed_charge_file_path',
+        'signed_charge_file_name',
         'created_by',
         'updated_by',
     ];
@@ -32,7 +45,148 @@ class AgReview extends Model
     protected $casts = [
         'submitted_at' => 'date',
         'decision_date' => 'date',
+        'dpp_decided_at' => 'datetime',
+        'forwarded_to_ag_at' => 'date',
+        'charge_signed_at' => 'date',
     ];
+
+    /*
+     * Criminal Prosecution Division procedure (steps 5-12): the assigned
+     * lawyer submits the file with a brief and charge to the DPP; the DPP
+     * returns it for revision or forwards it to the AG; the AG approves it
+     * or returns it to the DPP, who sends it back to the lawyer. A returned
+     * submission is finished - the lawyer resubmits as a new row, so each
+     * row is one round of the back-and-forth.
+     */
+    public const STATUS_PENDING_DPP = 'pending_dpp';
+    public const STATUS_PENDING_AG = 'pending_ag';
+    public const STATUS_RETURNED_BY_AG = 'returned_by_ag';
+    public const STATUS_RETURNED = 'returned';
+    public const STATUS_APPROVED = 'approved';
+
+    public const STATUSES = [
+        self::STATUS_PENDING_DPP => 'With DPP',
+        self::STATUS_PENDING_AG => 'Submitted to AG',
+        self::STATUS_RETURNED_BY_AG => 'Returned by AG',
+        self::STATUS_RETURNED => 'Returned for revision',
+        self::STATUS_APPROVED => 'Approved by AG',
+    ];
+
+    /** A submission still in play, so the case can't be submitted again. */
+    public const ACTIVE_STATUSES = [
+        self::STATUS_PENDING_DPP, self::STATUS_PENDING_AG, self::STATUS_RETURNED_BY_AG, self::STATUS_APPROVED,
+    ];
+
+    /**
+     * Rows written before the DPP step (or straight into the table) may have
+     * no status; read it from ag_decision instead. Use this anywhere status
+     * is queried in SQL.
+     */
+    public const EFFECTIVE_STATUS_SQL = "COALESCE(ag_reviews.status, CASE ag_reviews.ag_decision WHEN 'approved' THEN 'approved' WHEN 'rejected' THEN 'returned' ELSE 'pending_ag' END)";
+
+    /** The lawyer's recommendation decides what an AG approval leads to. */
+    public const RECOMMENDATIONS = [
+        'prosecute' => 'Prosecute - OAG files the charge in court',
+        'magistrates_police' => "Triable in the Magistrate's Court - return to Police to prosecute",
+        'further_investigation' => 'Insufficient evidence - return to Police for further investigation',
+        'closure' => 'Insufficient evidence - close the file and return it to Police',
+    ];
+
+    /** Which recommendations fit the lawyer's evidence finding. */
+    public const RECOMMENDATIONS_BY_EVIDENCE = [
+        'sufficient_evidence' => ['prosecute', 'magistrates_police'],
+        'insufficient_evidence' => ['further_investigation', 'closure'],
+        'returned_to_police' => ['further_investigation', 'closure'],
+    ];
+
+    public const DOCUMENTS = [
+        'brief' => 'Legal brief',
+        'charge' => 'Draft charge',
+        'signed_charge' => 'Signed charge',
+    ];
+
+    public function dpp()
+    {
+        return $this->belongsTo(User::class, 'dpp_id');
+    }
+
+    public function stage(): string
+    {
+        if ($this->status) {
+            return $this->status;
+        }
+
+        return match ($this->ag_decision) {
+            'approved' => self::STATUS_APPROVED,
+            'rejected' => self::STATUS_RETURNED,
+            default => self::STATUS_PENDING_AG,
+        };
+    }
+
+    public function stageLabel(): string
+    {
+        return self::STATUSES[$this->stage()] ?? ucfirst($this->stage());
+    }
+
+    public function recommendationKey(): string
+    {
+        return $this->recommendation ?: 'prosecute';
+    }
+
+    public function recommendationLabel(): string
+    {
+        return self::RECOMMENDATIONS[$this->recommendationKey()] ?? $this->recommendationKey();
+    }
+
+    /** Approval leads to filing a charge in court (Registry dispatch). */
+    public function isProsecution(): bool
+    {
+        return $this->recommendationKey() === 'prosecute';
+    }
+
+    /** Waiting on the AG's decision. */
+    public function isPending(): bool
+    {
+        return $this->stage() === self::STATUS_PENDING_AG;
+    }
+
+    /**
+     * Only the AG records the decision, and only once: after approval the
+     * file moves on to the Registry, and after a return the lawyer resubmits
+     * as a new round, so a decided submission is a record, not a draft.
+     */
+    public function canRecordDecision(User $user): bool
+    {
+        return $this->isPending() && $user->hasRole('cm.ag');
+    }
+
+    /** The DPP (cm.admin) reviews new submissions and AG returns. */
+    public function awaitsDpp(): bool
+    {
+        return in_array($this->stage(), [self::STATUS_PENDING_DPP, self::STATUS_RETURNED_BY_AG], true);
+    }
+
+    public function canDppAct(User $user): bool
+    {
+        return $this->awaitsDpp() && $user->hasRole('cm.admin');
+    }
+
+    /**
+     * The DPP may withdraw a submission sent in error while nobody has
+     * decided on it yet. Decided rounds are never deleted (an approval is
+     * what lets the Registry act on the file).
+     */
+    public function canBeDeletedBy(User $user): bool
+    {
+        return in_array($this->stage(), [self::STATUS_PENDING_DPP, self::STATUS_PENDING_AG], true)
+            && $user->hasRole('cm.admin');
+    }
+
+    public function hasDocument(string $doc): bool
+    {
+        return !empty($this->{"{$doc}_file_path"});
+    }
+
 
     public function case()
     {
@@ -52,30 +206,5 @@ class AgReview extends Model
     public function updatedBy()
     {
         return $this->belongsTo(User::class, 'updated_by');
-    }
-
-    public function isPending(): bool
-    {
-        return $this->ag_decision === 'pending';
-    }
-
-    /**
-     * Only the AG records the decision, and only once: after approval the
-     * case moves on to Registry, and after rejection the lawyer resubmits
-     * as a new review, so a decided review is a record, not a draft.
-     */
-    public function canRecordDecision(User $user): bool
-    {
-        return $this->isPending() && $user->hasRole('cm.ag');
-    }
-
-    /**
-     * The HOD may withdraw a submission sent in error while it is still
-     * pending. Decided reviews are never deleted (an approval is what lets
-     * Registry dispatch the case).
-     */
-    public function canBeDeletedBy(User $user): bool
-    {
-        return $this->isPending() && $user->hasRole('cm.admin');
     }
 }

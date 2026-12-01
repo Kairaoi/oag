@@ -11,8 +11,10 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * AG review records: the AG records a decision once; only the HOD may
- * withdraw a still-pending submission; decided reviews are permanent.
+ * AG review records: the AG records a decision once; only the DPP (HOD)
+ * may withdraw an undecided submission; decided reviews are permanent.
+ * Rows here are inserted without a status, like pre-DPP data, so this also
+ * covers reading the stage from ag_decision.
  */
 class AgReviewPermissionsTest extends TestCase
 {
@@ -74,9 +76,12 @@ class AgReviewPermissionsTest extends TestCase
         $this->actingAs($this->users['ag'])->put(route('crime.ag-reviews.update', $review->id), [
             'ag_decision' => 'approved',
             'decision_date' => now()->toDateString(),
+            'charge_signed' => '1',
         ])->assertRedirect(route('crime.ag-reviews.index'));
 
         $this->assertSame('approved', $review->fresh()->ag_decision);
+        $this->assertSame('approved', $review->fresh()->status);
+        $this->assertNotNull($review->fresh()->charge_signed_at);
     }
 
     public function test_a_recorded_decision_cannot_be_changed(): void

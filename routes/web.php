@@ -146,6 +146,14 @@ Route::resource('court-cases',CourtCaseController::class);
 Route::match(['get', 'post'], 'ag-reviews/datatables', [AgReviewController::class, 'getDataTables'])->name('ag-reviews.datatables');
 Route::get('AgReview/{id}/create', [AgReviewController::class, 'create'])->name('AgReview.create');
 Route::resource('ag-reviews', AgReviewController::class)->except(['create']);
+// DPP step of the submission (procedure 5-9) and attached documents.
+Route::post('ag-reviews/{id}/dpp-decision', [AgReviewController::class, 'dppDecision'])->name('ag-reviews.dpp-decision');
+Route::get('ag-reviews/{id}/documents/{document}', [AgReviewController::class, 'download'])->name('ag-reviews.download');
+
+// Registry record of files returned to the Police (procedure 11-12)
+Route::match(['get', 'post'], 'police-returns/datatables', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'getDataTables'])->name('police-returns.datatables');
+Route::get('PoliceReturn/{id}/create', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'create'])->name('PoliceReturn.create');
+Route::resource('police-returns', \App\Http\Controllers\Oag\Crime\PoliceReturnController::class)->only(['index', 'store', 'show']);
 
 // Registry Dispatch routes (no edit/update — a dispatch is a one-time record)
 Route::match(['get', 'post'], 'registry-dispatches/datatables', [RegistryDispatchController::class, 'getDataTables'])->name('registry-dispatches.datatables');

@@ -1,0 +1,247 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\OAG\Crime\AgReview;
+use App\Models\OAG\Crime\CriminalCase;
+use App\Models\OAG\Crime\PoliceReturn;
+use App\Models\User;
+use App\Repositories\Oag\Crime\CriminalCaseRepository;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/**
+ * Criminal Prosecution Division procedure, steps 5-12:
+ * lawyer -> DPP (back and forth) -> AG -> Registry files the charge, or
+ * returns the file to the Police (insufficient evidence / Magistrate's Court).
+ */
+class ProsecutionProcedureTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private User $lawyer;
+    private User $dpp;
+    private User $ag;
+    private User $registrar;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+
+        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar'] as $role) {
+            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+        }
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->lawyer = User::factory()->create()->assignRole('cm.user');
+        $this->dpp = User::factory()->create()->assignRole('cm.admin');
+        $this->ag = User::factory()->create()->assignRole('cm.ag');
+        $this->registrar = User::factory()->create()->assignRole('cm.registrar');
+    }
+
+    private function reviewedCase(string $evidence): CriminalCase
+    {
+        $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);
+        $case = CriminalCase::create([
+            'case_file_number' => 'TEST-' . uniqid(),
+            'case_name' => 'Republic vs Procedure',
+            'date_file_received' => now()->subMonth(),
+            'island_id' => $islandId,
+            'lawyer_id' => $this->lawyer->id,
+            'status' => 'accepted',
+            'created_by' => $this->registrar->id,
+        ]);
+        DB::table('case_reviews')->insert([
+            'case_id' => $case->id,
+            'evidence_status' => $evidence,
+            'review_date' => now()->toDateString(),
+            'created_by' => $this->lawyer->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $case;
+    }
+
+    private function submit(CriminalCase $case, string $recommendation, array $extra = [])
+    {
+        return $this->actingAs($this->lawyer)->post(route('crime.ag-reviews.store'), $extra + [
+            'case_id' => $case->id,
+            'submitted_at' => now()->toDateString(),
+            'recommendation' => $recommendation,
+            'submission_notes' => 'Brief for the DPP and AG.',
+        ]);
+    }
+
+    private function latest(CriminalCase $case): AgReview
+    {
+        return AgReview::where('case_id', $case->id)->latest('id')->firstOrFail();
+    }
+
+    private function label(CriminalCase $case, User $as): string
+    {
+        $this->actingAs($as);
+        return app(CriminalCaseRepository::class)->getForDataTable('')->firstWhere('id', $case->id)->case_status;
+    }
+
+    public function test_prosecution_goes_lawyer_dpp_ag_and_back_through_the_dpp(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+
+        // 5. Lawyer submits brief and charge to the DPP.
+        $this->submit($case, 'prosecute', [
+            'brief_file' => UploadedFile::fake()->create('brief.pdf', 10, 'application/pdf'),
+            'charge_file' => UploadedFile::fake()->create('charge.pdf', 10, 'application/pdf'),
+        ])->assertRedirect();
+        $round1 = $this->latest($case);
+        $this->assertSame(AgReview::STATUS_PENDING_DPP, $round1->status);
+        $this->assertTrue($round1->hasDocument('brief') && $round1->hasDocument('charge'));
+        $this->assertSame('With DPP', $this->label($case, $this->dpp));
+
+        // The lawyer can't skip the DPP, and the AG can't decide yet.
+        $this->actingAs($this->lawyer)->post(route('crime.ag-reviews.dpp-decision', $round1->id), ['action' => 'forward'])->assertForbidden();
+        $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $round1->id))->assertForbidden();
+
+        // 6. DPP returns it to the lawyer (back and forth).
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round1->id), ['action' => 'return'])
+            ->assertSessionHasErrors('dpp_comments');
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round1->id), [
+            'action' => 'return', 'dpp_comments' => 'Tighten the particulars.',
+        ])->assertRedirect();
+        $this->assertSame(AgReview::STATUS_RETURNED, $round1->fresh()->status);
+        $this->assertSame('Returned for Revision', $this->label($case, $this->lawyer));
+
+        // Lawyer resubmits; DPP forwards to the AG.
+        $this->submit($case, 'prosecute')->assertRedirect();
+        $round2 = $this->latest($case);
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round2->id), ['action' => 'forward'])->assertRedirect();
+        $this->assertSame(AgReview::STATUS_PENDING_AG, $round2->fresh()->status);
+        $this->assertSame('Submitted to AG', $this->label($case, $this->ag));
+
+        // 9. AG returns it with comments -> to the DPP -> to the lawyer.
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round2->id), [
+            'ag_decision' => 'rejected', 'decision_date' => now()->toDateString(),
+        ])->assertSessionHasErrors('ag_comments');
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round2->id), [
+            'ag_decision' => 'rejected', 'decision_date' => now()->toDateString(), 'ag_comments' => 'Add the second count.',
+        ])->assertRedirect();
+        $this->assertSame(AgReview::STATUS_RETURNED_BY_AG, $round2->fresh()->status);
+        $this->assertSame('Returned by AG', $this->label($case, $this->dpp));
+        $this->submit($case, 'prosecute')->assertForbidden(); // still with the DPP
+
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round2->id), ['action' => 'forward'])
+            ->assertSessionHasErrors('action'); // only "return" after an AG return
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round2->id), ['action' => 'return'])->assertRedirect();
+        $this->assertSame(AgReview::STATUS_RETURNED, $round2->fresh()->status);
+
+        // 10. Final round: AG approves and signs the charge.
+        $this->submit($case, 'prosecute')->assertRedirect();
+        $round3 = $this->latest($case);
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round3->id), ['action' => 'forward']);
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
+        ])->assertSessionHasErrors('charge_signed');
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(), 'charge_signed' => '1',
+            'signed_charge_file' => UploadedFile::fake()->create('signed.pdf', 10, 'application/pdf'),
+        ])->assertRedirect();
+        $round3->refresh();
+        $this->assertSame(AgReview::STATUS_APPROVED, $round3->status);
+        $this->assertNotNull($round3->charge_signed_at);
+        $this->assertTrue($round3->hasDocument('signed_charge'));
+        $this->assertSame('AG Approved', $this->label($case, $this->registrar));
+
+        // The Registry can download the signed charge and file it in court,
+        // but this is not a file to return to the Police.
+        $this->actingAs($this->registrar)->get(route('crime.ag-reviews.download', [$round3->id, 'signed_charge']))->assertOk();
+        $this->actingAs($this->registrar)->get(route('crime.RegistryDispatch.create', $case->id))->assertOk();
+        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
+    }
+
+    public function test_insufficient_evidence_needs_ag_approval_then_registry_returns_the_file(): void
+    {
+        $case = $this->reviewedCase('insufficient_evidence');
+
+        // Recording insufficient evidence no longer closes the case.
+        $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), [
+            'case_id' => $case->id,
+            'evidence_status' => 'insufficient_evidence',
+            'review_date' => now()->toDateString(),
+            'reason_for_closure_id' => DB::table('reasons_for_closure')->value('id'),
+        ]);
+        $this->assertSame('accepted', $case->fresh()->status);
+
+        // A prosecution recommendation doesn't fit insufficient evidence.
+        $this->submit($case, 'prosecute')->assertSessionHasErrors('recommendation');
+
+        $this->submit($case, 'closure')->assertRedirect();
+        $review = $this->latest($case);
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $review->id), ['action' => 'forward']);
+        // No charge to sign for a closure.
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $review->id), [
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
+        ])->assertRedirect();
+        $this->assertSame('Approved — Return to Police', $this->label($case, $this->registrar));
+
+        // Not a case to dispatch to court; the Registry returns it to the Police.
+        $this->actingAs($this->registrar)->get(route('crime.RegistryDispatch.create', $case->id))->assertForbidden();
+        $this->actingAs($this->lawyer)->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
+        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertOk();
+        $this->actingAs($this->registrar)->post(route('crime.police-returns.store'), [
+            'case_id' => $case->id,
+            'date_returned' => now()->toDateString(),
+            'received_by' => 'Sgt. Teaote',
+        ])->assertRedirect(route('crime.police-returns.index'));
+
+        $return = PoliceReturn::where('case_id', $case->id)->firstOrFail();
+        $this->assertSame('closure', $return->reason);
+        $this->assertSame('closed', $case->fresh()->status);
+        $this->assertNotNull($case->fresh()->closed_at);
+        $this->assertSame('Returned to Police', $this->label($case, $this->registrar));
+
+        // Recorded once; listed in the Registry's record of returned files.
+        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
+        $this->actingAs($this->ag)->get(route('crime.police-returns.datatables'))->assertOk()->assertSee('Sgt. Teaote');
+        $this->actingAs($this->ag)->get(route('crime.police-returns.show', $return->id))->assertOk()->assertSee('Closed - insufficient evidence');
+    }
+
+    public function test_magistrates_court_file_goes_back_to_police_to_prosecute(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+
+        $this->submit($case, 'magistrates_police')->assertRedirect();
+        $review = $this->latest($case);
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $review->id), ['action' => 'forward']);
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $review->id), [
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $this->actingAs($this->registrar)->post(route('crime.police-returns.store'), [
+            'case_id' => $case->id, 'date_returned' => now()->toDateString(),
+        ])->assertRedirect();
+        $this->assertSame('magistrates_police', PoliceReturn::where('case_id', $case->id)->value('reason'));
+    }
+
+    public function test_pages_render_for_each_role(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+        $this->actingAs($this->lawyer)->get(route('crime.AgReview.create', $case->id))->assertOk()->assertSee('Submit to DPP');
+        $this->submit($case, 'prosecute');
+        $review = $this->latest($case);
+
+        $this->actingAs($this->dpp)->get(route('crime.ag-reviews.show', $review->id))->assertOk()->assertSee('Forward to AG');
+        $this->actingAs($this->lawyer)->get(route('crime.ag-reviews.show', $review->id))->assertOk()->assertDontSee('Forward to AG');
+        $this->actingAs($this->dpp)->get(route('crime.ag-reviews.index'))->assertOk();
+        $this->actingAs($this->dpp)->get(route('crime.boards.index'))->assertOk()->assertSee('Submissions to review');
+
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $review->id), ['action' => 'forward']);
+        $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $review->id))->assertOk()->assertSee('I have signed the charge');
+        $this->actingAs($this->ag)->get(route('crime.criminalCase.show', $case->id))->assertOk();
+        $this->actingAs($this->registrar)->get(route('crime.police-returns.index'))->assertOk();
+    }
+}

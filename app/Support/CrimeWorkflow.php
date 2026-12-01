@@ -7,15 +7,18 @@ namespace App\Support;
  * groups the detailed labels CriminalCaseRepository::determineCaseStatus()
  * derives for a case, so the Crime Board and the case list always agree.
  *
- *   Register -> Allocate -> Accept -> Case review -> AG review -> Registry
- *   -> Court -> Appeal -> Closed      (Rejected is a side branch at Accept)
+ *   Register -> Allocate -> Accept -> Case review -> DPP review -> AG review
+ *   -> Registry (file the charge, or return the file to Police) -> Court
+ *   -> Appeal -> Closed      (Rejected is a side branch at Accept)
+ *
+ * The HOD of the Criminal Prosecution Division is the DPP (role cm.admin).
  */
 class CrimeWorkflow
 {
     public const STAGES = [
         'allocation' => [
             'label' => 'Awaiting Allocation',
-            'who' => 'HOD',
+            'who' => 'DPP',
             'icon' => 'fa-inbox',
             'color' => 'secondary',
             'statuses' => ['Pending Allocation'],
@@ -32,21 +35,28 @@ class CrimeWorkflow
             'who' => 'Lawyer',
             'icon' => 'fa-clipboard-list',
             'color' => 'info',
-            'statuses' => ['Under Review', 'Reviewed', 'Returned — Further Action Required'],
+            'statuses' => ['Under Review', 'Reviewed', 'Returned — Further Action Required', 'Returned for Revision'],
+        ],
+        'dpp' => [
+            'label' => 'DPP Review',
+            'who' => 'DPP',
+            'icon' => 'fa-user-tie',
+            'color' => 'purple',
+            'statuses' => ['With DPP', 'Returned by AG'],
         ],
         'ag' => [
             'label' => 'AG Review',
             'who' => 'AG',
             'icon' => 'fa-stamp',
             'color' => 'warning',
-            'statuses' => ['Submitted to AG', 'Returned for Revision'],
+            'statuses' => ['Submitted to AG'],
         ],
         'registry' => [
             'label' => 'Registry',
             'who' => 'Registrar',
             'icon' => 'fa-paper-plane',
             'color' => 'teal',
-            'statuses' => ['AG Approved', 'Dispatched'],
+            'statuses' => ['AG Approved', 'Approved — Return to Police', 'Dispatched'],
         ],
         'court' => [
             'label' => 'In Court',
@@ -67,11 +77,11 @@ class CrimeWorkflow
             'who' => null,
             'icon' => 'fa-lock',
             'color' => 'success',
-            'statuses' => ['Closed', 'Closed — Insufficient Evidence', 'Completed'],
+            'statuses' => ['Closed', 'Closed — Insufficient Evidence', 'Completed', 'Returned to Police'],
         ],
         'rejected' => [
             'label' => 'Rejected',
-            'who' => 'HOD',
+            'who' => 'DPP',
             'icon' => 'fa-times-circle',
             'color' => 'danger',
             'statuses' => ['Rejected'],

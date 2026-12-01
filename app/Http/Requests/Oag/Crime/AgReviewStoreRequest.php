@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
 use App\Repositories\Oag\Crime\AgReviewRepository;
 use App\Repositories\Oag\Crime\CaseReviewRepository;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
+use App\Models\OAG\Crime\AgReview;
 use Illuminate\Foundation\Http\FormRequest;
 
 class AgReviewStoreRequest extends FormRequest
@@ -26,35 +27,55 @@ class AgReviewStoreRequest extends FormRequest
         $this->assertCanActOnCase($case, $this->user());
         $this->assertCaseIsActionable($case);
 
-        // A case is only ready for AG submission once its Case Review found
-        // sufficient evidence — mirrors AgReviewController::assertReadyForAgReview(),
-        // duplicated here since that method is controller-private and this
-        // same rule also gates the GET create() form.
+        // Ready once the Case Review is done (any finding: insufficient
+        // evidence also goes to the DPP and AG for approval now) and nothing
+        // is already with the DPP/AG or approved — mirrors
+        // AgReviewController::assertReadyForSubmission(), which gates the form.
         $review = app(CaseReviewRepository::class)->getReviewsByCaseId($case->id)->first();
         abort_unless(
-            $review && $review->evidence_status === 'sufficient_evidence',
+            $review && array_key_exists($review->evidence_status, AgReview::RECOMMENDATIONS_BY_EVIDENCE),
             403,
-            'This case must have a Case Review with sufficient evidence before it can be submitted to the AG.'
+            'Complete the Case Review (evidence finding) before submitting the file to the DPP.'
         );
+        $this->caseReview = $review;
 
         abort_if(
             app(AgReviewRepository::class)->hasActiveSubmission($case->id),
             403,
-            'This case already has an AG review pending or approved.'
+            'This file is already with the DPP or the AG, or has been approved.'
         );
 
         return true;
     }
+
+    private $caseReview = null;
 
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
+        $allowed = $this->caseReview
+            ? AgReview::RECOMMENDATIONS_BY_EVIDENCE[$this->caseReview->evidence_status]
+            : array_keys(AgReview::RECOMMENDATIONS);
+        $document = 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:20480';
+
         return [
             'case_id' => 'required|exists:cases,id',
             'submitted_at' => 'required|date',
-            'submission_notes' => 'nullable|string',
+            'recommendation' => 'required|in:' . implode(',', $allowed),
+            // The briefing the DPP and AG read (procedure step 8).
+            'submission_notes' => 'required|string|max:10000',
+            'brief_file' => $document,
+            'charge_file' => $document,
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'recommendation.in' => 'That recommendation does not match the evidence finding in the Case Review.',
+            'submission_notes.required' => 'Write a short brief for the DPP and AG.',
         ];
     }
 }

@@ -282,6 +282,9 @@
         canallocate: {{ auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES) ? 'true' : 'false' }},
         canSubmitToAg: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
         canDispatch: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
+        // Procedure 5-12: DPP reviews submissions, AG decides, Registry returns files to Police.
+        canDppReview: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
+        canAgDecide: {{ auth()->user()->hasRole('cm.ag') ? 'true' : 'false' }},
         canCloseCase: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
         // Mirrors CriminalCase::canBeEditedBy(). Lawyers only ever get
         // unassigned/own rows (see CriminalCaseRepository), so a role check
@@ -304,6 +307,9 @@
         appeal: @json(route('crime.appeal.create', ':id')),
         courtOfAppeal: @json(route('crime.courtOfAppeal.create', ':id')),
         agReview: @json(route('crime.AgReview.create', ':id')),
+        agReviewShow: @json(route('crime.ag-reviews.show', ':id')),
+        agReviewEdit: @json(route('crime.ag-reviews.edit', ':id')),
+        policeReturn: @json(route('crime.PoliceReturn.create', ':id')),
         closeCase: @json(route('crime.criminalCase.close', ':id')),
         registryDispatch: @json(route('crime.RegistryDispatch.create', ':id')),
         destroy: @json(route('crime.criminalCase.destroy', ':id')),
@@ -443,8 +449,12 @@ $(document).ready(function () {
                         'Pending Allocation': 'bg-warning',
                         'Returned — Further Action Required': 'bg-warning',
                         'Closed — Insufficient Evidence': 'bg-secondary',
+                        'With DPP': 'bg-info',
                         'Submitted to AG': 'bg-info',
+                        'Returned by AG': 'bg-danger',
                         'Returned for Revision': 'bg-danger',
+                        'Approved — Return to Police': 'bg-success',
+                        'Returned to Police': 'bg-secondary',
                         'AG Approved': 'bg-success',
                         'Dispatched': 'bg-primary',
                     };
@@ -479,15 +489,22 @@ $(document).ready(function () {
                         && (row.judged_court_case_count > 0 || row.judged_appeal_count > 0);
                     // HOD closes a finished matter — see CaseClosureController.
                     const canCloseNow = userRoles.canCloseCase && row.can_close;
-                    // A case is ready for AG submission once reviewed with
-                    // sufficient evidence, and either has no submission yet or
-                    // its last one was rejected (the lawyer can revise and
-                    // resubmit — see AgReviewController).
-                    const canSubmitToAgNow = userRoles.canSubmitToAg && row.status === 'accepted' && row.reviewed_count > 0
-                        && (!row.latest_ag_decision || row.latest_ag_decision === 'rejected');
-                    const canDispatchNow = userRoles.canDispatch && row.latest_ag_decision === 'approved' && !row.registry_dispatch_count;
+                    // Procedure 5-12. The lawyer submits a reviewed file (any
+                    // evidence finding) to the DPP when nothing is in play or
+                    // the last round was returned; the DPP forwards/returns;
+                    // the AG decides; on approval the Registry either files
+                    // the charge (prosecution) or returns the file to Police.
+                    const reviewedFinding = ['sufficient_evidence', 'insufficient_evidence', 'returned_to_police'].includes(row.evidence_status);
+                    const canSubmitToAgNow = userRoles.canSubmitToAg && row.status === 'accepted' && reviewedFinding
+                        && (!row.latest_ag_status || row.latest_ag_status === 'returned');
+                    const canDppReviewNow = userRoles.canDppReview && ['pending_dpp', 'returned_by_ag'].includes(row.latest_ag_status);
+                    const canAgDecideNow = userRoles.canAgDecide && row.latest_ag_status === 'pending_ag';
+                    const approvedFor = row.latest_ag_status === 'approved' ? (row.latest_ag_recommendation || 'prosecute') : null;
+                    const canDispatchNow = userRoles.canDispatch && approvedFor === 'prosecute' && !row.registry_dispatch_count;
+                    const canReturnToPoliceNow = userRoles.canDispatch && approvedFor && approvedFor !== 'prosecute' && !row.police_return_count;
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow
-                        || canAppealNow || canCourtOfAppealNow || canSubmitToAgNow || canDispatchNow || canCloseNow;
+                        || canAppealNow || canCourtOfAppealNow || canSubmitToAgNow || canDispatchNow || canCloseNow
+                        || canDppReviewNow || canAgDecideNow || canReturnToPoliceNow;
 
                     // Record actions dropdown: Edit / Show / Delete only
                     let actions = `<div class="d-md-flex gap-2">`;
@@ -545,8 +562,31 @@ $(document).ready(function () {
                         if (canSubmitToAgNow) {
                             actions += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.agReview.replace(':id', row.id)}">
-                                    <span><i class="fas fa-landmark text-info"></i> Submit to AG</span>
-                                    ${row.latest_ag_decision ? '<span class="badge bg-info">✓</span>' : ''}
+                                    <span><i class="fas fa-landmark text-info"></i> ${row.latest_ag_status === 'returned' ? 'Resubmit to DPP' : 'Submit to DPP'}</span>
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canDppReviewNow) {
+                            actions += `<li>
+                                <a class="dropdown-item" href="${routeUrls.agReviewShow.replace(':id', row.latest_ag_review_id)}">
+                                    <i class="fas fa-user-tie text-primary"></i> ${row.latest_ag_status === 'returned_by_ag' ? 'AG returned — send to lawyer' : 'DPP Review'}
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canAgDecideNow) {
+                            actions += `<li>
+                                <a class="dropdown-item" href="${routeUrls.agReviewEdit.replace(':id', row.latest_ag_review_id)}">
+                                    <i class="fas fa-stamp text-warning"></i> AG Decision
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canReturnToPoliceNow) {
+                            actions += `<li>
+                                <a class="dropdown-item" href="${routeUrls.policeReturn.replace(':id', row.id)}">
+                                    <i class="fas fa-undo-alt text-secondary"></i> Return File to Police
                                 </a>
                             </li>`;
                         }

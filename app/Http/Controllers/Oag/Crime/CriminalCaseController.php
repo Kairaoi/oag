@@ -694,11 +694,24 @@ public function showCaseTimeline($id)
     foreach ($this->agReviewRepository->getSubmissionsForCase($id) as $agReview) {
         $events[] = [
             'date' => $agReview->submitted_at,
-            'stage' => 'Submitted to AG',
+            'stage' => $agReview->status ? 'Submitted to DPP' : 'Submitted to AG',
             'icon' => 'fa-paper-plane',
             'color' => 'info',
-            'summary' => 'Submitted for review' . ($agReview->submittedBy ? ' by ' . $agReview->submittedBy->name : '') . '.',
+            'summary' => 'Submitted' . ($agReview->submittedBy ? ' by ' . $agReview->submittedBy->name : '')
+                . ' recommending: ' . $agReview->recommendationLabel() . '.',
         ];
+
+        if ($agReview->dpp_decided_at) {
+            $forwarded = $agReview->forwarded_to_ag_at !== null;
+            $events[] = [
+                'date' => $agReview->forwarded_to_ag_at ?? $agReview->dpp_decided_at,
+                'stage' => $forwarded ? 'DPP forwarded to AG' : 'Returned by DPP',
+                'icon' => $forwarded ? 'fa-share' : 'fa-undo',
+                'color' => $forwarded ? 'info' : 'warning',
+                'summary' => trim(($forwarded ? 'The DPP forwarded the file to the Attorney General.' : 'The DPP returned the file to the lawyer.')
+                    . ($agReview->dpp_comments ? ' ' . $agReview->dpp_comments : '')),
+            ];
+        }
 
         if ($agReview->ag_decision === 'approved') {
             $events[] = [
@@ -706,15 +719,17 @@ public function showCaseTimeline($id)
                 'stage' => 'AG Approved',
                 'icon' => 'fa-stamp',
                 'color' => 'success',
-                'summary' => 'Approved by the Attorney General.',
+                'summary' => $agReview->isProsecution()
+                    ? 'Approved by the Attorney General' . ($agReview->charge_signed_at ? ', who signed the charge.' : '.')
+                    : 'The Attorney General approved: ' . $agReview->recommendationLabel() . '.',
             ];
         } elseif ($agReview->ag_decision === 'rejected') {
             $events[] = [
                 'date' => $agReview->decision_date,
-                'stage' => 'Returned for Revision',
+                'stage' => 'Returned by AG',
                 'icon' => 'fa-undo',
                 'color' => 'danger',
-                'summary' => trim('Returned by the Attorney General for revision.'
+                'summary' => trim('Returned by the Attorney General to the DPP with comments.'
                     . ($agReview->ag_comments ? ' ' . $agReview->ag_comments : '')),
             ];
         }
@@ -729,6 +744,18 @@ public function showCaseTimeline($id)
             'color' => 'primary',
             'summary' => trim('Dispatched to ' . $dispatch->dispatched_to . '.'
                 . ($dispatch->dispatchedBy ? ' Dispatched by ' . $dispatch->dispatchedBy->name . '.' : '')),
+        ];
+    }
+
+    // Procedure 11-12: the Registry returns the file to the Police.
+    foreach (\App\Models\OAG\Crime\PoliceReturn::with('returnedBy')->where('case_id', $id)->orderBy('date_returned')->get() as $return) {
+        $events[] = [
+            'date' => $return->date_returned,
+            'stage' => 'Returned to Police',
+            'icon' => 'fa-undo-alt',
+            'color' => 'secondary',
+            'summary' => 'File returned to the Police by the Registry (' . $return->reasonLabel() . ')'
+                . ($return->received_by ? ', received by ' . $return->received_by : '') . '.',
         ];
     }
 

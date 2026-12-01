@@ -112,13 +112,11 @@ class CaseReviewController extends Controller
         $data = $request->validated();
         $data['created_by'] = auth()->id();
     
-        // Only an actual closure ("insufficient evidence") stamps date_file_closed.
-        // "returned_to_police" sends the file back to the lawyer's queue instead
-        // of closing the case (see handleCaseStatusUpdate()), so it must not be
-        // marked as closed here.
-        if ($data['evidence_status'] === 'insufficient_evidence') {
-            $data['date_file_closed'] = now()->format('Y-m-d');
-        }
+        // A review no longer closes anything by itself: under the
+        // Prosecution Division procedure (step 11) an insufficient-evidence
+        // finding is a recommendation the DPP and then the AG must approve,
+        // after which the Registry returns the file to the Police and that
+        // closes it (PoliceReturnController).
     
         // Create the case review
         $caseReview = $this->caseReviewRepository->create($data);
@@ -161,10 +159,10 @@ class CaseReviewController extends Controller
     
         // Determine case status based on evidence status
         if ($data['evidence_status'] === 'insufficient_evidence') {
-            $caseStatus = 'closed';
-            Log::info("Case Closure Triggered: insufficient evidence. Case ID {$data['case_id']} will be closed.");
-
-            // Assumes that reason_for_closure_id and date_file_closed are handled during the review creation
+            // Not closed here — the lawyer now submits the recommendation
+            // (closure / further investigation) to the DPP and AG.
+            $caseStatus = 'accepted';
+            Log::info("Insufficient evidence recorded for Case ID {$data['case_id']}; awaiting DPP/AG approval.");
         } elseif ($data['evidence_status'] === 'returned_to_police') {
             // Not a closure — the file is sent back to Police for further
             // action and reopens on the same lawyer's queue once resubmitted,
@@ -282,12 +280,8 @@ class CaseReviewController extends Controller
             'closure_decision' => $validated['evidence_status'] === 'insufficient_evidence'
                 ? ($validated['closure_decision'] ?? null)
                 : null,
-            // Only an actual closure (insufficient evidence) stamps the
-            // review's own date_file_closed — mirrors store()'s behavior,
-            // which this update() path previously didn't replicate.
-            'date_file_closed' => $validated['evidence_status'] === 'insufficient_evidence'
-                ? now()->format('Y-m-d')
-                : null,
+            // date_file_closed is left alone: a review no longer closes the
+            // case (the Registry's return to Police does, after AG approval).
             'updated_by' => auth()->id(),
         ];
 
@@ -323,9 +317,10 @@ class CaseReviewController extends Controller
             // row (already saved above via $data). Only `status` is a real
             // column on `cases` here.
             if ($newStatus === 'insufficient_evidence') {
-                // An actual closure — flip the case to 'closed'.
+                // Not a closure any more — the recommendation goes to the DPP
+                // and AG first (procedure step 11).
                 $this->criminalCaseRepository->update($data['case_id'], [
-                    'status' => 'closed',
+                    'status' => 'accepted',
                     'updated_by' => auth()->id()
                 ]);
             } elseif ($newStatus === 'returned_to_police') {

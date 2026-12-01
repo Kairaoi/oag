@@ -4,12 +4,22 @@ namespace App\Http\Controllers\Oag\Crime;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
+use App\Models\OAG\Crime\AgReview;
 use App\Repositories\Oag\Crime\AgReviewRepository;
 use App\Repositories\Oag\Crime\CaseReviewRepository;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use DataTables;
 
+/**
+ * Criminal Prosecution Division procedure, steps 5-12: the assigned lawyer
+ * submits the file (brief + charge + recommendation) to the DPP; the DPP
+ * returns it for revision or forwards it to the AG; the AG approves it
+ * (signing the charge when it is a prosecution) or returns it to the DPP,
+ * who sends it back to the lawyer. Each submission row is one round.
+ */
 class AgReviewController extends Controller
 {
     use AuthorizesCriminalCase;
@@ -41,25 +51,10 @@ class AgReviewController extends Controller
     }
 
     /**
-     * A case is only ready for AG submission once its Case Review found
-     * sufficient evidence — mirrors the "Case Review" gate on Court Case.
+     * Lawyer: submit the reviewed file to the DPP. Needs a case review (any
+     * finding — insufficient evidence also goes up for approval now) and no
+     * submission already in play.
      */
-    private function assertReadyForAgReview($case): void
-    {
-        $review = $this->caseReviewRepository->getReviewsByCaseId($case->id)->first();
-        abort_unless(
-            $review && $review->evidence_status === 'sufficient_evidence',
-            403,
-            'This case must have a Case Review with sufficient evidence before it can be submitted to the AG.'
-        );
-
-        abort_if(
-            $this->agReviewRepository->hasActiveSubmission($case->id),
-            403,
-            'This case already has an AG review pending or approved.'
-        );
-    }
-
     public function create($id)
     {
         abort_unless(auth()->user()->hasRole('cm.user'), 403);
@@ -68,9 +63,15 @@ class AgReviewController extends Controller
         abort_if(!$case, 404);
         $this->assertCanActOnCase($case, auth()->user());
         $this->assertCaseIsActionable($case);
-        $this->assertReadyForAgReview($case);
+        $caseReview = $this->assertReadyForSubmission($case);
 
-        return view('oag.crime.ag_reviews.create', compact('case'));
+        $options = array_intersect_key(
+            AgReview::RECOMMENDATIONS,
+            array_flip(AgReview::RECOMMENDATIONS_BY_EVIDENCE[$caseReview->evidence_status])
+        );
+        $previous = $this->agReviewRepository->getLatestForCase($case->id);
+
+        return view('oag.crime.ag_reviews.create', compact('case', 'caseReview', 'options', 'previous'));
     }
 
     public function store(\App\Http\Requests\Oag\Crime\AgReviewStoreRequest $request)
@@ -78,17 +79,19 @@ class AgReviewController extends Controller
         $case = $this->criminalCaseRepository->getById($request->input('case_id'));
         abort_if(!$case, 404);
 
-        $data = $request->validated();
-
-        $data['submitted_by'] = auth()->id();
+        $data = $request->safe()->only(['case_id', 'submitted_at', 'submission_notes', 'recommendation']);
+        $data['status'] = AgReview::STATUS_PENDING_DPP;
         $data['ag_decision'] = 'pending';
+        $data['submitted_by'] = auth()->id();
         $data['created_by'] = auth()->id();
         $data['updated_by'] = null;
 
-        $this->agReviewRepository->create($data);
+        $agReview = $this->agReviewRepository->create($data);
+        $this->storeDocument($agReview, 'brief', $request->file('brief_file'));
+        $this->storeDocument($agReview, 'charge', $request->file('charge_file'));
 
         return redirect()->route('crime.criminalCase.index')
-            ->with('success', 'Case submitted to the AG for review.');
+            ->with('success', 'File submitted to the DPP for review.');
     }
 
     public function show($id)
@@ -96,26 +99,75 @@ class AgReviewController extends Controller
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
 
-        return view('oag.crime.ag_reviews.show', compact('agReview'));
+        $agReview->load(['case.lawyer', 'submittedBy', 'dpp']);
+        $caseReview = $this->caseReviewRepository->getReviewsByCaseId($agReview->case_id)->first();
+        $priorSubmissions = $this->agReviewRepository->getPriorSubmissions($agReview->case_id, $agReview->id);
+
+        return view('oag.crime.ag_reviews.show', compact('agReview', 'caseReview', 'priorSubmissions'));
     }
 
+    /**
+     * DPP (cm.admin):
+     * - a new submission: forward it to the AG, or return it to the lawyer;
+     * - a file the AG returned: send it back to the lawyer with the AG's
+     *   comments (procedure step 9).
+     */
+    public function dppDecision(Request $request, $id)
+    {
+        $agReview = $this->agReviewRepository->getById($id);
+        abort_if(!$agReview, 404);
+        abort_unless($agReview->canDppAct(auth()->user()), 403, 'This submission is not waiting for the DPP.');
+
+        $fromAg = $agReview->stage() === AgReview::STATUS_RETURNED_BY_AG;
+        $validated = $request->validate([
+            'action' => $fromAg ? 'required|in:return' : 'required|in:forward,return',
+            'dpp_comments' => ($fromAg ? 'nullable' : 'required_if:action,return') . '|nullable|string|max:5000',
+        ], [
+            'dpp_comments.required_if' => 'Tell the lawyer what to work on when returning the file.',
+        ]);
+
+        $data = [
+            'dpp_id' => auth()->id(),
+            'dpp_decided_at' => now(),
+            'updated_by' => auth()->id(),
+        ];
+
+        if ($fromAg) {
+            // Keep the DPP's earlier forwarding note alongside the new one.
+            $data['dpp_comments'] = trim(($agReview->dpp_comments ? $agReview->dpp_comments . "\n\n" : '')
+                . ($validated['dpp_comments'] ?? ''));
+            $data['status'] = AgReview::STATUS_RETURNED;
+            $message = 'File returned to the lawyer with the AG\'s comments.';
+        } elseif ($validated['action'] === 'forward') {
+            $data['dpp_comments'] = $validated['dpp_comments'] ?? null;
+            $data['status'] = AgReview::STATUS_PENDING_AG;
+            $data['forwarded_to_ag_at'] = now()->toDateString();
+            $message = 'File forwarded to the AG.';
+        } else {
+            $data['dpp_comments'] = $validated['dpp_comments'];
+            $data['status'] = AgReview::STATUS_RETURNED;
+            $message = 'File returned to the lawyer for revision.';
+        }
+
+        $this->agReviewRepository->update($agReview->id, $data);
+
+        return redirect()->route('crime.ag-reviews.index')->with('success', $message);
+    }
+
+    /** AG: record the decision on a file the DPP forwarded. */
     public function edit($id)
     {
         abort_unless(auth()->user()->hasRole('cm.ag'), 403);
 
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
-        abort_unless($agReview->isPending(), 403, 'This AG decision has already been recorded and cannot be changed.');
+        abort_unless($agReview->isPending(), 403, 'This file is not waiting for the AG\'s decision.');
 
-        // The AG previously only saw the case name and submission date —
-        // nothing about the actual legal work — so there was no way to
-        // evaluate the case without leaving the page. Load everything
-        // needed to make the approve/reject call here instead.
-        $agReview->load(['case.accused', 'case.victims', 'case.offences', 'case.island', 'case.lawyer']);
+        $agReview->load(['case.accused', 'case.victims', 'case.offences', 'case.island', 'case.lawyer', 'dpp']);
 
         $caseReview = $this->caseReviewRepository->getReviewsByCaseId($agReview->case_id)->first();
 
-        // If this is a resubmission after a rejection, show that history so
+        // If this is a resubmission after a return, show that history so
         // the AG can check whether their earlier concerns were addressed.
         $priorSubmissions = $this->agReviewRepository->getPriorSubmissions($agReview->case_id, $agReview->id);
 
@@ -127,20 +179,28 @@ class AgReviewController extends Controller
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
 
-        $data = $request->validated();
+        $validated = $request->validated();
+        $approved = $validated['ag_decision'] === 'approved';
 
-        $data['updated_by'] = auth()->id();
+        $data = [
+            'ag_decision' => $validated['ag_decision'],
+            'decision_date' => $validated['decision_date'],
+            'ag_comments' => $validated['ag_comments'] ?? null,
+            // Approved -> on to the Registry. Returned -> to the DPP, who
+            // sends it back to the lawyer (procedure step 9).
+            'status' => $approved ? AgReview::STATUS_APPROVED : AgReview::STATUS_RETURNED_BY_AG,
+            'charge_signed_at' => $approved && $agReview->isProsecution() ? $validated['decision_date'] : null,
+            'updated_by' => auth()->id(),
+        ];
 
         $this->agReviewRepository->update($id, $data);
 
-        // A rejection is not a dead end — the case stays 'accepted' so the
-        // same lawyer can revise their Case Review / evidence and resubmit
-        // (a fresh ag_reviews row), matching the "revision loop" the AG
-        // review step is designed around. Approval needs no case-status
-        // change here; Registry Dispatch reads the latest approved decision.
+        if ($approved && $agReview->isProsecution()) {
+            $this->storeDocument($agReview->fresh(), 'signed_charge', $request->file('signed_charge_file'));
+        }
 
         return redirect()->route('crime.ag-reviews.index')
-            ->with('success', 'AG decision recorded.');
+            ->with('success', $approved ? 'AG decision recorded.' : 'File returned to the DPP with your comments.');
     }
 
     public function destroy($id)
@@ -150,19 +210,72 @@ class AgReviewController extends Controller
         abort_unless(
             $agReview->canBeDeletedBy(auth()->user()),
             403,
-            $agReview->isPending()
-                ? 'Only the HOD can withdraw a pending AG submission.'
-                : 'A decided AG review is a permanent record and cannot be deleted.'
+            in_array($agReview->stage(), [AgReview::STATUS_PENDING_DPP, AgReview::STATUS_PENDING_AG], true)
+                ? 'Only the DPP can withdraw a submission.'
+                : 'A decided submission is a permanent record and cannot be deleted.'
         );
 
-        $deleted = $this->agReviewRepository->deleteById($id);
-
-        if (!$deleted) {
-            return redirect()->route('crime.ag-reviews.index')
-                ->with('error', 'AG review not found or could not be deleted.');
-        }
+        $this->agReviewRepository->deleteById($id);
 
         return redirect()->route('crime.ag-reviews.index')
-            ->with('success', 'AG review deleted successfully.');
+            ->with('success', 'Submission withdrawn.');
+    }
+
+    /**
+     * Brief, draft charge and signed charge: for the case's lawyer, the DPP,
+     * the AG and the Registry (which files the signed charge in court).
+     */
+    public function download($id, string $document)
+    {
+        abort_unless(array_key_exists($document, AgReview::DOCUMENTS), 404);
+
+        $agReview = $this->agReviewRepository->getById($id);
+        abort_if(!$agReview, 404);
+
+        $user = auth()->user();
+        abort_unless($user->hasAnyRole(['cm.admin', 'cm.ag', 'cm.registrar', 'cm.user']), 403);
+        if (!$user->hasAnyRole(['cm.admin', 'cm.ag', 'cm.registrar'])) {
+            $this->assertCanActOnCase($agReview->case, $user);
+        }
+
+        $path = $agReview->{"{$document}_file_path"};
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->download($path, $agReview->{"{$document}_file_name"});
+    }
+
+    /**
+     * A case can be submitted once it has a case review, as long as nothing
+     * is already with the DPP/AG or approved. Returns that review.
+     */
+    private function assertReadyForSubmission($case)
+    {
+        $review = $this->caseReviewRepository->getReviewsByCaseId($case->id)->first();
+        abort_unless(
+            $review && array_key_exists($review->evidence_status, AgReview::RECOMMENDATIONS_BY_EVIDENCE),
+            403,
+            'Complete the Case Review (evidence finding) before submitting the file to the DPP.'
+        );
+
+        abort_if(
+            $this->agReviewRepository->hasActiveSubmission($case->id),
+            403,
+            'This file is already with the DPP or the AG, or has been approved.'
+        );
+
+        return $review;
+    }
+
+    private function storeDocument(AgReview $agReview, string $doc, ?UploadedFile $file): void
+    {
+        if (!$file) {
+            return;
+        }
+
+        $path = $file->store("ag-reviews/{$agReview->id}", 'local');
+        $agReview->update([
+            "{$doc}_file_path" => $path,
+            "{$doc}_file_name" => $file->getClientOriginalName(),
+        ]);
     }
 }

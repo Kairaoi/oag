@@ -15,8 +15,9 @@
                 <p class="mb-1"><a href="{{ route('crime.criminalCase.index') }}">Criminal Case List</a></p>
                 <p class="mb-1"><a href="{{ route('crime.CaseReview.index') }}">Case Reviews</a></p>
                 <p class="mb-1"><a href="{{ route('crime.court-hearings.index') }}">Court Hearings</a></p>
-                <p class="mb-1"><a href="{{ route('crime.ag-reviews.index') }}">AG Reviews</a></p>
-                <p class="mb-0"><a href="{{ route('crime.registry-dispatches.index') }}">Registry Dispatches</a></p>
+                <p class="mb-1"><a href="{{ route('crime.ag-reviews.index') }}">DPP &amp; AG Submissions</a></p>
+                <p class="mb-1"><a href="{{ route('crime.registry-dispatches.index') }}">Registry Dispatches</a></p>
+                <p class="mb-0"><a href="{{ route('crime.police-returns.index') }}">Returned to Police</a></p>
             </div>
 
             <div class="col-md-4">

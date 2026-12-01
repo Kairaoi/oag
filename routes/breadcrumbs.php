@@ -271,17 +271,17 @@ Breadcrumbs::for('crime.court-cases.edit', function (BreadcrumbTrail $trail, $co
 // AG Reviews
 Breadcrumbs::for('crime.ag-reviews.index', function (BreadcrumbTrail $trail) {
     $trail->parent('crime.boards.index');
-    $trail->push('AG Reviews', route('crime.ag-reviews.index'));
+    $trail->push('DPP & AG Submissions', route('crime.ag-reviews.index'));
 });
 
 Breadcrumbs::for('crime.AgReview.create', function (BreadcrumbTrail $trail) {
     $trail->parent('crime.ag-reviews.index');
-    $trail->push('Submit to AG');
+    $trail->push('Submit to DPP');
 });
 
 Breadcrumbs::for('crime.ag-reviews.show', function (BreadcrumbTrail $trail, $agReview) {
     $trail->parent('crime.ag-reviews.index');
-    $trail->push('AG Review Details');
+    $trail->push('Submission Details');
 });
 
 Breadcrumbs::for('crime.ag-reviews.edit', function (BreadcrumbTrail $trail, $agReview) {
@@ -308,6 +308,22 @@ Breadcrumbs::for('crime.registry-dispatches.show', function (BreadcrumbTrail $tr
 Breadcrumbs::for('crime.registry-dispatches.certificate', function (BreadcrumbTrail $trail, $id) {
     $trail->parent('crime.registry-dispatches.index');
     $trail->push('Dispatch Certificate');
+});
+
+// Files returned to the Police (procedure steps 11-12)
+Breadcrumbs::for('crime.police-returns.index', function (BreadcrumbTrail $trail) {
+    $trail->parent('crime.boards.index');
+    $trail->push('Returned to Police', route('crime.police-returns.index'));
+});
+
+Breadcrumbs::for('crime.PoliceReturn.create', function (BreadcrumbTrail $trail) {
+    $trail->parent('crime.police-returns.index');
+    $trail->push('Return File to Police');
+});
+
+Breadcrumbs::for('crime.police-returns.show', function (BreadcrumbTrail $trail, $policeReturn) {
+    $trail->parent('crime.police-returns.index');
+    $trail->push('Return Details');
 });
 
 // Reports

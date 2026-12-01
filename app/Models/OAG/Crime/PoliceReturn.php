@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Models\OAG\Crime;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * The Registry's record of a criminal case file returned to the Police
+ * (procedure steps 11 and 12): for further investigation, on closure, or for
+ * the Police to prosecute in the Magistrate's Court. Recording it closes
+ * the file at the OAG.
+ */
+class PoliceReturn extends Model
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'case_id', 'ag_review_id', 'reason', 'date_returned', 'received_by', 'notes',
+        'returned_by', 'created_by', 'updated_by',
+    ];
+
+    protected $casts = [
+        'date_returned' => 'date',
+    ];
+
+    public const REASONS = [
+        'further_investigation' => 'Further investigation',
+        'closure' => 'Closed - insufficient evidence',
+        'magistrates_police' => "Police to prosecute in the Magistrate's Court",
+    ];
+
+    public function case()
+    {
+        return $this->belongsTo(CriminalCase::class, 'case_id');
+    }
+
+    public function agReview()
+    {
+        return $this->belongsTo(AgReview::class, 'ag_review_id');
+    }
+
+    public function returnedBy()
+    {
+        return $this->belongsTo(User::class, 'returned_by');
+    }
+
+    public function reasonLabel(): string
+    {
+        return self::REASONS[$this->reason] ?? $this->reason;
+    }
+}

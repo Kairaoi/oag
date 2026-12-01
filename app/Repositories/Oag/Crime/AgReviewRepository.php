@@ -70,6 +70,8 @@ class AgReviewRepository extends CustomBaseRepository
                 'ag_reviews.case_id',
                 'ag_reviews.submitted_at',
                 'ag_reviews.ag_decision',
+                DB::raw(AgReview::EFFECTIVE_STATUS_SQL . ' as stage'),
+                DB::raw("COALESCE(ag_reviews.recommendation, 'prosecute') as recommendation"),
                 'ag_reviews.decision_date',
                 'ag_reviews.ag_comments',
                 'cases.case_name',
@@ -127,14 +129,17 @@ class AgReviewRepository extends CustomBaseRepository
     }
 
     /**
-     * Whether a case already has a submission awaiting decision or already
-     * approved — used to block a duplicate "Submit to AG" while one is live.
+     * Whether a case already has a submission in play (with the DPP, with
+     * the AG, returned by the AG to the DPP, or approved) — used to block a
+     * duplicate submission while one is live.
      */
     public function hasActiveSubmission(int $caseId): bool
     {
+        $active = "'" . implode("','", AgReview::ACTIVE_STATUSES) . "'";
+
         return $this->getModelInstance()
             ->where('case_id', $caseId)
-            ->whereIn('ag_decision', ['pending', 'approved'])
+            ->whereRaw(AgReview::EFFECTIVE_STATUS_SQL . " IN ($active)")
             ->exists();
     }
 

@@ -259,16 +259,21 @@
                                 <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-plus-circle"></i>Register case</a>
                             </div>
                         @endhasanyrole
-                        @role('cm.ag')
+                        @hasanyrole('cm.ag|cm.admin')
                             <div class="col-6">
-                                <a href="{{ route('crime.ag-reviews.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-stamp"></i>AG reviews</a>
+                                <a href="{{ route('crime.ag-reviews.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-stamp"></i>DPP &amp; AG submissions</a>
                             </div>
-                        @endrole
+                        @endhasanyrole
                         @role('cm.registrar')
                             <div class="col-6">
                                 <a href="{{ route('crime.registry-dispatches.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-paper-plane"></i>Dispatches</a>
                             </div>
                         @endrole
+                        @hasanyrole('cm.registrar|cm.ag|cm.admin')
+                            <div class="col-6">
+                                <a href="{{ route('crime.police-returns.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-undo-alt"></i>Returned to Police</a>
+                            </div>
+                        @endhasanyrole
                         @hasanyrole('cm.user|cm.admin')
                             <div class="col-6">
                                 <a href="{{ route('crime.court-hearings.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-calendar-alt"></i>Court hearings</a>

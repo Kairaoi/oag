@@ -50,9 +50,14 @@ class RegistryDispatchController extends Controller
     {
         $latestAgReview = $this->agReviewRepository->getLatestForCase($case->id);
         abort_unless(
-            $latestAgReview && $latestAgReview->ag_decision === 'approved',
+            $latestAgReview && $latestAgReview->stage() === \App\Models\OAG\Crime\AgReview::STATUS_APPROVED,
             403,
             'This case must be approved by the AG before it can be dispatched.'
+        );
+        abort_unless(
+            $latestAgReview->isProsecution(),
+            403,
+            'The AG approved returning this file to the Police, not filing a charge in court.'
         );
 
         abort_if(
