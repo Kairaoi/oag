@@ -204,6 +204,29 @@ class AppealProcedureTest extends TestCase
         $this->assertDatabaseMissing('case_reallocations', ['case_id' => $case->id]);
     }
 
+    public function test_court_of_appeal_needs_grounds_or_an_allocated_appeal(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('not_guilty');
+
+        // Lost case: the menu offers "Assess Grounds for Appeal" from the latest judgment.
+        $row = $this->row($case, $this->lawyer);
+        $this->assertSame('not_guilty', $row->latest_verdict);
+        $this->assertSame($courtCase->id, (int) $row->latest_judged_court_case_id);
+        $this->assertNull($row->latest_assessment_id);
+        $this->assertSame(0, (int) $row->confirmed_grounds_count);
+
+        // No confirmed grounds and no allocated appeal -> blocked.
+        $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), ['case_id' => $case->id])->assertForbidden();
+
+        // An allocated appeal by the accused clears it (then ordinary validation applies).
+        AppealNotice::create([
+            'case_id' => $case->id, 'court_case_id' => $courtCase->id, 'received_date' => now()->toDateString(),
+            'status' => 'allocated', 'registered_by' => $this->registrar->id, 'allocated_lawyer_id' => $this->lawyer->id,
+            'allocated_by' => $this->ag->id, 'allocated_at' => now(),
+        ]);
+        $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), ['case_id' => $case->id])->assertStatus(302);
+    }
+
     public function test_appeal_pages_render(): void
     {
         [$case] = $this->judgedCase();

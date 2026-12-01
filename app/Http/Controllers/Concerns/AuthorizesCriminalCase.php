@@ -121,6 +121,24 @@ trait AuthorizesCriminalCase
     }
 
     /**
+     * Procedure 15(3)/16: taking a first-instance judgment further needs
+     * either AG-confirmed grounds (the Republic appeals) or an allocated
+     * appeal by the accused. Escalating an appeal that has already been
+     * judged is not restricted here.
+     */
+    private function assertCourtOfAppealCleared(CriminalCase $case): void
+    {
+        $appealJudged = \App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)
+            ->whereNotNull('judgment_delivered_date')->exists();
+
+        abort_unless(
+            $appealJudged || $this->hasAgConfirmedGroundsForAppeal($case->id) || $this->hasAllocatedAppealNotice($case->id),
+            403,
+            'A Court of Appeal matter needs AG-confirmed grounds for appeal, or an appeal by the accused allocated by the AG or DPP.'
+        );
+    }
+
+    /**
      * Reasons a case cannot be closed yet (empty = it can be). A matter is
      * finished only once judgment is in and nothing is still running: no
      * court case awaiting judgment, no pending appeal or Court of Appeal,

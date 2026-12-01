@@ -311,6 +311,7 @@
         agReviewEdit: @json(route('crime.ag-reviews.edit', ':id')),
         policeReturn: @json(route('crime.PoliceReturn.create', ':id')),
         appealNoticeCreate: @json(route('crime.AppealNotice.create', ':id')),
+        assessGrounds: @json(route('crime.appeal-assessments.create', ':id')),
         appealNoticeShow: @json(route('crime.appeal-notices.show', ':id')),
         closeCase: @json(route('crime.criminalCase.close', ':id')),
         registryDispatch: @json(route('crime.RegistryDispatch.create', ':id')),
@@ -472,11 +473,17 @@ $(document).ready(function () {
                 orderable: false,
                 searchable: false,
                 render: function(row) {
-                    const canReviewNow = userRoles.canCaseReview && row.status === 'accepted';
-                    // Court Case now also requires the case to have been
-                    // dispatched by the Registry (AG-approved first) — see
-                    // AuthorizesCriminalCase::assertCaseIsDispatched().
-                    const canCourtCaseNow = userRoles.canCourtCase && row.status === 'accepted' && row.registry_dispatch_count > 0;
+                    // Case review is the lawyer's work before submission: once
+                    // the file is with the DPP/AG or approved it is finished
+                    // (a returned file can be revised again).
+                    const canReviewNow = userRoles.canCaseReview && row.status === 'accepted'
+                        && (!row.latest_ag_status || row.latest_ag_status === 'returned');
+                    // Court Case requires the Registry dispatch (AG-approved
+                    // first — AuthorizesCriminalCase::assertCaseIsDispatched())
+                    // and is recorded once; hearings and the judgment are then
+                    // kept on that court case.
+                    const canCourtCaseNow = userRoles.canCourtCase && row.status === 'accepted' && row.registry_dispatch_count > 0
+                        && !row.court_case_count;
                     const canAllocateNow = userRoles.canallocate && row.status === 'pending';
                     const canReallocateNow = userRoles.canReallocate && row.status === 'rejected';
                     // Appeal / Court of Appeal previously showed for any
@@ -487,10 +494,21 @@ $(document).ready(function () {
                     // ...and an appeal is against a judgment, so one must have
                     // been delivered (AuthorizesCriminalCase::assertJudgmentDeliveredForAppeal).
                     // Court of Appeal may also follow an earlier appeal's judgment.
+                    // Procedure 15(3)/16: after judgment a lawyer appeals only
+                    // with AG-confirmed grounds (Republic appeal) or when the
+                    // accused's appeal has been allocated (defence appeal).
+                    const appealCleared = row.confirmed_grounds_count > 0
+                        || (row.latest_appeal_notice_status === 'allocated' && row.open_appeal_notice_count > 0);
                     const canAppealNow = userRoles.canAppeal && row.status === 'accepted' && row.latest_ag_decision === 'approved'
-                        && row.judged_court_case_count > 0;
+                        && row.judged_court_case_count > 0 && appealCleared && !row.pending_appeal_count;
                     const canCourtOfAppealNow = userRoles.canAppeal && row.status === 'accepted' && row.latest_ag_decision === 'approved'
-                        && (row.judged_court_case_count > 0 || row.judged_appeal_count > 0);
+                        && !row.open_court_of_appeal_count
+                        && (row.judged_appeal_count > 0 || (row.judged_court_case_count > 0 && appealCleared));
+                    // Procedure 16: a lost case — assess grounds for appeal
+                    // (lawyer -> DPP -> AG), from the latest judgment.
+                    const lostVerdict = ['not_guilty', 'dismissed'].includes(row.latest_verdict);
+                    const canAssessGroundsNow = userRoles.canAppeal && row.status === 'accepted' && lostVerdict
+                        && row.latest_judged_court_case_id && !row.latest_assessment_id;
                     // HOD closes a finished matter — see CaseClosureController.
                     const canCloseNow = userRoles.canCloseCase && row.can_close;
                     // Procedure 5-12. The lawyer submits a reviewed file (any
@@ -517,10 +535,10 @@ $(document).ready(function () {
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow
                         || canAppealNow || canCourtOfAppealNow || canSubmitToAgNow || canDispatchNow || canCloseNow
                         || canDppReviewNow || canAgDecideNow || canReturnToPoliceNow
-                        || canRecordAppealNoticeNow || canAllocateAppealNow;
+                        || canRecordAppealNoticeNow || canAllocateAppealNow || canAssessGroundsNow;
 
                     // Record actions dropdown: Edit / Show / Delete only
-                    let actions = `<div class="d-md-flex gap-2">`;
+                    let actions = `<div class="d-flex flex-wrap gap-2">`;
 
                     // Show is always offered (except on a rejected case, which
                     // only the HOD/allocator can move on, via Reallocate);
@@ -648,6 +666,14 @@ $(document).ready(function () {
                             actions += `<li><a class="dropdown-item" href="${routeUrls.reallocate.replace(':id', row.id)}">
                                 <i class="fas fa-exchange-alt text-info"></i> Case Reallocate
                             </a></li>`;
+                        }
+
+                        if (canAssessGroundsNow) {
+                            actions += `<li>
+                                <a class="dropdown-item" href="${routeUrls.assessGrounds.replace(':id', row.latest_judged_court_case_id)}">
+                                    <i class="fas fa-search text-danger"></i> Assess Grounds for Appeal
+                                </a>
+                            </li>`;
                         }
 
                         if (canAppealNow) {

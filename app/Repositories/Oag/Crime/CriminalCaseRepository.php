@@ -114,6 +114,11 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw('(SELECT COUNT(*) FROM police_returns WHERE police_returns.case_id = cases.id AND police_returns.deleted_at IS NULL) as police_return_count'),
             // Procedure 15(1): latest judgment's verdict (guilty = won).
             DB::raw('(SELECT court_cases.verdict FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_verdict'),
+            // Procedure 16: AG-confirmed grounds let the Republic appeal; the
+            // latest judged court case is where grounds are assessed.
+            DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.status = 'confirmed' AND appeal_assessments.has_grounds = 1) as confirmed_grounds_count"),
+            DB::raw('(SELECT court_cases.id FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_judged_court_case_id'),
+            DB::raw('(SELECT appeal_assessments.id FROM appeal_assessments WHERE appeal_assessments.court_case_id = (SELECT cc.id FROM court_cases cc WHERE cc.case_id = cases.id AND cc.deleted_at IS NULL AND cc.judgment_delivered_date IS NOT NULL ORDER BY cc.judgment_delivered_date DESC, cc.id DESC LIMIT 1) LIMIT 1) as latest_assessment_id'),
             // Procedure 15(3): appeal lodged by the accused, until allocated
             // and recorded under Appeal (see AuthorizesCriminalCase::hasOpenAppealNotice).
             DB::raw("(SELECT appeal_notices.id FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL ORDER BY appeal_notices.id DESC LIMIT 1) as latest_appeal_notice_id"),
