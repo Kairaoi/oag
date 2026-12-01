@@ -208,7 +208,14 @@ class CriminalCaseController extends Controller
 
         $this->assertCaseIsActionable($criminalCase);
 
-        return view('oag.crime.show')->with('criminalCase', $criminalCase);
+        $criminalCase->load(['island', 'lawyer', 'allocatedBy', 'acceptedBy', 'accused.island', 'victims.island', 'offences.offenceCategory', 'createdBy']);
+
+        // The same derived status/stage the case list and Crime Board show.
+        $row = $this->criminalCaseRepository->getForDataTable((string) $criminalCase->case_file_number)->firstWhere('id', $criminalCase->id);
+        $caseStatus = $row->case_status ?? ucfirst((string) $criminalCase->status);
+        $stage = \App\Support\CrimeWorkflow::stageFor($caseStatus);
+
+        return view('oag.crime.show', compact('criminalCase', 'row', 'caseStatus', 'stage'));
     }
 
     /**
@@ -606,12 +613,20 @@ public function showCaseTimeline($id)
         'Case Reviewed' => 4,
         'Returned — Further Action Required' => 4,
         'Closed — Insufficient Evidence' => 4,
+        'Submitted to DPP' => 5,
+        'Returned by DPP' => 5,
+        'DPP forwarded to AG' => 5,
         'Submitted to AG' => 5,
         'AG Approved' => 6,
+        'Returned by AG' => 6,
         'Returned for Revision' => 6,
+        'Returned to Police' => 7,
         'Dispatched' => 7,
         'Court Case Filed' => 8,
         'Court Case Judgment' => 9,
+        'Judgment Copies Recorded' => 9,
+        'Appeal Lodged by Accused' => 10,
+        'Appeal Allocated' => 10,
         'Appeal Filed' => 10,
         'Court of Appeal Filed' => 11,
         'Court of Appeal Judgment' => 12,

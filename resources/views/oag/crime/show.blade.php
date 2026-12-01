@@ -1,70 +1,216 @@
 @extends('layouts.app')
 
+@php
+    use App\Support\CrimeWorkflow;
+
+    $case = $criminalCase;
+    $stages = collect(CrimeWorkflow::STAGES)->except('rejected');
+    $stageKeys = $stages->keys()->all();
+    $currentIndex = array_search($stage, $stageKeys, true);
+    $stageInfo = CrimeWorkflow::STAGES[$stage] ?? null;
+    $canSeeRecords = auth()->user()->hasAnyRole(['cm.user', 'cm.admin']);
+    $date = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : '—';
+    $person = fn ($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
+@endphp
+
+@push('styles')
+<style>
+    .case-steps { display: flex; list-style: none; padding: 0; margin: 0; overflow-x: auto; }
+    .case-steps li { flex: 1; min-width: 92px; position: relative; text-align: center; padding-top: 2rem; font-size: .76rem; color: #5d6779; }
+    .case-steps li::before { content: ''; position: absolute; top: .7rem; left: 0; right: 0; height: 3px; background: #e3e7ef; }
+    .case-steps li:first-child::before { left: 50%; }
+    .case-steps li:last-child::before { right: 50%; }
+    .case-steps .dot { position: absolute; top: .2rem; left: 50%; transform: translateX(-50%); width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #fff; border: 3px solid #c3ccdf; z-index: 1; }
+    .case-steps li.done .dot { background: #198754; border-color: #198754; }
+    .case-steps li.done::before { background: #198754; }
+    .case-steps li.current .dot { border-color: #0a2463; box-shadow: 0 0 0 4px rgba(10, 36, 99, .15); }
+    .case-steps li.current { color: #0a2463; font-weight: 600; }
+    .detail-label { color: #8a93a3; font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; }
+    .detail-value { color: #1c2434; }
+    .person-row { display: flex; justify-content: space-between; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid #eef0f4; }
+    .person-row:last-child { border-bottom: 0; }
+    .side-panel { position: sticky; top: 1rem; }
+</style>
+@endpush
+
 @section('content')
-<div class="container mt-5">
-    <!-- Breadcrumbs -->
+<div class="container">
     <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
         {{ Breadcrumbs::render() }}
-        </ol>
     </nav>
 
-    <!-- Heading -->
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
-        Criminal Case Details
-    </h2>
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+            <div class="text-muted small mb-1">Criminal Case</div>
+            <h1 class="h3 mb-1">{{ $case->case_name }}</h1>
+            <div class="text-muted">
+                File {{ $case->case_file_number ?: '—' }} &middot; received {{ $date($case->date_file_received) }}
+                &middot; {{ $case->island->island_name ?? 'island not recorded' }}
+            </div>
+        </div>
+        <span class="badge fs-6 bg-primary">{{ $caseStatus }}</span>
+    </div>
 
-    <!-- Criminal Case Details -->
-    <div class="card shadow-lg rounded-3 overflow-hidden" style="background: linear-gradient(145deg, #f1f1f1, #ffffff); border: 2px solid #007bff; border-radius: 20px;">
-        <div class="card-body">
-            <div class="mb-3">
-                <strong>Police Case File Number:</strong>
-                <p>{{ $criminalCase->case_file_number }}</p>
+    <!-- Progress through the procedure -->
+    <div class="card mb-4">
+        <div class="card-body py-3">
+            @if ($stage === 'rejected')
+                <div class="text-danger"><i class="fas fa-times-circle me-1"></i>
+                    Rejected by the allocated lawyer{{ $case->rejection_reason ? ': ' . $case->rejection_reason : '' }}. Waiting for the DPP to reallocate it.
+                </div>
+            @else
+                <ol class="case-steps">
+                    @foreach ($stages as $key => $s)
+                        @php $i = array_search($key, $stageKeys, true); @endphp
+                        <li class="{{ $currentIndex === false ? '' : ($i < $currentIndex ? 'done' : ($i === $currentIndex ? ($key === 'closed' ? 'done' : 'current') : '')) }}">
+                            <span class="dot"></span>{{ $s['label'] }}
+                        </li>
+                    @endforeach
+                </ol>
+            @endif
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Main column -->
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-header bg-white fw-semibold">Case details</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-sm-6"><div class="detail-label">Police case file number</div><div class="detail-value">{{ $case->case_file_number ?: '—' }}</div></div>
+                        <div class="col-sm-6"><div class="detail-label">Island</div><div class="detail-value">{{ $case->island->island_name ?? '—' }}</div></div>
+                        <div class="col-sm-6"><div class="detail-label">Date file received</div><div class="detail-value">{{ $date($case->date_file_received) }}</div></div>
+                        <div class="col-sm-6"><div class="detail-label">Date of incident</div><div class="detail-value">{{ $date($case->date_of_incident) }}</div></div>
+                        <div class="col-sm-6"><div class="detail-label">Counsel</div><div class="detail-value">{{ $case->lawyer->name ?? 'Not yet allocated' }}</div></div>
+                        <div class="col-sm-6">
+                            <div class="detail-label">Allocated</div>
+                            <div class="detail-value">
+                                @if ($case->date_of_allocation)
+                                    {{ $date($case->date_of_allocation) }}{{ $case->allocatedBy ? ' by ' . $case->allocatedBy->name : '' }}
+                                @else
+                                    —
+                                @endif
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="detail-label">Accepted</div>
+                            <div class="detail-value">{{ $case->accepted_at ? $date($case->accepted_at) . ($case->acceptedBy ? ' by ' . $case->acceptedBy->name : '') : '—' }}</div>
+                        </div>
+                        <div class="col-sm-6"><div class="detail-label">Registered by</div><div class="detail-value">{{ $case->createdBy->name ?? '—' }}</div></div>
+                        @if ($case->closed_at || $case->closure_notes)
+                            <div class="col-12">
+                                <div class="detail-label">Closed</div>
+                                <div class="detail-value">{{ $date($case->closed_at) }}{{ $case->closure_notes ? ' — ' . $case->closure_notes : '' }}</div>
+                            </div>
+                        @endif
+                    </div>
+                </div>
             </div>
-            <div class="mb-3">
-                <strong>Case Name:</strong>
-                <p>{{ $criminalCase->case_name }}</p>
+
+            <div class="row g-4 mb-4">
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header bg-white fw-semibold">Accused ({{ $case->accused->count() }})</div>
+                        <div class="card-body py-1">
+                            @forelse ($case->accused as $a)
+                                <div class="person-row">
+                                    <span class="fw-semibold">{{ $person($a) ?: 'Unnamed' }}</span>
+                                    <span class="text-muted small text-end">{{ collect([$a->gender, $a->age ? $a->age . ' yrs' : null, $a->island->island_name ?? null])->filter()->implode(' · ') }}</span>
+                                </div>
+                            @empty
+                                <p class="text-danger my-2">No accused added yet.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header bg-white fw-semibold">Victims ({{ $case->victims->count() }})</div>
+                        <div class="card-body py-1">
+                            @forelse ($case->victims as $v)
+                                <div class="person-row">
+                                    <span class="fw-semibold">{{ $person($v) ?: 'Unnamed' }}</span>
+                                    <span class="text-muted small text-end">{{ collect([$v->gender ?? null, ($v->age ?? null) ? $v->age . ' yrs' : null, $v->island->island_name ?? null])->filter()->implode(' · ') }}</span>
+                                </div>
+                            @empty
+                                <p class="text-muted my-2">No victims recorded.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="mb-3">
-                <strong>Date File Received:</strong>
-                <p>{{ \Carbon\Carbon::parse($criminalCase->date_file_received)->format('d/m/Y') }}</p>
+
+            <div class="card mb-4">
+                <div class="card-header bg-white fw-semibold">Offences</div>
+                <div class="card-body">
+                    @forelse ($case->offences as $offence)
+                        <span class="badge bg-light text-dark border me-1 mb-1 fw-normal">
+                            {{ $offence->offence_name }}
+                            @if ($offence->offenceCategory)<span class="text-muted">· {{ $offence->offenceCategory->category_name }}</span>@endif
+                        </span>
+                    @empty
+                        <p class="text-muted mb-0">No offences recorded yet — they are added in the lawyer's Case Review.</p>
+                    @endforelse
+                </div>
             </div>
-            <div class="mb-3">
-                <strong>Date of Allocation:</strong>
-                <p>{{ \Carbon\Carbon::parse($criminalCase->date_of_allocation)->format('d/m/Y') }}</p>
-            </div>
-            <div class="mb-3">
-                <strong>Reason for Closure:</strong>
-                <p>{{ $criminalCase->reason_description ?? 'N/A' }}</p>
-            </div>
-            <div class="mb-3">
-                <strong>Island Name:</strong>
-                <p>{{ $criminalCase->island_name ?? 'N/A' }}</p>
-            </div>
-            <div class="mb-3">
-                <strong>Counsel:</strong>
-                <p>{{ $criminalCase->lawyer_name ?? 'N/A' }}</p>
-            </div>
-            
-            <!-- Actions -->
-            <div class="text-center">
-                @if ($criminalCase->canBeEditedBy(auth()->user()))
-                <a href="{{ route('crime.criminalCase.edit', $criminalCase->id) }}" class="btn btn-primary btn-lg" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s; transform: perspective(1px) translateZ(0);">
-                    Edit
-                </a>
-                @endif
-                <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-secondary btn-lg ms-3" style="border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s; transform: perspective(1px) translateZ(0);">
-                    Back to List
-                </a>
-                @if (\App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()))
-                <form action="{{ route('crime.criminalCase.destroy', $criminalCase->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this case?');">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-danger btn-lg ms-3" style="border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s; transform: perspective(1px) translateZ(0);">
-                        Delete
-                    </button>
-                </form>
-                @endif
+        </div>
+
+        <!-- Side panel -->
+        <div class="col-lg-4">
+            <div class="side-panel">
+                <div class="card mb-3">
+                    <div class="card-header bg-white fw-semibold">Where it is</div>
+                    <div class="card-body">
+                        <div class="fw-semibold">{{ $stageInfo['label'] ?? $caseStatus }}</div>
+                        <div class="text-muted small mb-0">
+                            {{ $caseStatus }}@if (!empty($stageInfo['who'])) &middot; with the {{ $stageInfo['who'] }}@endif
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header bg-white fw-semibold">Records</div>
+                    <div class="list-group list-group-flush">
+                        @if (!empty($row->latest_ag_review_id))
+                            <a class="list-group-item list-group-item-action" href="{{ route('crime.ag-reviews.show', $row->latest_ag_review_id) }}">
+                                <i class="fas fa-landmark me-2 text-primary"></i> DPP &amp; AG submission
+                            </a>
+                        @endif
+                        @if ($canSeeRecords)
+                            <a class="list-group-item list-group-item-action" href="{{ route('crime.caseTimeline', $case->id) }}">
+                                <i class="fas fa-stream me-2 text-primary"></i> Case timeline
+                            </a>
+                            @if ($case->status === 'accepted')
+                                <a class="list-group-item list-group-item-action" href="{{ route('crime.relatedRecords', $case->id) }}">
+                                    <i class="fas fa-folder-open me-2 text-primary"></i> Related records
+                                </a>
+                            @endif
+                        @endif
+                        @if (empty($row->latest_ag_review_id) && !$canSeeRecords)
+                            <div class="list-group-item text-muted small">No further records yet.</div>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    @if ($case->canBeEditedBy(auth()->user()))
+                        <a href="{{ route('crime.criminalCase.edit', $case->id) }}" class="btn btn-primary">
+                            <i class="fas fa-edit me-1"></i> Edit case
+                        </a>
+                    @endif
+                    <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-1"></i> Back to Criminal Cases
+                    </a>
+                    @if (\App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()))
+                        <form action="{{ route('crime.criminalCase.destroy', $case->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this case?');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-outline-danger w-100"><i class="fas fa-trash-alt me-1"></i> Delete case</button>
+                        </form>
+                    @endif
+                </div>
             </div>
         </div>
     </div>
