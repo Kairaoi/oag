@@ -138,7 +138,8 @@ class CrimeBoardTest extends TestCase
     public function test_every_derived_status_maps_to_a_stage(): void
     {
         $labels = ['Pending Allocation', 'Allocated', 'Under Review', 'Reviewed', 'Returned — Further Action Required',
-            'Submitted to AG', 'Returned for Revision', 'AG Approved', 'Dispatched', 'Pending in Court', 'Judgment Delivered',
+            'Submitted to AG', 'Returned for Revision', 'AG Approved', 'Dispatched', 'Pending in Court', 'Judgment Delivered', 'Judgment — Won', 'Judgment — Lost',
+            'With DPP', 'Returned by AG', 'Approved — Return to Police', 'Returned to Police', 'Appeal Lodged by Accused', 'Appeal Allocated',
             'Appealed', 'Court of Appeal', 'Appeal Withdrawn', 'Closed', 'Closed — Insufficient Evidence', 'Completed', 'Rejected'];
 
         $mapped = collect(CrimeWorkflow::STAGES)->flatMap(fn ($s) => $s['statuses'])->all();

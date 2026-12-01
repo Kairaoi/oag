@@ -36,13 +36,31 @@ class CrimeBoardController extends Controller
         );
 
         $stage = array_key_exists($request->query('stage'), CrimeWorkflow::STAGES) ? $request->query('stage') : null;
-        $recent = ($stage ? $rows->where('stage', $stage) : $rows)->take(15);
+
+        // Outcome of the latest judgment (procedure 14): won = guilty verdict,
+        // lost = not guilty / dismissed. Covers every case with that outcome,
+        // whether still open, on appeal, returned to the Police or closed.
+        $outcomes = [
+            'won' => fn ($r) => $r->latest_verdict === 'guilty',
+            'lost' => fn ($r) => in_array($r->latest_verdict, ['not_guilty', 'dismissed'], true),
+        ];
+        $outcome = array_key_exists($request->query('outcome'), $outcomes) ? $request->query('outcome') : null;
+        $outcomeCounts = collect($outcomes)->map(fn ($test) => $rows->filter($test)->count());
+
+        if ($outcome) {
+            $stage = null;
+            $recent = $rows->filter($outcomes[$outcome])->take(100);
+        } else {
+            $recent = ($stage ? $rows->where('stage', $stage) : $rows)->take(15);
+        }
 
         return view('oag.index', [
             'stages' => CrimeWorkflow::STAGES,
             'stageCounts' => $stageCounts,
             'totalCount' => $rows->count(),
             'activeStage' => $stage,
+            'activeOutcome' => $outcome,
+            'outcomeCounts' => $outcomeCounts,
             'recent' => $recent,
             'attention' => $this->attentionFor($user, $rows),
             'lawyerCount' => User::role('cm.user')->count(),
@@ -91,7 +109,8 @@ class CrimeBoardController extends Controller
             $add('Returned for revision (DPP or AG comments)', $mine->where('case_status', 'Returned for Revision')->count(), $stageUrl('review'), 'fa-undo');
             $add('Dispatched cases to file in court', $mine->where('case_status', 'Dispatched')->count(), $stageUrl('registry'), 'fa-gavel');
 
-            $judgedIds = $mine->where('case_status', 'Judgment Delivered')->pluck('id');
+            // Procedure 16: grounds for appeal are assessed on a lost case.
+            $judgedIds = $mine->whereIn('case_status', ['Judgment — Lost', 'Judgment Delivered'])->pluck('id');
             $assessed = AppealAssessment::whereIn('case_id', $judgedIds)->pluck('case_id');
             $add('Appeals by the accused allocated to you', $mine->where('case_status', 'Appeal Allocated')->count(), route('crime.appeal.index'), 'fa-balance-scale');
             $add('Judgments to assess for grounds of appeal', $judgedIds->diff($assessed)->count(), $stageUrl('court'), 'fa-balance-scale');

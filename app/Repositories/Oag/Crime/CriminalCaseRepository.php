@@ -261,7 +261,17 @@ private function determineCaseStatus($row): string
         // losing side can still appeal. Only report "Completed" once someone
         // has confirmed via the "Not Appealed" checkbox that no appeal is
         // coming; otherwise the case is still awaiting that decision.
-        return $row->confirmed_not_appealed_court_case_count > 0 ? 'Completed' : 'Judgment Delivered';
+        if ($row->confirmed_not_appealed_court_case_count > 0) {
+            return 'Completed';
+        }
+
+        // Procedure 14-16: say whether the case was won (guilty verdict —
+        // file goes back to the Police) or lost (assess grounds for appeal).
+        return match ($row->latest_verdict) {
+            'guilty' => 'Judgment — Won',
+            'not_guilty', 'dismissed' => 'Judgment — Lost',
+            default => 'Judgment Delivered',
+        };
     }
 
     if ($row->open_court_case_count > 0) {

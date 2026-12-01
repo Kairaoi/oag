@@ -168,21 +168,34 @@
             <div class="card h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span>
-                        @if ($activeStage)
+                        @if ($activeOutcome)
+                            {{ $activeOutcome === 'won' ? 'Won cases' : 'Lost cases' }}
+                            <span class="text-muted fw-normal small">({{ $outcomeCounts[$activeOutcome] }})</span>
+                        @elseif ($activeStage)
                             {{ $stages[$activeStage]['label'] }}
                             <span class="text-muted fw-normal small">({{ $stageCounts[$activeStage] }})</span>
                         @else
                             Recent cases
                         @endif
                     </span>
-                    @if ($activeStage)
-                        <a href="{{ route('crime.boards.index') }}" class="btn btn-sm btn-outline-secondary">Show all</a>
-                    @endif
+                    <span class="d-flex gap-2">
+                        <a href="{{ route('crime.boards.index', $activeOutcome === 'won' ? [] : ['outcome' => 'won']) }}"
+                           class="btn btn-sm {{ $activeOutcome === 'won' ? 'btn-success' : 'btn-outline-success' }}">
+                            <i class="fas fa-trophy me-1"></i>Won <span class="badge bg-light text-dark ms-1">{{ $outcomeCounts['won'] }}</span>
+                        </a>
+                        <a href="{{ route('crime.boards.index', $activeOutcome === 'lost' ? [] : ['outcome' => 'lost']) }}"
+                           class="btn btn-sm {{ $activeOutcome === 'lost' ? 'btn-danger' : 'btn-outline-danger' }}">
+                            Lost <span class="badge bg-light text-dark ms-1">{{ $outcomeCounts['lost'] }}</span>
+                        </a>
+                        @if ($activeStage || $activeOutcome)
+                            <a href="{{ route('crime.boards.index') }}" class="btn btn-sm btn-outline-secondary">Show all</a>
+                        @endif
+                    </span>
                 </div>
                 <div class="card-body p-0">
                     @if ($recent->isEmpty())
                         <p class="text-muted text-center py-5 mb-0">
-                            {{ $activeStage ? 'No cases at this stage.' : 'No cases yet.' }}
+                            {{ $activeOutcome ? 'No ' . $activeOutcome . ' cases yet.' : ($activeStage ? 'No cases at this stage.' : 'No cases yet.') }}
                         </p>
                     @else
                         <div class="table-responsive">

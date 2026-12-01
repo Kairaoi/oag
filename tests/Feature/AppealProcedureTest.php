@@ -227,6 +227,28 @@ class AppealProcedureTest extends TestCase
         $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), ['case_id' => $case->id])->assertStatus(302);
     }
 
+    public function test_won_and_lost_cases_are_labelled_and_filterable(): void
+    {
+        [$won] = $this->judgedCase('guilty');
+        [$lost] = $this->judgedCase('not_guilty');
+        $won->update(['case_name' => 'Republic vs Winner']);
+        $lost->update(['case_name' => 'Republic vs Loser']);
+
+        $this->assertSame('Judgment — Won', $this->row($won, $this->dpp)->case_status);
+        $this->assertSame('Judgment — Lost', $this->row($lost, $this->dpp)->case_status);
+
+        $this->actingAs($this->dpp)->get(route('crime.boards.index', ['outcome' => 'won']))
+            ->assertOk()->assertSee('Won cases')->assertSee('Republic vs Winner')->assertDontSee('Republic vs Loser');
+        $this->actingAs($this->dpp)->get(route('crime.boards.index', ['outcome' => 'lost']))
+            ->assertOk()->assertSee('Republic vs Loser')->assertDontSee('Republic vs Winner');
+
+        // A won case stays in the list after its file is returned to the Police.
+        $this->actingAs($this->registrar)->post(route('crime.police-returns.store'), [
+            'case_id' => $won->id, 'date_returned' => now()->toDateString(),
+        ]);
+        $this->actingAs($this->dpp)->get(route('crime.boards.index', ['outcome' => 'won']))->assertSee('Republic vs Winner');
+    }
+
     public function test_appeal_pages_render(): void
     {
         [$case] = $this->judgedCase();

@@ -441,6 +441,8 @@ $(document).ready(function () {
                     const badgeClasses = {
                         'Completed': 'bg-success',
                         'Judgment Delivered': 'bg-warning',
+                        'Judgment — Won': 'bg-success',
+                        'Judgment — Lost': 'bg-danger',
                         'Pending in Court': 'bg-primary',
                         'Appealed': 'bg-purple',
                         'Court of Appeal': 'bg-danger',
