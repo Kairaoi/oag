@@ -79,11 +79,21 @@ class UserSeeder extends Seeder
             $lawyer->syncRoles(['cm.user']);
         }
 
-        $assistant = User::updateOrCreate(
-            ['email' => 'adminassistant@example.com'],
-            ['name' => 'Admin Assistant', 'password' => Hash::make('Password123!')]
+        // The Director of Public Prosecutions — Head of the Criminal
+        // Prosecution Division (role cm.admin): allocates files, reviews the
+        // lawyer's brief and charge, and submits files to the AG. This
+        // account used to be seeded as "Admin Assistant"
+        // (adminassistant@example.com); rename it in place so its history
+        // (allocations, reviews) stays attached to the same user.
+        if (!User::where('email', 'dpp@example.com')->exists()) {
+            User::where('email', 'adminassistant@example.com')
+                ->update(['email' => 'dpp@example.com']);
+        }
+        $dpp = User::updateOrCreate(
+            ['email' => 'dpp@example.com'],
+            ['name' => 'DPP', 'password' => Hash::make('Password123!')]
         );
-        $assistant->syncRoles(['cm.admin']);
+        $dpp->syncRoles(['cm.admin']);
 
         $agReviewer = User::updateOrCreate(
             ['email' => 'agreviewer@example.com'],

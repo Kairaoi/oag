@@ -30,7 +30,12 @@ class UserSeederTest extends TestCase
             $this->assertDatabaseHas('permissions', ['name' => $permission, 'guard_name' => 'web']);
         }
 
-        foreach (['adminassistant@example.com', 'agreviewer@example.com', 'lawyer1@example.com', 'lawyer2@example.com'] as $email) {
+        $dpp = User::where('email', 'dpp@example.com')->firstOrFail();
+        $this->assertSame('DPP', $dpp->name);
+        $this->assertTrue($dpp->hasRole('cm.admin'));
+        $this->assertNull(User::where('email', 'adminassistant@example.com')->first());
+
+        foreach (['dpp@example.com', 'agreviewer@example.com', 'lawyer1@example.com', 'lawyer2@example.com'] as $email) {
             $this->assertFalse(User::where('email', $email)->firstOrFail()->canAccessPanel($panel), "$email should not reach /admin");
         }
     }
