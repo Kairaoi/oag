@@ -9,41 +9,36 @@
         
     </nav>
    
-    <!-- Heading -->
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
-        Criminal Cases DataTable
-    </h2>
-
-    <!-- Create Button -->
-    @hasanyrole('cm.registrar')
-    <div class="text-center mb-3">
-        <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-lg px-5" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s;">
-            Create New Criminal Case
-        </a>
+    <!-- Page header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+        <div>
+            <h1 class="h3 mb-1">Criminal Cases</h1>
+            <p class="text-muted mb-0">Every criminal case file, its current stage, and the next step for you.</p>
+        </div>
+        @hasanyrole('cm.registrar')
+            <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i> Register Case
+            </a>
+        @endhasanyrole
     </div>
-    @endhasanyrole
 
-    <!-- Table -->
-    <div class="table-responsive shadow-lg rounded-3" style="background: linear-gradient(145deg, #f1f1f1, #ffffff); border: 2px solid #007bff; border-radius: 20px;">
-        <table class="table table-striped table-hover" id="criminal-case-table">
-            <thead class="thead-dark">
-                <tr>
-                    <th>ID</th>
-                    <th>Police Case File Number</th>
-                    <th>Case Name</th>
-                    <th>Date File Received</th>
-                    <th>Date of Incident</th>
-                    <th>Island</th>
-                    <th>Counsel</th>
-                    <th>Accused</th>
-                    <th>Victim</th>
-                    <th>Reviewer Action</th>
-                    <th>Case Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
+    <div class="card case-list-card">
+        <div class="card-body p-0">
+            <table class="table table-hover align-middle mb-0 w-100" id="criminal-case-table">
+                <thead>
+                    <tr>
+                        <th>Case</th>
+                        <th>Received</th>
+                        <th>Island</th>
+                        <th>Counsel</th>
+                        <th>Parties</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -88,189 +83,41 @@
 
 <!-- Custom Styles -->
 <style>
-    /* General table styling */
-    #criminal-case-table {
-        font-size: 0.9rem;
+    .case-list-card { border: 1px solid #dfe3ea; border-radius: .75rem; overflow: visible; }
+    #criminal-case-table { font-size: .9rem; }
+    #criminal-case-table thead th {
+        background: #f4f6fa; color: #5d6779; font-size: .75rem; font-weight: 600;
+        text-transform: uppercase; letter-spacing: .03em; border-bottom: 1px solid #dfe3ea;
+        padding: .75rem 1rem; white-space: nowrap;
     }
-    
-    /* Button Styling */
-    .btn-action {
-        transition: all 0.3s ease;
-        border-radius: 20px;
-        font-weight: 500;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.15);
-        padding: 0.375rem 0.75rem;
-    }
-    
-    .btn-accept {
-        background-color: #28a745; 
-        color: white; 
-    }
-    
-    .btn-accept:hover {
-        background-color: #218838; 
-        transform: translateY(-2px); 
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-    }
-    
-    .btn-reject {
-        background-color: #dc3545; 
-        color: white; 
-    }
-    
-    .btn-reject:hover {
-        background-color: #c82333; 
-        transform: translateY(-2px); 
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-    }
-    
-    /* Dropdown styling */
-    .dropdown-menu {
-        z-index: 9999 !important;
-        box-shadow: 0 10px 25px rgba(0,0,0,0.15);
-        border: none;
-        border-radius: 0.5rem;
-    }
-    
-    .dropdown-item {
-        padding: 0.65rem 1.5rem;
-        transition: all 0.2s ease;
-    }
-    
-    .dropdown-item:hover {
-        background-color: #f8f9fa;
-        transform: translateX(5px);
-    }
-    
-    .dropdown-item i {
-        margin-right: 0.5rem;
-        width: 1rem;
-        text-align: center;
-    }
-    
-    .dropdown-divider {
-        margin: 0.25rem 0;
-    }
-    
-    .dropdown-header {
-        background-color: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
-        padding: 0.75rem 1rem;
-        font-weight: 600;
-    }
-    
-    /* Related Records Button & Panel */
-    .btn-related {
-        background: linear-gradient(135deg, #4299e1, #3182ce);
-        border: none;
-        color: white;
-        font-weight: 500;
-        padding: 0.5rem 1rem;
-        border-radius: 0.5rem;
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 6px rgba(50, 50, 93, 0.11);
-    }
-    
-    .btn-related:hover {
-        box-shadow: 0 7px 14px rgba(50, 50, 93, 0.15);
-        transform: translateY(-1px);
-    }
+    #criminal-case-table tbody td { padding: .8rem 1rem; border-color: #eef0f4; vertical-align: middle; }
+    #criminal-case-table tbody tr:hover { background: #f8f9fc; }
+    .case-name { font-weight: 600; color: #1c2434; }
+    .case-file { color: #5d6779; font-size: .78rem; }
+    .party-label { color: #8a93a3; font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; margin-right: .25rem; }
+    .status-badge { font-weight: 500; font-size: .78rem; padding: .4em .65em; white-space: normal; text-align: left; }
+    .bg-purple { background-color: #6f42c1 !important; }
+    .row-actions .dropdown-toggle { min-width: 7.5rem; }
+    .row-actions .dropdown-menu { min-width: 15rem; border: 1px solid #dfe3ea; border-radius: .6rem; box-shadow: 0 10px 25px rgba(16, 24, 40, .12); z-index: 1080; }
+    .row-actions .dropdown-header { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: #8a93a3; }
+    .row-actions .dropdown-item { display: flex; align-items: center; gap: .6rem; padding: .5rem 1rem; }
+    .row-actions .dropdown-item i { width: 1rem; text-align: center; }
+    .row-actions .dropdown-item .badge { margin-left: auto; }
+    .accept-reject .btn { font-size: .78rem; padding: .25rem .6rem; }
 
-    .btn-workflow {
-        background: linear-gradient(135deg, #38a169, #2f855a);
-        border: none;
-        color: white;
-        font-weight: 500;
-        padding: 0.5rem 1rem;
-        border-radius: 0.5rem;
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 6px rgba(50, 50, 93, 0.11);
-    }
+    /* DataTables controls */
+    #criminal-case-table_wrapper .dt-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding: .85rem 1rem; border-bottom: 1px solid #eef0f4; }
+    #criminal-case-table_wrapper .dt-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding: .75rem 1rem; border-top: 1px solid #eef0f4; }
+    #criminal-case-table_wrapper .dataTables_filter input { border: 1px solid #dfe3ea; border-radius: .5rem; padding: .35rem .7rem; margin-left: .4rem; }
+    #criminal-case-table_wrapper .dataTables_length select { border: 1px solid #dfe3ea; border-radius: .4rem; padding: .2rem .4rem; }
+    #criminal-case-table_wrapper .dt-buttons .dt-button { background: #fff; border: 1px solid #dfe3ea; border-radius: .4rem; padding: .3rem .7rem; font-size: .8rem; margin: 0 .25rem 0 0; }
+    #criminal-case-table_wrapper .dt-buttons .dt-button:hover { background: #f4f6fa; }
+    #criminal-case-table_wrapper .dataTables_paginate .paginate_button { border-radius: .4rem !important; }
+    table.dataTable.no-footer { border-bottom: 0; }
 
-    .btn-workflow:hover {
-        color: white;
-        box-shadow: 0 7px 14px rgba(50, 50, 93, 0.15);
-        transform: translateY(-1px);
-    }
-
-    .btn-actions-compact {
-        padding: 0.3rem 0.6rem;
-        font-size: 0.85rem;
-    }
-
-    .record-item {
-        transition: all 0.2s ease;
-        border-radius: 0;
-        border-left: 3px solid transparent;
-    }
-
-    .record-item:hover {
-        background-color: #f7fafc;
-        border-left-color: #4299e1;
-    }
-
-    .icon-wrapper {
-        width: 32px;
-        height: 32px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 8px;
-        flex-shrink: 0;
-    }
-
-    /* Badge styling */
-    .badge {
-        font-weight: normal;
-        padding: 0.35em 0.65em;
-        border-radius: 10px;
-    }
-    
-    /* Custom badge colors */
-    .bg-purple {
-        background-color: #6f42c1 !important;
-    }
-    
-    /* Responsive handling */
     @media (max-width: 992px) {
-        .dropdown-menu {
-            max-width: 100vw;
-            min-width: 280px !important;
-        }
-        
-        .table-responsive {
-            overflow-x: auto !important;
-        }
-        
-        .action-btn-container {
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-        }
-        
-        .action-btn-container .btn {
-            width: 100%;
-        }
+        #criminal-case-table .col-hide-md { display: none; }
     }
-    
-    /* Fix for dropdown positioning */
-    .dropdown-menu-end {
-        right: 0;
-        left: auto !important;
-    }
-    
-    /* Make table scrollable on small screens */
-    @media (max-width: 768px) {
-        .table-responsive {
-            max-width: 100%;
-            overflow-x: auto;
-        }
-        
-        #criminal-case-table {
-            min-width: 800px;
-        }
-    }
-    
 </style>
 
 <script>
@@ -357,88 +204,33 @@ $(document).ready(function () {
         serverSide: true,
         destroy: true, 
         ajax: '{{ route('crime.criminalCase.datatables') }}',
-        responsive: true,
+        order: [[1, 'desc']],
+        autoWidth: false,
         columns: [
-            { data: 'id' },
-            { data: 'case_file_number' },
-            { data: 'case_name' },
-            { data: 'date_file_received', render: data => data ? new Date(data).toLocaleDateString() : '' },
-            { data: 'date_of_incident', render: data => data ? new Date(data).toLocaleDateString() : '' },
-            { data: 'island_name', defaultContent: '' },
-            { data: 'lawyer_name', defaultContent: '' },
             {
+                // Case: name with the police file number underneath.
+                data: 'case_name',
+                render: (name, type, row) => `<div class="case-name">${name || ''}</div><div class="case-file">${row.case_file_number || ''}</div>`
+            },
+            { data: 'date_file_received', className: 'text-nowrap', render: data => data ? new Date(data).toLocaleDateString() : '' },
+            { data: 'island_name', className: 'col-hide-md', defaultContent: '' },
+            { data: 'lawyer_name', defaultContent: '<span class="text-muted">Not allocated</span>' },
+            {
+                // Parties: accused and victim, stacked.
                 data: 'accused_names',
-                render: function(names) {
-                    if (!names) {
-                        return '<span class="badge bg-danger" title="No accused added yet">None added</span>';
-                    }
-                    return names;
+                orderable: false,
+                className: 'col-hide-md',
+                render: function (names, type, row) {
+                    const accused = names ? names : '<span class="badge bg-danger">None added</span>';
+                    const victim = row.victim_names ? row.victim_names : '<span class="text-muted">&mdash;</span>';
+                    return `<div><span class="party-label">Accused</span>${accused}</div><div><span class="party-label">Victim</span>${victim}</div>`;
                 }
             },
             {
-                data: 'victim_names',
-                defaultContent: '<span class="text-muted">&mdash;</span>',
-                render: function(names) {
-                    return names ? names : '<span class="text-muted">&mdash;</span>';
-                }
-            },
-            {
-                data: null,
-                render: function(row) {
-                    let statusLabel = '';
-                    let actionButtons = '';
-                    let status = row.status || '';
-
-                    @if (!auth()->user()->hasRole('cm.user'))
-                        if (status === 'accepted') {
-                            statusLabel = '<span class="badge bg-success">Accepted</span>';
-                        } else if (status === 'rejected') {
-                            statusLabel = '<span class="badge bg-danger">Rejected</span>';
-                        } else if (status === 'allocated') {
-                            statusLabel = '<span class="badge bg-primary">Allocated</span>';
-                        } else if (status === 'reallocated') {
-                            statusLabel = '<span class="badge bg-info">Reallocated</span>';
-                        } else if (status === 'closed') {
-                            statusLabel = '<span class="badge bg-secondary">Closed</span>';
-                        } else {
-                            statusLabel = '<span class="badge bg-warning">Pending</span>';
-                        }
-                    @else
-                        if (status === 'accepted') {
-                            statusLabel = '<span class="badge bg-success">Accepted</span>';
-                        } else if (status === 'rejected') {
-                            statusLabel = '<span class="badge bg-danger">Rejected</span>';
-                        } else if (status === 'allocated') {
-                            statusLabel = '<span class="badge bg-primary">Allocated</span>';
-                        } else if (status === 'reallocated') {
-                            statusLabel = '<span class="badge bg-primary">Reallocated</span>';
-                        } else if (status === 'closed') {
-                            statusLabel = '<span class="badge bg-secondary">Closed</span>';
-                        } else {
-                            statusLabel = '<span class="badge bg-secondary">N/A</span>';
-                        }
-                    @endif
-
-                    @if(auth()->user()->hasRole('cm.user'))
-                        if (status === 'allocated' || status === 'reallocated') {
-                            actionButtons = `
-                                <div class="d-flex gap-2 mt-2">
-                                    <button class="btn btn-action btn-accept" onclick="handleCaseAction(${row.id}, 'accept')">
-                                        <i class="fas fa-check"></i> Accept
-                                    </button>
-                                    <button class="btn btn-action btn-reject" data-bs-toggle="modal" data-bs-target="#rejectionModal" data-bs-case-id="${row.id}">
-                                        <i class="fas fa-times"></i> Reject
-                                    </button>
-                                </div>`;
-                        }
-                    @endif
-
-                    return statusLabel + actionButtons;
-                }
-            },
-            {
+                // Status: the case's stage, plus Accept / Reject for the
+                // allocated lawyer while the case is waiting for them.
                 data: 'case_status',
-                render: function(caseStatus) {
+                render: function (caseStatus, type, row) {
                     const badgeClasses = {
                         'Completed': 'bg-success',
                         'Judgment Delivered': 'bg-warning',
@@ -466,13 +258,22 @@ $(document).ready(function () {
                         'AG Approved': 'bg-success',
                         'Dispatched': 'bg-primary',
                     };
-                    const badgeClass = badgeClasses[caseStatus] || 'bg-secondary';
-                    return `<span class="badge ${badgeClass}">${caseStatus}</span>`;
+                    let html = `<span class="badge status-badge ${badgeClasses[caseStatus] || 'bg-secondary'}">${caseStatus}</span>`;
+                    @if (auth()->user()->hasRole('cm.user'))
+                        if (row.status === 'allocated' || row.status === 'reallocated') {
+                            html += `
+                                <div class="d-flex gap-2 mt-2 accept-reject">
+                                    <button class="btn btn-success" onclick="handleCaseAction(${row.id}, 'accept')"><i class="fas fa-check"></i> Accept</button>
+                                    <button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectionModal" data-bs-case-id="${row.id}"><i class="fas fa-times"></i> Reject</button>
+                                </div>`;
+                        }
+                    @endif
+                    return html;
                 }
             },
             {
                 data: null,
-                className: 'position-relative',
+                className: 'text-end row-actions',
                 orderable: false,
                 searchable: false,
                 render: function(row) {
@@ -544,51 +345,40 @@ $(document).ready(function () {
                         || canAdviseAppealNow || canPassAppealNow;
 
                     // Record actions dropdown: Edit / Show / Delete only
-                    let actions = `<div class="d-flex flex-wrap gap-2">`;
 
                     // Show is always offered (except on a rejected case, which
                     // only the DPP / Deputy DPP can move on, via Reallocate);
                     // Edit/Delete only to those allowed to use them.
                     const canEditRow = userRoles.canEditAnyCase
                         || (userRoles.canEditBeforeAcceptance && userRoles.registrarEditableStatuses.includes(row.status));
+                    // Record items: Show for everyone (except a rejected case,
+                    // which only the DPP moves on via Reallocate); Edit/Delete
+                    // only for those allowed to use them.
+                    let recordItems = '';
                     if (row.status !== 'rejected') {
-                        actions += `
-                        <!-- Record Actions Dropdown -->
-                        <div class="dropdown mb-2 mb-md-0">
-                            <button class="btn btn-primary btn-sm dropdown-toggle btn-actions-compact" type="button" id="actionsDropdown${row.id}" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="fas fa-cog me-1"></i> Actions
-                            </button>
-                            <ul class="dropdown-menu shadow" aria-labelledby="actionsDropdown${row.id}">
-                                ${canEditRow ? `<li><a class="dropdown-item" href="${routeUrls.edit.replace(':id', row.id)}">
-                                    <i class="fas fa-edit text-primary"></i> Edit
-                                </a></li>` : ''}
-                                <li><a class="dropdown-item" href="${routeUrls.show.replace(':id', row.id)}">
-                                    <i class="fas fa-eye text-info"></i> Show
-                                </a></li>
-                                ${userRoles.canDeleteCase ? `<li><hr class="dropdown-divider"></li>
-                                <li>
-                                    <a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); if(confirm('Are you sure?')) document.getElementById('delete-form-${row.id}').submit();">
-                                        <i class="fas fa-trash-alt text-danger"></i> Delete
-                                    </a>
-                                    <form id="delete-form-${row.id}" action="${routeUrls.destroy.replace(':id', row.id)}" method="POST" class="d-none">
-                                        @csrf @method('DELETE')
-                                    </form>
-                                </li>` : ''}
-                            </ul>
-                        </div>`;
+                        recordItems += `<li><a class="dropdown-item" href="${routeUrls.show.replace(':id', row.id)}"><i class="fas fa-eye text-info"></i> Show case</a></li>`;
+                        if (canEditRow) {
+                            recordItems += `<li><a class="dropdown-item" href="${routeUrls.edit.replace(':id', row.id)}"><i class="fas fa-edit text-primary"></i> Edit case</a></li>`;
+                        }
+                    }
+                    if (row.status === 'accepted' && userRoles.canViewRelatedRecords) {
+                        recordItems += `<li><a class="dropdown-item" href="${routeUrls.relatedRecords.replace(':id', row.id)}"><i class="fas fa-folder-open text-secondary"></i> Related records</a></li>`;
+                    }
+                    if (row.status !== 'rejected' && userRoles.canDeleteCase) {
+                        recordItems += `<li><hr class="dropdown-divider"></li>
+                            <li>
+                                <a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); if(confirm('Delete this case?')) document.getElementById('delete-form-${row.id}').submit();"><i class="fas fa-trash-alt"></i> Delete case</a>
+                                <form id="delete-form-${row.id}" action="${routeUrls.destroy.replace(':id', row.id)}" method="POST" class="d-none">@csrf @method('DELETE')</form>
+                            </li>`;
                     }
 
                     // Workflow Actions Dropdown: Case Review / Court Case / Allocate / Reallocate / Appeal / Court of Appeal
+                    // Workflow items: only this person's next steps.
+                    let wf = '';
                     if (hasWorkflowItems) {
-                        actions += `
-                        <div class="dropdown mb-2 mb-md-0">
-                            <button class="btn btn-workflow dropdown-toggle" type="button" id="workflowDropdown${row.id}" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="fas fa-diagram-project me-1"></i> Workflow
-                            </button>
-                            <ul class="dropdown-menu shadow" aria-labelledby="workflowDropdown${row.id}">`;
 
                         if (canReviewNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.caseReview.replace(':id', row.id)}">
                                     <span><i class="fas fa-clipboard-check text-success"></i> Case Review</span>
                                     ${row.reviewed_count > 0 ? '<span class="badge bg-success">✓</span>' : ''}
@@ -597,7 +387,7 @@ $(document).ready(function () {
                         }
 
                         if (canSubmitToAgNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.agReview.replace(':id', row.id)}">
                                     <span><i class="fas fa-landmark text-info"></i> ${row.latest_ag_status === 'returned' ? 'Resubmit to DPP' : 'Submit to DPP'}</span>
                                 </a>
@@ -605,7 +395,7 @@ $(document).ready(function () {
                         }
 
                         if (canDppReviewNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item" href="${routeUrls.agReviewShow.replace(':id', row.latest_ag_review_id)}">
                                     <i class="fas fa-user-tie text-primary"></i> ${row.latest_ag_status === 'returned_by_ag' ? 'AG returned — send to lawyer' : 'DPP Review'}
                                 </a>
@@ -613,7 +403,7 @@ $(document).ready(function () {
                         }
 
                         if (canAgDecideNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item" href="${routeUrls.agReviewEdit.replace(':id', row.latest_ag_review_id)}">
                                     <i class="fas fa-stamp text-warning"></i> AG Decision
                                 </a>
@@ -621,7 +411,7 @@ $(document).ready(function () {
                         }
 
                         if (canRecordAppealNoticeNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item" href="${routeUrls.appealNoticeCreate.replace(':id', row.id)}">
                                     <i class="fas fa-file-import text-danger"></i> Record Appeal by Accused
                                 </a>
@@ -629,7 +419,7 @@ $(document).ready(function () {
                         }
 
                         if (canAllocateAppealNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item" href="${routeUrls.appealNoticeShow.replace(':id', row.latest_appeal_notice_id)}">
                                     <i class="fas fa-user-check text-danger"></i> Allocate Appeal
                                 </a>
@@ -637,7 +427,7 @@ $(document).ready(function () {
                         }
 
                         if (canReturnToPoliceNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item" href="${routeUrls.policeReturn.replace(':id', row.id)}">
                                     <i class="fas fa-undo-alt text-secondary"></i> Return File to Police
                                 </a>
@@ -645,7 +435,7 @@ $(document).ready(function () {
                         }
 
                         if (canDispatchNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.registryDispatch.replace(':id', row.id)}">
                                     <span><i class="fas fa-paper-plane text-primary"></i> Dispatch to Court</span>
                                     ${row.registry_dispatch_count > 0 ? '<span class="badge bg-primary">✓</span>' : ''}
@@ -654,7 +444,7 @@ $(document).ready(function () {
                         }
 
                         if (canCourtCaseNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.courtCase.replace(':id', row.id)}">
                                     <span><i class="fas fa-gavel text-warning"></i> Court Case</span>
                                     ${row.court_case_count > 0 ? '<span class="badge bg-warning">✓</span>' : ''}
@@ -663,19 +453,19 @@ $(document).ready(function () {
                         }
 
                         if (canAllocateNow) {
-                            actions += `<li><a class="dropdown-item" href="${routeUrls.allocate.replace(':id', row.id)}">
+                            wf += `<li><a class="dropdown-item" href="${routeUrls.allocate.replace(':id', row.id)}">
                                 <i class="fas fa-user-check text-primary"></i> Case Allocation
                             </a></li>`;
                         }
 
                         if (canReallocateNow) {
-                            actions += `<li><a class="dropdown-item" href="${routeUrls.reallocate.replace(':id', row.id)}">
+                            wf += `<li><a class="dropdown-item" href="${routeUrls.reallocate.replace(':id', row.id)}">
                                 <i class="fas fa-exchange-alt text-info"></i> Case Reallocate
                             </a></li>`;
                         }
 
                         if (canAdviseAppealNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item" href="${routeUrls.adviseAppeal.replace(':id', row.latest_judged_court_case_id)}">
                                     <i class="fas fa-balance-scale text-primary"></i> Advise Appeal
                                 </a>
@@ -683,7 +473,7 @@ $(document).ready(function () {
                         }
 
                         if (canPassAppealNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item" href="${routeUrls.assessmentShow.replace(':id', row.latest_assessment_id)}">
                                     <i class="fas fa-share text-primary"></i> AG advised appeal — pass to lawyer
                                 </a>
@@ -691,7 +481,7 @@ $(document).ready(function () {
                         }
 
                         if (canAppealNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.appeal.replace(':id', row.id)}">
                                     <span><i class="fas fa-balance-scale text-danger"></i> Appeal</span>
                                     ${row.appeal_count > 0 ? '<span class="badge bg-danger">✓</span>' : ''}
@@ -700,7 +490,7 @@ $(document).ready(function () {
                         }
 
                         if (canCourtOfAppealNow) {
-                            actions += `<li>
+                            wf += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.courtOfAppeal.replace(':id', row.id)}">
                                     <span><i class="fas fa-balance-scale text-danger"></i> Court of Appeal</span>
                                     ${row.court_of_appeal_count > 0 ? '<span class="badge bg-danger">✓</span>' : ''}
@@ -709,48 +499,40 @@ $(document).ready(function () {
                         }
 
                         if (canCloseNow) {
-                            actions += `<li><hr class="dropdown-divider"></li>
+                            wf += `<li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item text-danger" href="${routeUrls.closeCase.replace(':id', row.id)}">
                                 <i class="fas fa-lock"></i> Close Case
                             </a></li>`;
                         }
 
-                        actions += `
+                    }
+
+
+                    // One menu per row: "Next step" when this person has
+                    // something to do, otherwise "Open".
+                    if (!wf && !recordItems) {
+                        return '';
+                    }
+                    const label = wf ? '<i class="fas fa-arrow-right me-1"></i> Next step' : '<i class="fas fa-ellipsis-h me-1"></i> Open';
+                    const actions = `
+                        <div class="dropdown d-inline-block">
+                            <button class="btn btn-sm ${wf ? 'btn-success' : 'btn-outline-secondary'} dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">${label}</button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                ${wf ? `<li><h6 class="dropdown-header">Your next step</h6></li>${wf}` : ''}
+                                ${wf && recordItems ? '<li><hr class="dropdown-divider"></li>' : ''}
+                                ${recordItems ? `<li><h6 class="dropdown-header">Case</h6></li>${recordItems}` : ''}
                             </ul>
                         </div>`;
-                    }
-
-                    if (row.status === 'accepted' && userRoles.canViewRelatedRecords) {
-                        actions += `
-                        <a href="${routeUrls.relatedRecords.replace(':id', row.id)}" class="btn btn-related">
-                            <i class="fas fa-folder-open me-1"></i> Related Records
-                        </a>`;
-                    }
-
-                    actions += `</div>`;
 
                     return actions;
                 }
             }
         ],
-        dom: 'lBfrtip',
+        dom: '<"dt-top"<"d-flex align-items-center gap-3"lB>f>rt<"dt-bottom"ip>',
         buttons: [
-            {
-                extend: 'copy',
-                className: 'btn btn-sm btn-secondary'
-            },
-            {
-                extend: 'csv',
-                className: 'btn btn-sm btn-secondary'
-            },
-            {
-                extend: 'excel',
-                className: 'btn btn-sm btn-secondary'
-            },
-            {
-                extend: 'pdf',
-                className: 'btn btn-sm btn-secondary'
-            }
+            { extend: 'csv', text: '<i class="fas fa-file-csv me-1"></i>CSV', exportOptions: { columns: [0, 1, 2, 3, 4, 5] } },
+            { extend: 'excel', text: '<i class="fas fa-file-excel me-1"></i>Excel', exportOptions: { columns: [0, 1, 2, 3, 4, 5] } },
+            { extend: 'pdf', text: '<i class="fas fa-file-pdf me-1"></i>PDF', exportOptions: { columns: [0, 1, 2, 3, 4, 5] } }
         ],
         drawCallback: function() {
             initDropdowns();
