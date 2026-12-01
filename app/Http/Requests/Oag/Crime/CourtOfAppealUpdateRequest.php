@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Oag\Crime;
 
+use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CourtOfAppealUpdateRequest extends FormRequest
 {
+    use AuthorizesCriminalCase;
+
     /**
      * Closing a pre-existing gap — edit/update had no role check at all
      * (create/store already required cm.user).
@@ -13,6 +16,13 @@ class CourtOfAppealUpdateRequest extends FormRequest
     public function authorize(): bool
     {
         abort_unless($this->user()->hasRole('cm.user'), 403);
+
+        // Only the lawyer on the case (or a DPP who is also a lawyer).
+        $record = \App\Models\OAG\Crime\CourtOfAppeal::find($this->route('courtOfAppeal'));
+        $case = $record ? \App\Models\OAG\Crime\CriminalCase::find($record->case_id) : null;
+        if ($case) {
+            $this->assertCanActOnCase($case, $this->user());
+        }
 
         return true;
     }

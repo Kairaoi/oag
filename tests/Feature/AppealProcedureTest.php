@@ -306,6 +306,25 @@ class AppealProcedureTest extends TestCase
         $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $lost->id), ['grounds' => ['Two']])->assertForbidden();
     }
 
+    public function test_case_page_shows_who_acts_next_on_a_lost_case(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('not_guilty');
+        $page = fn (User $u) => $this->actingAs($u)->get(route('crime.criminalCase.show', $case->id))->assertOk();
+
+        // Lost, nothing advised yet: with the AG, who gets "Advise appeal".
+        $page($this->ag)->assertSee('with the AG')->assertSee(route('crime.appeal-assessments.advise', $courtCase->id), false);
+        $page($this->lawyer)->assertSee('with the AG')->assertDontSee('Advise appeal');
+
+        // AG advised: with the DPP, who gets "Pass to lawyer".
+        $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $courtCase->id), ['grounds' => ['Misdirection']]);
+        $page($this->dpp)->assertSee('with the DPP')->assertSee('Pass to lawyer');
+
+        // Passed on: with the lawyer, who gets "Lodge the appeal".
+        $assessment = \App\Models\OAG\Crime\AppealAssessment::where('court_case_id', $courtCase->id)->first();
+        $this->actingAs($this->dpp)->post(route('crime.appeal-assessments.dpp-pass', $assessment->id));
+        $page($this->lawyer)->assertSee('with the Lawyer')->assertSee('Lodge the appeal');
+    }
+
     public function test_appeal_pages_render(): void
     {
         [$case] = $this->judgedCase();
