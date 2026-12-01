@@ -17,7 +17,7 @@ class PoliceReturn extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'case_id', 'ag_review_id', 'reason', 'date_returned', 'received_by', 'notes',
+        'case_id', 'ag_review_id', 'court_case_id', 'reason', 'date_returned', 'received_by', 'notes',
         'returned_by', 'created_by', 'updated_by',
     ];
 
@@ -29,6 +29,8 @@ class PoliceReturn extends Model
         'further_investigation' => 'Further investigation',
         'closure' => 'Closed - insufficient evidence',
         'magistrates_police' => "Police to prosecute in the Magistrate's Court",
+        // Procedure 15(1): a won case's file goes back to the Police.
+        'judgment_won' => 'Case won - file returned after judgment',
     ];
 
     public function case()
@@ -39,6 +41,11 @@ class PoliceReturn extends Model
     public function agReview()
     {
         return $this->belongsTo(AgReview::class, 'ag_review_id');
+    }
+
+    public function courtCase()
+    {
+        return $this->belongsTo(CourtCase::class, 'court_case_id');
     }
 
     public function returnedBy()

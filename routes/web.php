@@ -155,6 +155,16 @@ Route::match(['get', 'post'], 'police-returns/datatables', [\App\Http\Controller
 Route::get('PoliceReturn/{id}/create', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'create'])->name('PoliceReturn.create');
 Route::resource('police-returns', \App\Http\Controllers\Oag\Crime\PoliceReturnController::class)->only(['index', 'store', 'show']);
 
+// Procedure 15(2): judgment copies to the AG and law librarian, recorded by the law clerk
+Route::post('court-cases/{id}/judgment-copies', [\App\Http\Controllers\Oag\Crime\JudgmentCopyController::class, 'store'])->name('court-cases.judgment-copies');
+
+// Procedure 15(3): appeals lodged by the accused, allocated by the AG or DPP
+Route::match(['get', 'post'], 'appeal-notices/datatables', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'getDataTables'])->name('appeal-notices.datatables');
+Route::get('AppealNotice/{id}/create', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'create'])->name('AppealNotice.create');
+Route::post('appeal-notices/{id}/send-to-dpp', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'sendToDpp'])->name('appeal-notices.send-to-dpp');
+Route::post('appeal-notices/{id}/allocate', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'allocate'])->name('appeal-notices.allocate');
+Route::resource('appeal-notices', \App\Http\Controllers\Oag\Crime\AppealNoticeController::class)->only(['index', 'store', 'show']);
+
 // Registry Dispatch routes (no edit/update — a dispatch is a one-time record)
 Route::match(['get', 'post'], 'registry-dispatches/datatables', [RegistryDispatchController::class, 'getDataTables'])->name('registry-dispatches.datatables');
 Route::get('RegistryDispatch/{id}/create', [RegistryDispatchController::class, 'create'])->name('RegistryDispatch.create');

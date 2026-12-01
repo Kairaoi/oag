@@ -310,6 +310,8 @@
         agReviewShow: @json(route('crime.ag-reviews.show', ':id')),
         agReviewEdit: @json(route('crime.ag-reviews.edit', ':id')),
         policeReturn: @json(route('crime.PoliceReturn.create', ':id')),
+        appealNoticeCreate: @json(route('crime.AppealNotice.create', ':id')),
+        appealNoticeShow: @json(route('crime.appeal-notices.show', ':id')),
         closeCase: @json(route('crime.criminalCase.close', ':id')),
         registryDispatch: @json(route('crime.RegistryDispatch.create', ':id')),
         destroy: @json(route('crime.criminalCase.destroy', ':id')),
@@ -455,6 +457,8 @@ $(document).ready(function () {
                         'Returned for Revision': 'bg-danger',
                         'Approved — Return to Police': 'bg-success',
                         'Returned to Police': 'bg-secondary',
+                        'Appeal Lodged by Accused': 'bg-danger',
+                        'Appeal Allocated': 'bg-warning',
                         'AG Approved': 'bg-success',
                         'Dispatched': 'bg-primary',
                     };
@@ -501,10 +505,19 @@ $(document).ready(function () {
                     const canAgDecideNow = userRoles.canAgDecide && row.latest_ag_status === 'pending_ag';
                     const approvedFor = row.latest_ag_status === 'approved' ? (row.latest_ag_recommendation || 'prosecute') : null;
                     const canDispatchNow = userRoles.canDispatch && approvedFor === 'prosecute' && !row.registry_dispatch_count;
-                    const canReturnToPoliceNow = userRoles.canDispatch && approvedFor && approvedFor !== 'prosecute' && !row.police_return_count;
+                    // ...or, procedure 15(1), a won case once everything is finished.
+                    const canReturnToPoliceNow = userRoles.canDispatch && !row.police_return_count
+                        && ((approvedFor && approvedFor !== 'prosecute') || row.can_return_after_judgment);
+                    // Procedure 15(3): the law clerk records an appeal by the
+                    // accused; the AG allocates or sends it to the DPP.
+                    const canRecordAppealNoticeNow = userRoles.canDispatch && row.status === 'accepted'
+                        && row.judged_court_case_count > 0 && !row.open_appeal_notice_count && !row.police_return_count;
+                    const canAllocateAppealNow = (userRoles.canAgDecide && row.latest_appeal_notice_status === 'with_ag')
+                        || (userRoles.canDppReview && row.latest_appeal_notice_status === 'with_dpp');
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow
                         || canAppealNow || canCourtOfAppealNow || canSubmitToAgNow || canDispatchNow || canCloseNow
-                        || canDppReviewNow || canAgDecideNow || canReturnToPoliceNow;
+                        || canDppReviewNow || canAgDecideNow || canReturnToPoliceNow
+                        || canRecordAppealNoticeNow || canAllocateAppealNow;
 
                     // Record actions dropdown: Edit / Show / Delete only
                     let actions = `<div class="d-md-flex gap-2">`;
@@ -579,6 +592,22 @@ $(document).ready(function () {
                             actions += `<li>
                                 <a class="dropdown-item" href="${routeUrls.agReviewEdit.replace(':id', row.latest_ag_review_id)}">
                                     <i class="fas fa-stamp text-warning"></i> AG Decision
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canRecordAppealNoticeNow) {
+                            actions += `<li>
+                                <a class="dropdown-item" href="${routeUrls.appealNoticeCreate.replace(':id', row.id)}">
+                                    <i class="fas fa-file-import text-danger"></i> Record Appeal by Accused
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canAllocateAppealNow) {
+                            actions += `<li>
+                                <a class="dropdown-item" href="${routeUrls.appealNoticeShow.replace(':id', row.latest_appeal_notice_id)}">
+                                    <i class="fas fa-user-check text-danger"></i> Allocate Appeal
                                 </a>
                             </li>`;
                         }

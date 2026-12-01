@@ -326,6 +326,22 @@ Breadcrumbs::for('crime.police-returns.show', function (BreadcrumbTrail $trail, 
     $trail->push('Return Details');
 });
 
+// Appeals by the accused (procedure 15(3))
+Breadcrumbs::for('crime.appeal-notices.index', function (BreadcrumbTrail $trail) {
+    $trail->parent('crime.boards.index');
+    $trail->push('Appeals by the Accused', route('crime.appeal-notices.index'));
+});
+
+Breadcrumbs::for('crime.AppealNotice.create', function (BreadcrumbTrail $trail) {
+    $trail->parent('crime.appeal-notices.index');
+    $trail->push('Record Appeal');
+});
+
+Breadcrumbs::for('crime.appeal-notices.show', function (BreadcrumbTrail $trail, $notice) {
+    $trail->parent('crime.appeal-notices.index');
+    $trail->push('Appeal Details');
+});
+
 // Reports
 Breadcrumbs::for('crime.reports.index', function (BreadcrumbTrail $trail) {
     $trail->parent('crime.boards.index');

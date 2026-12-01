@@ -236,7 +236,13 @@ class AppealAssessmentWorkflowTest extends TestCase
             ->assertSessionHasErrors('filing_date_type');
         $this->assertDatabaseMissing('appeal_details', ['case_id' => $courtCase->case_id]);
 
-        // Defence appeal -> not gated.
+        // Defence appeal -> no grounds needed, only the Registry/AG
+        // allocation of the accused's appeal (procedure 15(3)).
+        \App\Models\OAG\Crime\AppealNotice::create([
+            'case_id' => $courtCase->case_id, 'court_case_id' => $courtCase->id, 'received_date' => now()->toDateString(),
+            'status' => 'allocated', 'registered_by' => $this->lawyer->id, 'allocated_lawyer_id' => $this->lawyer->id,
+            'allocated_by' => $this->lawyer->id, 'allocated_at' => now(),
+        ]);
         $this->actingAs($this->lawyer)
             ->post(route('crime.appeal.store'), $this->appealPayload($courtCase, 'defendant'))
             ->assertSessionHasNoErrors();

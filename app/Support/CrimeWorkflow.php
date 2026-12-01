@@ -70,7 +70,7 @@ class CrimeWorkflow
             'who' => 'Lawyer',
             'icon' => 'fa-balance-scale',
             'color' => 'purple',
-            'statuses' => ['Appealed', 'Court of Appeal', 'Appeal Withdrawn'],
+            'statuses' => ['Appealed', 'Court of Appeal', 'Appeal Withdrawn', 'Appeal Lodged by Accused', 'Appeal Allocated'],
         ],
         'closed' => [
             'label' => 'Closed',

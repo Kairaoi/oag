@@ -88,7 +88,7 @@
     @error('filing_date_type')
         <div class="invalid-feedback d-block">{{ $message }}</div>
     @enderror
-    <small class="form-text text-muted">Appellant (Republic appealing) requires the AG to have confirmed grounds for appeal on the court case.</small>
+    <small class="form-text text-muted">Appellant (Republic appealing) requires the AG to have confirmed grounds for appeal on the court case. Defendant (the accused appealing) requires the appeal to be recorded by the Registry and allocated by the AG or DPP first.</small>
 </div>
 
 <!-- Dynamic Date Input -->

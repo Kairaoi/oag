@@ -80,6 +80,49 @@
         </div>
     </div>
 
+    <!-- Judgment copies to the AG and law librarian (procedure 15(2)) -->
+    @if ($courtCase->judgment_delivered_date)
+        <div class="card mt-4" id="judgment-copies">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-copy me-2"></i>Judgment copies</span>
+                @if ($courtCase->judgment_copies_distributed_at)
+                    <span class="badge bg-success">Recorded</span>
+                @else
+                    <span class="badge bg-warning text-dark">Not yet recorded</span>
+                @endif
+            </div>
+            <div class="card-body">
+                @if ($courtCase->judgment_copies_distributed_at)
+                    <p class="mb-0">
+                        Copies given to the AG and the law librarian, and recorded by the law clerk on
+                        {{ $courtCase->judgment_copies_distributed_at->format('d M Y') }}
+                        @php $recorder = \App\Models\User::find($courtCase->judgment_copies_recorded_by); @endphp
+                        @if ($recorder) ({{ $recorder->name }}) @endif.
+                    </p>
+                @elseif (auth()->user()->hasRole('cm.registrar'))
+                    <p class="text-muted">Copy the judgment for the AG and the law librarian, then record it here.</p>
+                    <form method="POST" action="{{ route('crime.court-cases.judgment-copies', $courtCase->id) }}" class="row g-2 align-items-end">
+                        @csrf
+                        <div class="col-sm-6 col-md-4">
+                            <label for="judgment_copies_distributed_at" class="form-label">Date copies given</label>
+                            <input type="date" name="judgment_copies_distributed_at" id="judgment_copies_distributed_at" required
+                                   class="form-control @error('judgment_copies_distributed_at') is-invalid @enderror"
+                                   value="{{ old('judgment_copies_distributed_at', now()->format('Y-m-d')) }}" max="{{ now()->format('Y-m-d') }}">
+                            @error('judgment_copies_distributed_at')
+                                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+                            @enderror
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-check me-1"></i>Record judgment copies</button>
+                        </div>
+                    </form>
+                @else
+                    <p class="text-muted mb-0">The law clerk records the judgment and gives copies to the AG and the law librarian.</p>
+                @endif
+            </div>
+        </div>
+    @endif
+
     <!-- Grounds for appeal (after judgment) -->
     @php $appealAssessment = $courtCase->appealAssessment; @endphp
     <div class="card mt-4" id="grounds-for-appeal">

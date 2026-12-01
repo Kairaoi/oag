@@ -112,6 +112,13 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw('(SELECT ' . \App\Models\OAG\Crime\AgReview::EFFECTIVE_STATUS_SQL . ' FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_status'),
             DB::raw("(SELECT COALESCE(ag_reviews.recommendation, 'prosecute') FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_recommendation"),
             DB::raw('(SELECT COUNT(*) FROM police_returns WHERE police_returns.case_id = cases.id AND police_returns.deleted_at IS NULL) as police_return_count'),
+            // Procedure 15(1): latest judgment's verdict (guilty = won).
+            DB::raw('(SELECT court_cases.verdict FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_verdict'),
+            // Procedure 15(3): appeal lodged by the accused, until allocated
+            // and recorded under Appeal (see AuthorizesCriminalCase::hasOpenAppealNotice).
+            DB::raw("(SELECT appeal_notices.id FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL ORDER BY appeal_notices.id DESC LIMIT 1) as latest_appeal_notice_id"),
+            DB::raw("(SELECT appeal_notices.status FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL ORDER BY appeal_notices.id DESC LIMIT 1) as latest_appeal_notice_status"),
+            DB::raw("(SELECT COUNT(*) FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL AND (appeal_notices.status IN ('with_ag','with_dpp') OR NOT EXISTS (SELECT 1 FROM appeal_details d WHERE d.case_id = cases.id AND d.deleted_at IS NULL AND d.filing_date_source = 'defendant'))) as open_appeal_notice_count"),
             DB::raw('(SELECT COUNT(*) FROM registry_dispatches WHERE registry_dispatches.case_id = cases.id AND registry_dispatches.deleted_at IS NULL) as registry_dispatch_count'),
             'cases.closed_at',
             'cases.lawyer_id',
@@ -165,7 +172,12 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             && $row->open_court_case_count == 0
             && $row->pending_appeal_count == 0
             && $row->open_court_of_appeal_count == 0
-            && $row->open_assessment_count == 0;
+            && $row->open_assessment_count == 0
+            && $row->open_appeal_notice_count == 0;
+        // Procedure 15(1): a won case's file goes back to the Police via the Registry.
+        $row->can_return_after_judgment = $row->can_close
+            && $row->latest_verdict === 'guilty'
+            && $row->police_return_count == 0;
         return $row;
     });
 }
@@ -193,6 +205,14 @@ private function determineCaseStatus($row): string
 
     if ($row->judged_court_of_appeal_count > 0) {
         return 'Completed';
+    }
+
+    // Procedure 15(3): the accused has appealed; the AG/DPP allocate it.
+    if (in_array($row->latest_appeal_notice_status, ['with_ag', 'with_dpp'], true)) {
+        return 'Appeal Lodged by Accused';
+    }
+    if ($row->latest_appeal_notice_status === 'allocated' && $row->open_appeal_notice_count > 0) {
+        return 'Appeal Allocated';
     }
 
     if ($row->open_court_of_appeal_count > 0) {

@@ -75,6 +75,7 @@ class CrimeBoardController extends Controller
             // Procedure 5-9: the DPP reviews submissions and passes AG returns back to the lawyer.
             $add('Submissions to review (brief and charge)', $rows->where('case_status', 'With DPP')->count(), $stageUrl('dpp'), 'fa-user-tie');
             $add('Returned by the AG — send back to the lawyer', $rows->where('case_status', 'Returned by AG')->count(), $stageUrl('dpp'), 'fa-undo');
+            $add('Appeals by the accused to allocate', \App\Models\OAG\Crime\AppealNotice::where('status', 'with_dpp')->count(), route('crime.appeal-notices.index'), 'fa-user-check');
             $add('Finished matters ready to close', $rows->where('can_close', true)->count(), route('crime.criminalCase.index'), 'fa-lock');
             foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_PENDING_HOD)->latest('id')->get() as $a) {
                 $add('Grounds for appeal to review: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-balance-scale');
@@ -92,6 +93,7 @@ class CrimeBoardController extends Controller
 
             $judgedIds = $mine->where('case_status', 'Judgment Delivered')->pluck('id');
             $assessed = AppealAssessment::whereIn('case_id', $judgedIds)->pluck('case_id');
+            $add('Appeals by the accused allocated to you', $mine->where('case_status', 'Appeal Allocated')->count(), route('crime.appeal.index'), 'fa-balance-scale');
             $add('Judgments to assess for grounds of appeal', $judgedIds->diff($assessed)->count(), $stageUrl('court'), 'fa-balance-scale');
 
             foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_RETURNED)->where('lawyer_id', $user->id)->get() as $a) {
@@ -101,6 +103,7 @@ class CrimeBoardController extends Controller
 
         if ($user->hasRole('cm.ag')) {
             $add('Cases submitted for your approval', $rows->where('case_status', 'Submitted to AG')->count(), route('crime.ag-reviews.index'), 'fa-stamp');
+            $add('Appeals by the accused to allocate or send to the DPP', \App\Models\OAG\Crime\AppealNotice::where('status', 'with_ag')->count(), route('crime.appeal-notices.index'), 'fa-file-import');
             foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_PENDING_AG)->latest('id')->get() as $a) {
                 $add('Grounds for appeal to confirm: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-balance-scale');
             }
@@ -109,6 +112,10 @@ class CrimeBoardController extends Controller
         if ($user->hasRole('cm.registrar')) {
             $add('AG-approved cases to dispatch to the High Court Registry', $rows->where('case_status', 'AG Approved')->count(), $stageUrl('registry'), 'fa-paper-plane');
             $add('AG-approved files to return to the Police', $rows->where('case_status', 'Approved — Return to Police')->count(), $stageUrl('registry'), 'fa-undo-alt');
+            // Procedure 15(1)-(2).
+            $add('Won cases to return to the Police', $rows->where('can_return_after_judgment', true)->count(), route('crime.criminalCase.index'), 'fa-undo-alt');
+            $add('Judgments to copy for the AG and law librarian', \App\Models\OAG\Crime\CourtCase::whereNotNull('judgment_delivered_date')->whereNull('judgment_copies_distributed_at')
+                ->whereHas('case', fn ($q) => $q->where('status', 'accepted'))->count(), route('crime.court-cases.index'), 'fa-copy');
         }
 
         return $items;

@@ -24,6 +24,12 @@
                         <a href="{{ route('crime.ag-reviews.show', $policeReturn->agReview->id) }}">{{ optional($policeReturn->agReview->decision_date)->format('d M Y') }}</a>
                     </div>
                 @endif
+                @if ($policeReturn->courtCase)
+                    <div class="col-md-6 mb-2">
+                        <strong>Judgment:</strong>
+                        <a href="{{ route('crime.court-cases.show', $policeReturn->courtCase->id) }}">{{ optional($policeReturn->courtCase->judgment_delivered_date)->format('d M Y') }}</a>
+                    </div>
+                @endif
                 @if ($policeReturn->notes)
                     <div class="col-12 mb-2"><strong>Notes:</strong> <span style="white-space: pre-line">{{ $policeReturn->notes }}</span></div>
                 @endif

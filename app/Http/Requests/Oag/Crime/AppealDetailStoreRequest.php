@@ -37,7 +37,20 @@ class AppealDetailStoreRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            if ($validator->errors()->isNotEmpty() || $this->input('filing_date_type') !== 'court') {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            // Procedure 15(3): the accused's appeal is registered by the law
+            // clerk and allocated by the AG or DPP before a lawyer handles it.
+            if ($this->input('filing_date_type') === 'defendant') {
+                if (! $this->hasAllocatedAppealNotice((int) $this->input('case_id'))) {
+                    $validator->errors()->add('filing_date_type', 'An appeal by the accused must first be recorded by the Registry and allocated by the AG or DPP (Appeals by the Accused).');
+                }
+                return;
+            }
+
+            if ($this->input('filing_date_type') !== 'court') {
                 return;
             }
 

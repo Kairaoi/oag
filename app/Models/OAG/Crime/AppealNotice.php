@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Models\OAG\Crime;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * Procedure step 15(3): an appeal lodged by the accused. The law clerk
+ * (Registrar) brings it to the AG, who allocates it to a lawyer directly or
+ * sends it to the DPP for allocation. The allocated lawyer then handles the
+ * appeal (records it under Appeal as the respondent).
+ */
+class AppealNotice extends Model
+{
+    use SoftDeletes;
+
+    public const STATUS_WITH_AG = 'with_ag';
+    public const STATUS_WITH_DPP = 'with_dpp';
+    public const STATUS_ALLOCATED = 'allocated';
+
+    public const STATUSES = [
+        self::STATUS_WITH_AG => 'With the AG',
+        self::STATUS_WITH_DPP => 'With the DPP for allocation',
+        self::STATUS_ALLOCATED => 'Allocated',
+    ];
+
+    protected $fillable = [
+        'case_id', 'court_case_id', 'received_date', 'notes', 'status', 'registered_by',
+        'ag_id', 'ag_actioned_at', 'ag_comments',
+        'allocated_lawyer_id', 'allocated_by', 'allocated_at',
+    ];
+
+    protected $casts = [
+        'received_date' => 'date',
+        'ag_actioned_at' => 'datetime',
+        'allocated_at' => 'datetime',
+    ];
+
+    public function case()
+    {
+        return $this->belongsTo(CriminalCase::class, 'case_id');
+    }
+
+    public function courtCase()
+    {
+        return $this->belongsTo(CourtCase::class, 'court_case_id');
+    }
+
+    public function registeredBy()
+    {
+        return $this->belongsTo(User::class, 'registered_by');
+    }
+
+    public function ag()
+    {
+        return $this->belongsTo(User::class, 'ag_id');
+    }
+
+    public function allocatedLawyer()
+    {
+        return $this->belongsTo(User::class, 'allocated_lawyer_id');
+    }
+
+    public function allocatedBy()
+    {
+        return $this->belongsTo(User::class, 'allocated_by');
+    }
+
+    public function statusLabel(): string
+    {
+        return self::STATUSES[$this->status] ?? $this->status;
+    }
+
+    /** The AG allocates directly or sends to the DPP; the DPP allocates. */
+    public function canAllocate(User $user): bool
+    {
+        return ($this->status === self::STATUS_WITH_AG && $user->hasRole('cm.ag'))
+            || ($this->status === self::STATUS_WITH_DPP && $user->hasRole('cm.admin'));
+    }
+
+    public function canSendToDpp(User $user): bool
+    {
+        return $this->status === self::STATUS_WITH_AG && $user->hasRole('cm.ag');
+    }
+}

@@ -16,7 +16,8 @@ use DataTables;
  * Procedure steps 11-12: once the AG approves returning a file to the Police
  * (further investigation, closure, or for the Police to prosecute in the
  * Magistrate's Court), the Registry records the return and hands the file
- * back. "The registry must record all the criminal case files returned."
+ * back. Step 15(1): a won case's file is returned the same way after
+ * judgment. "The registry must record all the criminal case files returned."
  */
 class PoliceReturnController extends Controller
 {
@@ -59,9 +60,9 @@ class PoliceReturnController extends Controller
 
         $case = CriminalCase::find($caseId);
         abort_if(!$case, 404);
-        $agReview = $this->assertReadyForReturn($case);
+        $source = $this->assertReadyForReturn($case);
 
-        return view('oag.crime.police_returns.create', compact('case', 'agReview'));
+        return view('oag.crime.police_returns.create', ['case' => $case] + $source);
     }
 
     public function store(Request $request)
@@ -76,13 +77,14 @@ class PoliceReturnController extends Controller
         ]);
 
         $case = CriminalCase::findOrFail($validated['case_id']);
-        $agReview = $this->assertReadyForReturn($case);
+        ['agReview' => $agReview, 'courtCase' => $courtCase, 'reason' => $reason] = $this->assertReadyForReturn($case);
 
-        DB::transaction(function () use ($validated, $case, $agReview) {
+        DB::transaction(function () use ($validated, $case, $agReview, $courtCase, $reason) {
             PoliceReturn::create([
                 'case_id' => $case->id,
-                'ag_review_id' => $agReview->id,
-                'reason' => $agReview->recommendationKey(),
+                'ag_review_id' => $agReview?->id,
+                'court_case_id' => $courtCase?->id,
+                'reason' => $reason,
                 'date_returned' => $validated['date_returned'],
                 'received_by' => $validated['received_by'] ?? null,
                 'notes' => $validated['notes'] ?? null,
@@ -95,7 +97,7 @@ class PoliceReturnController extends Controller
                 'status' => 'closed',
                 'closed_at' => $validated['date_returned'],
                 'closed_by' => auth()->id(),
-                'closure_notes' => 'Returned to the Police: ' . (PoliceReturn::REASONS[$agReview->recommendationKey()] ?? $agReview->recommendationKey()) . '.',
+                'closure_notes' => 'Returned to the Police: ' . (PoliceReturn::REASONS[$reason] ?? $reason) . '.',
                 'updated_by' => auth()->id(),
             ]);
         });
@@ -106,28 +108,38 @@ class PoliceReturnController extends Controller
 
     public function show($id)
     {
-        $return = PoliceReturn::with(['case.lawyer', 'agReview', 'returnedBy'])->find($id);
+        $return = PoliceReturn::with(['case.lawyer', 'agReview', 'courtCase', 'returnedBy'])->find($id);
         abort_if(!$return, 404);
 
         return view('oag.crime.police_returns.show', ['policeReturn' => $return]);
     }
 
-    /** The AG approved a non-prosecution recommendation, not yet recorded. */
-    private function assertReadyForReturn(CriminalCase $case): AgReview
+    /**
+     * Either the AG approved a non-prosecution recommendation (steps 11-12)
+     * or the case was won and nothing is still running (step 15(1)); not yet
+     * recorded. Returns ['agReview', 'courtCase', 'reason'].
+     */
+    private function assertReadyForReturn(CriminalCase $case): array
     {
-        $agReview = $this->agReviewRepository->getLatestForCase($case->id);
-
-        abort_unless(
-            $agReview && $agReview->stage() === AgReview::STATUS_APPROVED && !$agReview->isProsecution(),
-            403,
-            'The AG has not approved returning this file to the Police.'
-        );
         abort_if(
             PoliceReturn::where('case_id', $case->id)->exists(),
             403,
             'The return of this file to the Police has already been recorded.'
         );
 
-        return $agReview;
+        $agReview = $this->agReviewRepository->getLatestForCase($case->id);
+        if ($agReview && $agReview->stage() === AgReview::STATUS_APPROVED && !$agReview->isProsecution()) {
+            return ['agReview' => $agReview, 'courtCase' => null, 'reason' => $agReview->recommendationKey()];
+        }
+
+        $courtCase = $this->wonCourtCaseReadyForReturn($case);
+        abort_unless(
+            $courtCase,
+            403,
+            'This file is not ready to return to the Police: the AG has not approved a return, '
+                . 'and there is no won judgment with everything else finished.'
+        );
+
+        return ['agReview' => null, 'courtCase' => $courtCase, 'reason' => 'judgment_won'];
     }
 }

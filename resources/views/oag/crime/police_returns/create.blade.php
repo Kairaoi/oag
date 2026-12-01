@@ -11,7 +11,11 @@
     <div class="card bg-light mb-4">
         <div class="card-body">
             <p class="mb-1"><strong>{{ $case->case_name }}</strong> ({{ $case->case_file_number }})</p>
-            <p class="mb-1">The AG approved on {{ optional($agReview->decision_date)->format('d M Y') }}: <strong>{{ $agReview->recommendationLabel() }}</strong>.</p>
+            @if ($agReview)
+                <p class="mb-1">The AG approved on {{ optional($agReview->decision_date)->format('d M Y') }}: <strong>{{ $agReview->recommendationLabel() }}</strong>.</p>
+            @else
+                <p class="mb-1">The case was won: judgment delivered on {{ $courtCase->judgment_delivered_date->format('d M Y') }} (guilty), with no appeal outstanding. The assigned lawyer returns the file to the Registry for the Police.</p>
+            @endif
             <p class="mb-0 text-muted small">Recording the return closes the file at the OAG.</p>
         </div>
     </div>

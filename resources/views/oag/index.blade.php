@@ -273,6 +273,9 @@
                             <div class="col-6">
                                 <a href="{{ route('crime.police-returns.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-undo-alt"></i>Returned to Police</a>
                             </div>
+                            <div class="col-6">
+                                <a href="{{ route('crime.appeal-notices.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-file-import"></i>Appeals by accused</a>
+                            </div>
                         @endhasanyrole
                         @hasanyrole('cm.user|cm.admin')
                             <div class="col-6">

@@ -154,8 +154,56 @@ trait AuthorizesCriminalCase
             ->whereIn('status', ['pending_hod', 'pending_ag', 'returned'])->exists()) {
             $blockers[] = 'A grounds-for-appeal assessment is still under review.';
         }
+        if ($this->hasOpenAppealNotice($case->id)) {
+            $blockers[] = 'An appeal by the accused has been lodged and is not yet being handled.';
+        }
 
         return $blockers;
+    }
+
+    /**
+     * Procedure 15(3): an appeal lodged by the accused is "open" until it has
+     * been allocated and the lawyer has recorded it under Appeal.
+     */
+    private function hasOpenAppealNotice(int $caseId): bool
+    {
+        return \App\Models\OAG\Crime\AppealNotice::where('case_id', $caseId)
+            ->where(function ($q) use ($caseId) {
+                $q->whereIn('status', [\App\Models\OAG\Crime\AppealNotice::STATUS_WITH_AG, \App\Models\OAG\Crime\AppealNotice::STATUS_WITH_DPP])
+                    ->orWhere(fn ($q) => $q->where('status', \App\Models\OAG\Crime\AppealNotice::STATUS_ALLOCATED)
+                        ->whereNotExists(fn ($d) => $d->from('appeal_details')
+                            ->where('appeal_details.case_id', $caseId)
+                            ->whereNull('appeal_details.deleted_at')
+                            ->where('appeal_details.filing_date_source', 'defendant')));
+            })
+            ->exists();
+    }
+
+    /** An allocated appeal by the accused, needed before a defence appeal is recorded. */
+    private function hasAllocatedAppealNotice(int $caseId): bool
+    {
+        return \App\Models\OAG\Crime\AppealNotice::where('case_id', $caseId)
+            ->where('status', \App\Models\OAG\Crime\AppealNotice::STATUS_ALLOCATED)
+            ->exists();
+    }
+
+    /**
+     * Procedure 15(1): the case was won (guilty verdict on the latest
+     * judgment) and nothing is still running, so the Registry may return the
+     * file to the Police. Returns that court case, or null.
+     */
+    private function wonCourtCaseReadyForReturn(CriminalCase $case): ?\App\Models\OAG\Crime\CourtCase
+    {
+        if ($this->caseClosureBlockers($case)) {
+            return null;
+        }
+
+        $latest = \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id)
+            ->whereNotNull('judgment_delivered_date')
+            ->orderByDesc('judgment_delivered_date')->orderByDesc('id')
+            ->first();
+
+        return $latest && $latest->verdict === 'guilty' ? $latest : null;
     }
 
     private function groundsNotConfirmedMessage(): string

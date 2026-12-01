@@ -1,0 +1,174 @@
+<?php
+
+namespace App\Http\Controllers\Oag\Crime;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
+use App\Models\OAG\Crime\AppealNotice;
+use App\Models\OAG\Crime\CaseReallocation;
+use App\Models\OAG\Crime\CourtCase;
+use App\Models\OAG\Crime\CriminalCase;
+use App\Models\User;
+use App\Rules\UserHasRole;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use DataTables;
+
+/**
+ * Procedure step 15(3): when the accused appeals, the law clerk brings the
+ * appeal to the AG, who sends it to the DPP for allocation or allocates it
+ * directly. The allocated lawyer then records and handles the appeal.
+ */
+class AppealNoticeController extends Controller
+{
+    use AuthorizesCriminalCase;
+
+    public function index()
+    {
+        return view('oag.crime.appeal_notices.index');
+    }
+
+    public function getDataTables(Request $request)
+    {
+        $query = AppealNotice::query()
+            ->join('cases', 'appeal_notices.case_id', '=', 'cases.id')
+            ->leftJoin('users as lawyer', 'appeal_notices.allocated_lawyer_id', '=', 'lawyer.id')
+            ->select([
+                'appeal_notices.id',
+                'appeal_notices.received_date',
+                'appeal_notices.status',
+                'cases.case_file_number',
+                'cases.case_name',
+                'lawyer.name as allocated_lawyer_name',
+            ])
+            ->orderByDesc('appeal_notices.id');
+
+        return DataTables::of($query)
+            ->addColumn('status_label', fn ($row) => AppealNotice::STATUSES[$row->status] ?? $row->status)
+            ->make(true);
+    }
+
+    public function create($caseId)
+    {
+        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+
+        $case = CriminalCase::find($caseId);
+        abort_if(!$case, 404);
+        $courtCases = $this->assertCanRegister($case);
+
+        return view('oag.crime.appeal_notices.create', compact('case', 'courtCases'));
+    }
+
+    public function store(Request $request)
+    {
+        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+
+        $case = CriminalCase::find($request->input('case_id'));
+        abort_if(!$case, 404);
+        $courtCases = $this->assertCanRegister($case);
+
+        $validated = $request->validate([
+            'case_id' => 'required|exists:cases,id',
+            'court_case_id' => 'required|in:' . $courtCases->pluck('id')->implode(','),
+            'received_date' => 'required|date|before_or_equal:today',
+            'notes' => 'nullable|string|max:5000',
+        ]);
+
+        $notice = AppealNotice::create($validated + [
+            'status' => AppealNotice::STATUS_WITH_AG,
+            'registered_by' => auth()->id(),
+        ]);
+
+        return redirect()->route('crime.appeal-notices.show', $notice->id)
+            ->with('success', 'Appeal by the accused recorded and brought to the AG.');
+    }
+
+    public function show($id)
+    {
+        $notice = AppealNotice::with(['case.lawyer', 'courtCase', 'registeredBy', 'ag', 'allocatedLawyer', 'allocatedBy'])->find($id);
+        abort_if(!$notice, 404);
+
+        $lawyers = User::role('cm.user')->orderBy('name')->pluck('name', 'id');
+
+        return view('oag.crime.appeal_notices.show', compact('notice', 'lawyers'));
+    }
+
+    /** AG: send the appeal to the DPP for allocation. */
+    public function sendToDpp(Request $request, $id)
+    {
+        $notice = AppealNotice::find($id);
+        abort_if(!$notice, 404);
+        abort_unless($notice->canSendToDpp(auth()->user()), 403);
+
+        $validated = $request->validate(['ag_comments' => 'nullable|string|max:5000']);
+
+        $notice->update([
+            'status' => AppealNotice::STATUS_WITH_DPP,
+            'ag_id' => auth()->id(),
+            'ag_actioned_at' => now(),
+            'ag_comments' => $validated['ag_comments'] ?? null,
+        ]);
+
+        return redirect()->route('crime.appeal-notices.index')->with('success', 'Appeal sent to the DPP for allocation.');
+    }
+
+    /**
+     * AG (directly) or DPP (after the AG sent it): allocate the appeal to a
+     * lawyer. If that is not the case's current lawyer, the case is
+     * reallocated to them so they can record and handle the appeal.
+     */
+    public function allocate(Request $request, $id)
+    {
+        $notice = AppealNotice::with('case')->find($id);
+        abort_if(!$notice, 404);
+        abort_unless($notice->canAllocate(auth()->user()), 403);
+
+        $validated = $request->validate([
+            'allocated_lawyer_id' => ['required', 'exists:users,id', new UserHasRole('cm.user')],
+            'ag_comments' => 'nullable|string|max:5000',
+        ]);
+
+        DB::transaction(function () use ($notice, $validated) {
+            $byAg = $notice->status === AppealNotice::STATUS_WITH_AG;
+            $case = $notice->case;
+            $lawyerId = (int) $validated['allocated_lawyer_id'];
+
+            $notice->update(array_filter([
+                'status' => AppealNotice::STATUS_ALLOCATED,
+                'allocated_lawyer_id' => $lawyerId,
+                'allocated_by' => auth()->id(),
+                'allocated_at' => now(),
+                'ag_id' => $byAg ? auth()->id() : null,
+                'ag_actioned_at' => $byAg ? now() : null,
+                'ag_comments' => $byAg ? ($validated['ag_comments'] ?? null) : null,
+            ], fn ($v) => $v !== null));
+
+            if ((int) $case->lawyer_id !== $lawyerId) {
+                CaseReallocation::create([
+                    'case_id' => $case->id,
+                    'from_lawyer_id' => $case->lawyer_id,
+                    'to_lawyer_id' => $lawyerId,
+                    'reallocation_reason' => 'Appeal by the accused allocated to this lawyer.',
+                    'reallocation_date' => now()->toDateString(),
+                    'created_by' => auth()->id(),
+                    'updated_by' => auth()->id(),
+                ]);
+                $case->update(['lawyer_id' => $lawyerId, 'updated_by' => auth()->id()]);
+            }
+        });
+
+        return redirect()->route('crime.appeal-notices.index')->with('success', 'Appeal allocated.');
+    }
+
+    /** A judged, still-open case with no appeal by the accused already in hand. */
+    private function assertCanRegister(CriminalCase $case)
+    {
+        abort_unless($case->status === 'accepted', 403, 'Only an active case can have an appeal registered.');
+        abort_if($this->hasOpenAppealNotice($case->id), 403, 'An appeal by the accused is already being handled for this case.');
+
+        $courtCases = CourtCase::where('case_id', $case->id)->whereNotNull('judgment_delivered_date')->orderByDesc('judgment_delivered_date')->get();
+        abort_if($courtCases->isEmpty(), 403, 'An appeal can only follow a delivered judgment.');
+
+        return $courtCases;
+    }
+}

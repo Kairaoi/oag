@@ -747,6 +747,35 @@ public function showCaseTimeline($id)
         ];
     }
 
+    // Procedure 15(2)-(3): judgment copies recorded; appeal by the accused.
+    foreach (\App\Models\OAG\Crime\CourtCase::where('case_id', $id)->whereNotNull('judgment_copies_distributed_at')->get() as $judged) {
+        $events[] = [
+            'date' => $judged->judgment_copies_distributed_at,
+            'stage' => 'Judgment Copies Recorded',
+            'icon' => 'fa-copy',
+            'color' => 'secondary',
+            'summary' => 'Judgment recorded by the law clerk; copies given to the AG and the law librarian.',
+        ];
+    }
+    foreach (\App\Models\OAG\Crime\AppealNotice::with('allocatedLawyer')->where('case_id', $id)->orderBy('id')->get() as $notice) {
+        $events[] = [
+            'date' => $notice->received_date,
+            'stage' => 'Appeal Lodged by Accused',
+            'icon' => 'fa-file-import',
+            'color' => 'danger',
+            'summary' => 'Appeal by the accused recorded by the Registry and brought to the AG.',
+        ];
+        if ($notice->allocated_at) {
+            $events[] = [
+                'date' => $notice->allocated_at,
+                'stage' => 'Appeal Allocated',
+                'icon' => 'fa-user-check',
+                'color' => 'warning',
+                'summary' => 'Appeal allocated to ' . ($notice->allocatedLawyer->name ?? 'a lawyer') . '.',
+            ];
+        }
+    }
+
     // Procedure 11-12: the Registry returns the file to the Police.
     foreach (\App\Models\OAG\Crime\PoliceReturn::with('returnedBy')->where('case_id', $id)->orderBy('date_returned')->get() as $return) {
         $events[] = [

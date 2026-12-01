@@ -17,7 +17,8 @@
                 <p class="mb-1"><a href="{{ route('crime.court-hearings.index') }}">Court Hearings</a></p>
                 <p class="mb-1"><a href="{{ route('crime.ag-reviews.index') }}">DPP &amp; AG Submissions</a></p>
                 <p class="mb-1"><a href="{{ route('crime.registry-dispatches.index') }}">Registry Dispatches</a></p>
-                <p class="mb-0"><a href="{{ route('crime.police-returns.index') }}">Returned to Police</a></p>
+                <p class="mb-1"><a href="{{ route('crime.police-returns.index') }}">Returned to Police</a></p>
+                <p class="mb-0"><a href="{{ route('crime.appeal-notices.index') }}">Appeals by the Accused</a></p>
             </div>
 
             <div class="col-md-4">

@@ -1,0 +1,215 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\OAG\Crime\AppealNotice;
+use App\Models\OAG\Crime\CourtCase;
+use App\Models\OAG\Crime\CriminalCase;
+use App\Models\OAG\Crime\PoliceReturn;
+use App\Models\User;
+use App\Repositories\Oag\Crime\CriminalCaseRepository;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/**
+ * Criminal Prosecution Division procedure, steps 13-16 (after judgment):
+ * won case returned to the Police, judgment copies recorded, appeal by the
+ * accused registered and allocated by the AG or DPP.
+ */
+class AppealProcedureTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private User $lawyer;
+    private User $otherLawyer;
+    private User $dpp;
+    private User $ag;
+    private User $registrar;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar'] as $role) {
+            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+        }
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->lawyer = User::factory()->create()->assignRole('cm.user');
+        $this->otherLawyer = User::factory()->create()->assignRole('cm.user');
+        $this->dpp = User::factory()->create()->assignRole('cm.admin');
+        $this->ag = User::factory()->create()->assignRole('cm.ag');
+        $this->registrar = User::factory()->create()->assignRole('cm.registrar');
+    }
+
+    /** An AG-approved, dispatched case with a judged court case. */
+    private function judgedCase(string $verdict = 'guilty'): array
+    {
+        $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);
+        $case = CriminalCase::create([
+            'case_file_number' => 'TEST-' . uniqid(),
+            'case_name' => 'Republic vs Judgment',
+            'date_file_received' => now()->subYear(),
+            'island_id' => $islandId,
+            'lawyer_id' => $this->lawyer->id,
+            'status' => 'accepted',
+            'created_by' => $this->registrar->id,
+        ]);
+        DB::table('ag_reviews')->insert([
+            'case_id' => $case->id, 'submitted_by' => $this->lawyer->id, 'submitted_at' => now()->subMonths(8)->toDateString(),
+            'ag_decision' => 'approved', 'status' => 'approved', 'recommendation' => 'prosecute',
+            'created_by' => $this->lawyer->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $courtCase = CourtCase::create([
+            'case_id' => $case->id,
+            'charge_file_dated' => now()->subMonths(6),
+            'judgment_delivered_date' => now()->subWeek(),
+            'verdict' => $verdict,
+            'created_by' => $this->lawyer->id,
+        ]);
+
+        return [$case, $courtCase];
+    }
+
+    private function row(CriminalCase $case, User $as): object
+    {
+        $this->actingAs($as);
+        return app(CriminalCaseRepository::class)->getForDataTable('')->firstWhere('id', $case->id);
+    }
+
+    // --- 15(1) Won case: file returned to the Police ---------------------
+
+    public function test_won_case_file_is_returned_to_the_police_and_closed(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('guilty');
+        $this->assertTrue($this->row($case, $this->registrar)->can_return_after_judgment);
+
+        $this->actingAs($this->lawyer)->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
+        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertOk()->assertSee('The case was won');
+        $this->actingAs($this->registrar)->post(route('crime.police-returns.store'), [
+            'case_id' => $case->id, 'date_returned' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $return = PoliceReturn::where('case_id', $case->id)->firstOrFail();
+        $this->assertSame('judgment_won', $return->reason);
+        $this->assertSame($courtCase->id, (int) $return->court_case_id);
+        $this->assertSame('closed', $case->fresh()->status);
+        $this->assertSame('Returned to Police', $this->row($case, $this->registrar)->case_status);
+    }
+
+    public function test_lost_case_or_running_appeal_is_not_returned(): void
+    {
+        [$lost] = $this->judgedCase('not_guilty');
+        $this->assertFalse($this->row($lost, $this->registrar)->can_return_after_judgment);
+        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $lost->id))->assertForbidden();
+
+        [$won, $courtCase] = $this->judgedCase('guilty');
+        AppealNotice::create([
+            'case_id' => $won->id, 'court_case_id' => $courtCase->id, 'received_date' => now()->toDateString(),
+            'status' => 'with_ag', 'registered_by' => $this->registrar->id,
+        ]);
+        $this->assertFalse($this->row($won, $this->registrar)->can_return_after_judgment);
+        $this->actingAs($this->registrar)->post(route('crime.police-returns.store'), [
+            'case_id' => $won->id, 'date_returned' => now()->toDateString(),
+        ])->assertForbidden();
+        // ...and the DPP can't close it either while the appeal is unhandled.
+        $this->assertFalse($this->row($won, $this->dpp)->can_close);
+    }
+
+    // --- 15(2) Judgment copies ---------------------------------------------
+
+    public function test_registrar_records_judgment_copies_once(): void
+    {
+        [$case, $courtCase] = $this->judgedCase();
+        $url = route('crime.court-cases.judgment-copies', $courtCase->id);
+
+        $this->actingAs($this->registrar)->get(route('crime.court-cases.show', $courtCase->id))
+            ->assertOk()->assertSee('Record judgment copies');
+        $this->actingAs($this->lawyer)->post($url, ['judgment_copies_distributed_at' => now()->toDateString()])->assertForbidden();
+
+        $this->actingAs($this->registrar)->post($url, ['judgment_copies_distributed_at' => now()->toDateString()])
+            ->assertRedirect(route('crime.court-cases.show', $courtCase->id));
+        $this->assertNotNull($courtCase->fresh()->judgment_copies_distributed_at);
+        $this->assertSame($this->registrar->id, (int) $courtCase->fresh()->judgment_copies_recorded_by);
+
+        $this->actingAs($this->registrar)->post($url, ['judgment_copies_distributed_at' => now()->toDateString()])->assertForbidden();
+        $this->actingAs($this->ag)->get(route('crime.court-cases.show', $courtCase->id))->assertOk()->assertSee('Copies given to the AG');
+    }
+
+    // --- 15(3) Appeal by the accused -----------------------------------------
+
+    public function test_ag_allocates_an_appeal_by_the_accused_directly(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('guilty');
+
+        // A defence appeal can't be recorded until the appeal is allocated.
+        $appeal = [
+            'case_id' => $case->id, 'appeal_case_number' => 'CA-' . uniqid(), 'filing_date_type' => 'defendant',
+            'filing_date_value' => now()->toDateString(), 'court_outcome' => 'win', 'appeal_status' => 'pending',
+        ];
+        $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionHasErrors('filing_date_type');
+
+        // Law clerk records it; only the Registrar can.
+        $this->actingAs($this->lawyer)->get(route('crime.AppealNotice.create', $case->id))->assertForbidden();
+        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $case->id))->assertOk();
+        $this->actingAs($this->registrar)->post(route('crime.appeal-notices.store'), [
+            'case_id' => $case->id, 'court_case_id' => $courtCase->id, 'received_date' => now()->toDateString(),
+        ])->assertRedirect();
+        $notice = AppealNotice::where('case_id', $case->id)->firstOrFail();
+        $this->assertSame('with_ag', $notice->status);
+        $this->assertSame('Appeal Lodged by Accused', $this->row($case, $this->ag)->case_status);
+        // Only one open at a time.
+        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $case->id))->assertForbidden();
+
+        // The DPP can't allocate it while it is with the AG.
+        $this->actingAs($this->dpp)->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->otherLawyer->id])->assertForbidden();
+
+        // AG allocates directly to a different lawyer -> case moves to them.
+        $this->actingAs($this->ag)->get(route('crime.appeal-notices.show', $notice->id))->assertOk()->assertSee('Send to the DPP');
+        $this->actingAs($this->ag)->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->otherLawyer->id])->assertRedirect();
+        $notice->refresh();
+        $this->assertSame('allocated', $notice->status);
+        $this->assertSame($this->ag->id, (int) $notice->ag_id);
+        $this->assertSame($this->otherLawyer->id, (int) $case->fresh()->lawyer_id);
+        $this->assertDatabaseHas('case_reallocations', ['case_id' => $case->id, 'from_lawyer_id' => $this->lawyer->id, 'to_lawyer_id' => $this->otherLawyer->id]);
+        $this->assertSame('Appeal Allocated', $this->row($case, $this->otherLawyer)->case_status);
+
+        // Now the allocated lawyer can record the defence appeal.
+        $this->actingAs($this->otherLawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionDoesntHaveErrors('filing_date_type');
+    }
+
+    public function test_ag_can_send_the_appeal_to_the_dpp_for_allocation(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('guilty');
+        $notice = AppealNotice::create([
+            'case_id' => $case->id, 'court_case_id' => $courtCase->id, 'received_date' => now()->toDateString(),
+            'status' => 'with_ag', 'registered_by' => $this->registrar->id,
+        ]);
+
+        $this->actingAs($this->dpp)->post(route('crime.appeal-notices.send-to-dpp', $notice->id))->assertForbidden();
+        $this->actingAs($this->ag)->post(route('crime.appeal-notices.send-to-dpp', $notice->id), ['ag_comments' => 'Please allocate.'])->assertRedirect();
+        $this->assertSame('with_dpp', $notice->fresh()->status);
+
+        $this->actingAs($this->ag)->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->lawyer->id])->assertForbidden();
+        $this->actingAs($this->dpp)->get(route('crime.boards.index'))->assertOk()->assertSee('Appeals by the accused to allocate');
+        $this->actingAs($this->dpp)->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->lawyer->id])->assertRedirect();
+
+        $notice->refresh();
+        $this->assertSame('allocated', $notice->status);
+        $this->assertSame($this->dpp->id, (int) $notice->allocated_by);
+        $this->assertSame('Please allocate.', $notice->ag_comments); // kept from the AG step
+        // Same lawyer: no reallocation recorded.
+        $this->assertDatabaseMissing('case_reallocations', ['case_id' => $case->id]);
+    }
+
+    public function test_appeal_pages_render(): void
+    {
+        [$case] = $this->judgedCase();
+        $this->actingAs($this->ag)->get(route('crime.appeal-notices.index'))->assertOk();
+        $this->actingAs($this->ag)->get(route('crime.appeal-notices.datatables'))->assertOk();
+        $this->actingAs($this->registrar)->get(route('crime.boards.index'))->assertOk()->assertSee('Won cases to return to the Police');
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.show', $case->id))->assertOk();
+    }
+}
