@@ -311,7 +311,6 @@
         agReviewEdit: @json(route('crime.ag-reviews.edit', ':id')),
         policeReturn: @json(route('crime.PoliceReturn.create', ':id')),
         appealNoticeCreate: @json(route('crime.AppealNotice.create', ':id')),
-        assessGrounds: @json(route('crime.appeal-assessments.create', ':id')),
         adviseAppeal: @json(route('crime.appeal-assessments.advise', ':id')),
         assessmentShow: @json(route('crime.appeal-assessments.show', ':id')),
         appealNoticeShow: @json(route('crime.appeal-notices.show', ':id')),
@@ -508,11 +507,8 @@ $(document).ready(function () {
                     const canCourtOfAppealNow = userRoles.canAppeal && row.status === 'accepted' && row.latest_ag_decision === 'approved'
                         && !row.open_court_of_appeal_count
                         && (row.judged_appeal_count > 0 || (row.judged_court_case_count > 0 && appealCleared));
-                    // Procedure 16: a lost case — assess grounds for appeal
-                    // (lawyer -> DPP -> AG), from the latest judgment.
+                    // Procedure 16: on a lost case the AG advises an appeal.
                     const lostVerdict = ['not_guilty', 'dismissed'].includes(row.latest_verdict);
-                    const canAssessGroundsNow = userRoles.canAppeal && row.status === 'accepted' && lostVerdict
-                        && row.latest_judged_court_case_id && !row.latest_assessment_id;
                     // Procedure 16: the AG advises an appeal on a lost case;
                     // the DPP then passes the file to the lawyer.
                     const canAdviseAppealNow = userRoles.canAgDecide && row.status === 'accepted' && lostVerdict
@@ -544,7 +540,7 @@ $(document).ready(function () {
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow
                         || canAppealNow || canCourtOfAppealNow || canSubmitToAgNow || canDispatchNow || canCloseNow
                         || canDppReviewNow || canAgDecideNow || canReturnToPoliceNow
-                        || canRecordAppealNoticeNow || canAllocateAppealNow || canAssessGroundsNow
+                        || canRecordAppealNoticeNow || canAllocateAppealNow 
                         || canAdviseAppealNow || canPassAppealNow;
 
                     // Record actions dropdown: Edit / Show / Delete only
@@ -676,14 +672,6 @@ $(document).ready(function () {
                             actions += `<li><a class="dropdown-item" href="${routeUrls.reallocate.replace(':id', row.id)}">
                                 <i class="fas fa-exchange-alt text-info"></i> Case Reallocate
                             </a></li>`;
-                        }
-
-                        if (canAssessGroundsNow) {
-                            actions += `<li>
-                                <a class="dropdown-item" href="${routeUrls.assessGrounds.replace(':id', row.latest_judged_court_case_id)}">
-                                    <i class="fas fa-search text-danger"></i> Assess Grounds for Appeal
-                                </a>
-                            </li>`;
                         }
 
                         if (canAdviseAppealNow) {

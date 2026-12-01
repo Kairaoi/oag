@@ -98,9 +98,6 @@ class CrimeBoardController extends Controller
                 $add('AG advised an appeal — pass to the lawyer: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-share');
             }
             $add('Finished matters ready to close', $rows->where('can_close', true)->count(), route('crime.criminalCase.index'), 'fa-lock');
-            foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_PENDING_HOD)->latest('id')->get() as $a) {
-                $add('Grounds for appeal to review: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-balance-scale');
-            }
         }
 
         if ($user->hasRole('cm.user')) {
@@ -112,15 +109,9 @@ class CrimeBoardController extends Controller
             $add('Returned for revision (DPP or AG comments)', $mine->where('case_status', 'Returned for Revision')->count(), $stageUrl('review'), 'fa-undo');
             $add('Dispatched cases to file in court', $mine->where('case_status', 'Dispatched')->count(), $stageUrl('registry'), 'fa-gavel');
 
-            // Procedure 16: grounds for appeal are assessed on a lost case.
-            $judgedIds = $mine->whereIn('case_status', ['Judgment — Lost', 'Judgment Delivered'])->pluck('id');
-            $assessed = AppealAssessment::whereIn('case_id', $judgedIds)->pluck('case_id');
             $add('Appeals by the accused allocated to you', $mine->where('case_status', 'Appeal Allocated')->count(), route('crime.appeal.index'), 'fa-balance-scale');
-            $add('Judgments to assess for grounds of appeal', $judgedIds->diff($assessed)->count(), $stageUrl('court'), 'fa-balance-scale');
-
-            foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_RETURNED)->where('lawyer_id', $user->id)->get() as $a) {
-                $add('Grounds assessment returned: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-undo');
-            }
+            // Procedure 16(2): the AG advised an appeal and the DPP passed the file on.
+            $add('Appeals advised by the AG — lodge the appeal', $mine->filter(fn ($r) => $r->confirmed_grounds_count > 0 && $r->appeal_count == 0)->count(), route('crime.criminalCase.index'), 'fa-balance-scale');
         }
 
         if ($user->hasRole('cm.ag')) {
@@ -128,9 +119,6 @@ class CrimeBoardController extends Controller
             // Procedure 16(1): lost cases on which the AG may advise an appeal.
             $add('Lost cases — consider advising an appeal', $rows->filter(fn ($r) => $r->case_status === 'Judgment — Lost' && !$r->latest_assessment_id)->count(), route('crime.boards.index', ['outcome' => 'lost']), 'fa-balance-scale');
             $add('Appeals by the accused to allocate or send to the DPP', \App\Models\OAG\Crime\AppealNotice::where('status', 'with_ag')->count(), route('crime.appeal-notices.index'), 'fa-file-import');
-            foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_PENDING_AG)->latest('id')->get() as $a) {
-                $add('Grounds for appeal to confirm: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-balance-scale');
-            }
         }
 
         if ($user->hasRole('cm.registrar')) {

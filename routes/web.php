@@ -181,15 +181,9 @@ Route::match(['get', 'post'], 'courtOfAppeal/datatables', [\App\Http\Controllers
 
 Route::resource('courtOfAppeal', \App\Http\Controllers\Oag\Crime\CourtOfAppealController::class)->except(['create']);
 
-// Grounds-for-appeal assessment (lawyer -> HOD -> AG), started from a court case once judgment is issued
-Route::get('court-cases/{courtCase}/appeal-assessment/create', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'create'])
-    ->name('appeal-assessments.create');
+// Grounds for appeal (procedure 16): advised by the AG on a lost case
 Route::resource('appeal-assessments', \App\Http\Controllers\Oag\Crime\AppealAssessmentController::class)
-    ->only(['store', 'show', 'edit', 'update']);
-Route::post('appeal-assessments/{appeal_assessment}/hod-decision', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'hodDecision'])
-    ->name('appeal-assessments.hod-decision');
-Route::post('appeal-assessments/{appeal_assessment}/ag-decision', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'agDecision'])
-    ->name('appeal-assessments.ag-decision');
+    ->only(['show']);
 // Procedure 16: the AG advises an appeal on a lost case; the DPP passes it to the lawyer
 Route::get('court-cases/{courtCase}/appeal-advice/create', [\App\Http\Controllers\Oag\Crime\AppealAssessmentController::class, 'adviseCreate'])
     ->name('appeal-assessments.advise');

@@ -124,11 +124,6 @@ class AppealAssessment extends Model
         return $this->belongsTo(User::class, 'ag_id');
     }
 
-    public function isEditableByLawyer(): bool
-    {
-        return in_array($this->status, [self::STATUS_PENDING_HOD, self::STATUS_RETURNED], true);
-    }
-
     /** Started by the AG's advice (procedure 16) rather than by the lawyer. */
     public function isAgAdvice(): bool
     {

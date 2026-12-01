@@ -144,16 +144,19 @@
                 </p>
                 <a href="{{ route('crime.appeal-assessments.show', $appealAssessment->id) }}" class="btn btn-primary">View assessment</a>
             @elseif (! $courtCase->judgment_delivered_date)
-                <p class="text-muted mb-0">Once the judgment or ruling is issued (record the judgment delivered date), the responsible lawyer can assess whether there are grounds for appeal.</p>
+                <p class="text-muted mb-0">Once the judgment is delivered, the AG can advise an appeal if the case was lost.</p>
             @elseif (auth()->user()->hasRole('cm.ag') && in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true))
                 {{-- Procedure 16(1): the AG advises the DPP to lodge an appeal on a lost case. --}}
                 <p class="text-muted">The case was lost. If there are grounds, advise the DPP to lodge an appeal; the DPP passes the file to the assigned lawyer.</p>
                 <a href="{{ route('crime.appeal-assessments.advise', $courtCase->id) }}" class="btn btn-primary"><i class="fas fa-balance-scale me-1"></i>Advise appeal</a>
-            @elseif (auth()->user()->hasAnyRole(['cm.user', 'cm.admin']))
-                <p class="text-muted">Judgment has been delivered. The AG may advise an appeal, or the responsible lawyer can study the judgment, with a senior lawyer, and record whether there are grounds to appeal for DPP review and AG confirmation.</p>
-                <a href="{{ route('crime.appeal-assessments.create', $courtCase->id) }}" class="btn btn-primary"><i class="fas fa-plus me-1"></i>Assess grounds for appeal</a>
             @else
-                <p class="text-muted mb-0">No grounds-for-appeal assessment has been recorded yet.</p>
+                <p class="text-muted mb-0">
+                    @if (in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true))
+                        The case was lost. If there are grounds, the AG advises the DPP to lodge an appeal; the DPP then passes the file to the assigned lawyer.
+                    @else
+                        No appeal has been advised on this judgment.
+                    @endif
+                </p>
             @endif
         </div>
     </div>

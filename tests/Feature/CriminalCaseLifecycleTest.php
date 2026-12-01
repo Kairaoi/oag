@@ -119,16 +119,16 @@ class CriminalCaseLifecycleTest extends TestCase
         ])->assertSessionHasErrors('case');
         $this->assertSame('accepted', $case->fresh()->status);
 
-        // Judgment in, but a grounds-for-appeal assessment is mid-review.
+        // Judgment in, but an appeal advised by the AG is still with the DPP.
         $case2 = $this->makeCase();
         $court = $this->addCourtCase($case2, judged: true);
         AppealAssessment::create([
             'case_id' => $case2->id, 'court_case_id' => $court->id, 'lawyer_id' => $this->lawyer->id,
-            'has_grounds' => true, 'status' => AppealAssessment::STATUS_PENDING_AG,
+            'has_grounds' => true, 'status' => AppealAssessment::STATUS_ADVISED, 'ag_decision' => 'advised',
         ]);
         $this->assertFalse($this->datatableRow($case2, $this->hod)->can_close);
         $this->actingAs($this->hod)->get(route('crime.criminalCase.close', $case2->id))
-            ->assertOk()->assertSee('still under review');
+            ->assertOk()->assertSee('still with the DPP');
         $this->actingAs($this->hod)->post(route('crime.criminalCase.close.store', $case2->id), [
             'closed_at' => now()->toDateString(), 'closure_notes' => 'x',
         ])->assertSessionHasErrors('case');
@@ -155,23 +155,21 @@ class CriminalCaseLifecycleTest extends TestCase
         $this->assertSame('accepted', $case->fresh()->status);
     }
 
-    public function test_ag_no_grounds_closure_records_who_and_when(): void
+    public function test_lost_case_without_appeal_advice_is_closed_by_the_dpp(): void
     {
+        // Procedure 16: if the AG advises no appeal, the matter is finished and
+        // the DPP closes it; while an AG advice is with the DPP it stays open.
         $case = $this->makeCase();
         $court = $this->addCourtCase($case, judged: true);
+        $court->update(['verdict' => 'not_guilty']);
+        $this->assertTrue($this->datatableRow($case, $this->hod)->can_close);
 
-        $this->actingAs($this->lawyer)->post(route('crime.appeal-assessments.store'), [
-            'court_case_id' => $court->id, 'has_grounds' => '0',
-        ]);
-        $assessment = AppealAssessment::where('court_case_id', $court->id)->firstOrFail();
-        $this->actingAs($this->hod)->post(route('crime.appeal-assessments.hod-decision', $assessment->id), ['decision' => 'agreed']);
-        $this->actingAs($this->ag)->post(route('crime.appeal-assessments.ag-decision', $assessment->id), ['decision' => 'confirmed']);
-
-        $case->refresh();
-        $this->assertSame('closed', $case->status);
-        $this->assertSame($this->ag->id, (int) $case->closed_by);
-        $this->assertNotNull($case->closed_at);
-        $this->assertStringContainsString('No grounds for appeal', $case->closure_notes);
+        $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $court->id), ['grounds' => ['Misdirection']]);
+        $this->assertFalse($this->datatableRow($case, $this->hod)->can_close);
+        $this->actingAs($this->hod)->post(route('crime.criminalCase.close.store', $case->id), [
+            'closed_at' => now()->toDateString(), 'closure_notes' => 'x',
+        ])->assertSessionHasErrors();
+        $this->assertNotSame('closed', $case->fresh()->status);
     }
 
     // --- Appeals need a judgment -------------------------------------

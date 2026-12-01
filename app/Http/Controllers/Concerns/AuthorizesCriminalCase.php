@@ -170,7 +170,7 @@ trait AuthorizesCriminalCase
         }
         if (\App\Models\OAG\Crime\AppealAssessment::where('case_id', $case->id)
             ->whereIn('status', \App\Models\OAG\Crime\AppealAssessment::OPEN_STATUSES)->exists()) {
-            $blockers[] = 'A grounds-for-appeal assessment is still under review.';
+            $blockers[] = 'An appeal advised by the AG is still with the DPP.';
         }
         if ($this->hasOpenAppealNotice($case->id)) {
             $blockers[] = 'An appeal by the accused has been lodged and is not yet being handled.';
@@ -226,7 +226,7 @@ trait AuthorizesCriminalCase
 
     private function groundsNotConfirmedMessage(): string
     {
-        return 'An appeal by the Republic can only be filed after the Attorney General has confirmed there are grounds. '
-            . 'Complete the "Grounds for appeal" assessment on the court case first.';
+        return 'An appeal by the Republic can only be filed after the Attorney General has advised an appeal '
+            . 'and the DPP has passed the file to you.';
     }
 }

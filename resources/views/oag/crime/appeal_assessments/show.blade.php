@@ -93,21 +93,12 @@
         </div>
     </div>
 
-    @if ($assessment->status === AppealAssessment::STATUS_RETURNED)
-        <div class="alert alert-warning">
-            <strong>Returned by the {{ $assessment->ag_decision === 'returned' ? 'Attorney General' : 'Head of Department' }}:</strong>
-            {{ $assessment->ag_decision === 'returned' ? $assessment->ag_comments : $assessment->hod_comments }}
-        </div>
-    @endif
 
     <div class="row g-4">
         <div class="col-lg-7">
             <div class="card h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span>Assessment</span>
-                    @if ($canEdit)
-                        <a href="{{ route('crime.appeal-assessments.edit', $assessment->id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen me-1"></i>Edit</a>
-                    @endif
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
@@ -178,23 +169,6 @@
                         </form>
                     @endif
 
-                    @if ($canHodDecide || $canAgDecide)
-                        <hr>
-                        <form method="POST" action="{{ $canHodDecide ? route('crime.appeal-assessments.hod-decision', $assessment->id) : route('crime.appeal-assessments.ag-decision', $assessment->id) }}">
-                            @csrf
-                            <label for="comments" class="form-label">{{ $canHodDecide ? 'DPP' : 'AG' }} comments</label>
-                            <textarea name="comments" id="comments" class="form-control mb-3" rows="3" placeholder="Required when returning">{{ old('comments') }}</textarea>
-                            <div class="d-flex flex-wrap gap-2">
-                                <button type="submit" name="decision" value="{{ $canHodDecide ? 'agreed' : 'confirmed' }}" class="btn btn-success"
-                                        @if ($canAgDecide && ! $assessment->has_grounds) onclick="return confirm('Confirming “no grounds” will close this case. Continue?');" @endif>
-                                    <i class="fas fa-check me-1"></i>{{ $canHodDecide ? 'Agree & send to AG' : 'Confirm' }}
-                                </button>
-                                <button type="submit" name="decision" value="returned" class="btn btn-outline-danger">
-                                    <i class="fas fa-undo me-1"></i>Return to lawyer
-                                </button>
-                            </div>
-                        </form>
-                    @endif
                 </div>
             </div>
         </div>
