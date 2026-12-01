@@ -55,15 +55,11 @@ class AgReviewStoreRequest extends FormRequest
      */
     public function rules(): array
     {
-        $allowed = $this->caseReview
-            ? AgReview::RECOMMENDATIONS_BY_EVIDENCE[$this->caseReview->evidence_status]
-            : array_keys(AgReview::RECOMMENDATIONS);
         $document = 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:20480';
 
         return [
             'case_id' => 'required|exists:cases,id',
             'submitted_at' => 'required|date',
-            'recommendation' => 'required|in:' . implode(',', $allowed),
             // The briefing the DPP and AG read (procedure step 8).
             'submission_notes' => 'required|string|max:10000',
             'brief_file' => $document,
@@ -74,7 +70,6 @@ class AgReviewStoreRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'recommendation.in' => 'That recommendation does not match the evidence finding in the Case Review.',
             'submission_notes.required' => 'Write a short brief for the DPP and AG.',
         ];
     }

@@ -1,0 +1,45 @@
+{{-- The lawyer's recommendation, decided with the evidence finding
+     (procedure steps 5, 11, 12). Only the options that fit the selected
+     finding are shown; "Submit to DPP" sends it with the brief and charge. --}}
+@php
+    $byEvidence = \App\Models\OAG\Crime\AgReview::RECOMMENDATIONS_BY_EVIDENCE;
+    $currentRecommendation = old('recommendation', $current ?? null);
+@endphp
+<div class="form-group mb-3" id="recommendation_container">
+    <label class="text-white d-block">Recommendation</label>
+    @foreach (\App\Models\OAG\Crime\AgReview::RECOMMENDATIONS as $value => $label)
+        @php $fits = collect($byEvidence)->filter(fn ($opts) => in_array($value, $opts, true))->keys()->implode(' '); @endphp
+        <div class="form-check recommendation-option" data-evidence="{{ $fits }}">
+            <input class="form-check-input @error('recommendation') is-invalid @enderror" type="radio" name="recommendation"
+                   id="rec_{{ $value }}" value="{{ $value }}" {{ $currentRecommendation === $value ? 'checked' : '' }}>
+            <label class="form-check-label text-white" for="rec_{{ $value }}">{{ $label }}</label>
+        </div>
+    @endforeach
+    @error('recommendation')
+        <span class="invalid-feedback d-block" role="alert"><strong>{{ $message }}</strong></span>
+    @enderror
+</div>
+
+@push('scripts')
+<script>
+    (function () {
+        const evidence = document.getElementById('evidence_status');
+        const box = document.getElementById('recommendation_container');
+        if (!evidence || !box) return;
+        const sync = () => {
+            let any = false;
+            box.querySelectorAll('.recommendation-option').forEach(opt => {
+                const fits = opt.dataset.evidence.split(' ').includes(evidence.value);
+                opt.style.display = fits ? '' : 'none';
+                const input = opt.querySelector('input');
+                input.disabled = !fits;
+                if (!fits) input.checked = false;
+                any = any || fits;
+            });
+            box.style.display = any ? '' : 'none';
+        };
+        evidence.addEventListener('change', sync);
+        sync();
+    })();
+</script>
+@endpush

@@ -18,6 +18,18 @@ class CaseReviewUpdateRequest extends FormRequest
         // unrestricted here today, matching the original controller.
         if ($this->input('action_type') === 'reallocate') {
             abort_unless($this->user()->hasAnyRole(CriminalCaseAllocateRequest::ROLES), 403, 'Only the DPP or Deputy DPP can reallocate a case.');
+
+            return true;
+        }
+
+        // Reviewing is the assigned lawyer's work, and only while the file
+        // is not with the DPP/AG or approved (it can be revised after a return).
+        abort_unless($this->user()->hasRole('cm.user'), 403, 'Only the assigned lawyer can change the case review.');
+        $review = \App\Models\OAG\Crime\CaseReview::find($this->route('CaseReview'));
+        $case = $review ? \App\Models\OAG\Crime\CriminalCase::find($review->case_id) : null;
+        if ($case) {
+            abort_unless($case->lawyer_id === null || (int) $case->lawyer_id === (int) $this->user()->id || $this->user()->hasRole('cm.admin'), 403, 'Only the assigned lawyer can change the case review.');
+            abort_if(\App\Support\DppSubmission::isLocked($case->id), 403, 'The file is with the DPP or AG (or approved); the review can be revised only after it is returned.');
         }
 
         return true;
@@ -42,6 +54,10 @@ class CaseReviewUpdateRequest extends FormRequest
             'action_type' => 'nullable|in:review,reallocate,update_court_info',
             'new_lawyer_id' => ['required_if:action_type,reallocate', 'nullable', 'exists:users,id', new \App\Rules\UserHasRole('cm.user')],
             'reallocation_reason' => 'required_if:action_type,reallocate|nullable|string',
+            'recommendation' => \App\Support\DppSubmission::recommendationRule(
+                $this->input('evidence_status'),
+                in_array($this->input('action_type'), [null, '', 'review'], true)
+            ),
         ];
     }
 
@@ -84,5 +100,10 @@ class CaseReviewUpdateRequest extends FormRequest
         ]);
 
         parent::failedValidation($validator);
+    }
+
+    public function messages(): array
+    {
+        return \App\Support\DppSubmission::MESSAGES;
     }
 }

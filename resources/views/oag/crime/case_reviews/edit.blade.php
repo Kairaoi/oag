@@ -69,6 +69,9 @@
             @enderror
         </div>
 
+        @include('oag.crime.case_reviews._recommendation', ['current' => $caseReview->recommendation])
+
+
         <!-- Conditionally displayed fields based on action type -->
         <div id="reallocation_container" style="display: none;">
             <div class="form-group">

@@ -47,6 +47,9 @@
             @enderror
         </div>
 
+        @include('oag.crime.case_reviews._recommendation', ['current' => null])
+
+
         <!-- Reason for Closure / Return -->
         <div class="form-group" id="reason_for_closure_container" style="display: none;">
             <label for="reason_for_closure_id" class="text-white" id="reason_for_closure_label">Reason for Closure</label>

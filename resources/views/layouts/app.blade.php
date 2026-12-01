@@ -90,6 +90,17 @@
         @endauth
 
         <main class="py-4 flex-fill">
+            {{-- Flash messages set by redirects (->with('success'|'error'|'status'|'warning', ...)). --}}
+            @foreach (['success' => 'success', 'status' => 'info', 'warning' => 'warning', 'error' => 'danger'] as $flashKey => $flashClass)
+                @if (session($flashKey))
+                    <div class="container">
+                        <div class="alert alert-{{ $flashClass }} alert-dismissible fade show" role="alert">
+                            {{ session($flashKey) }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    </div>
+                @endif
+            @endforeach
             @yield('content')
         </main>
     </div>

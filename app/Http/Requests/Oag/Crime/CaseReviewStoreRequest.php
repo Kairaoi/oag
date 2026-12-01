@@ -46,6 +46,9 @@ class CaseReviewStoreRequest extends FormRequest
             'offences.*.category_id' => 'required_with:offences.*.offence_name|nullable|exists:offence_categories,id',
             'offences.*.domestic_violence' => 'nullable|boolean',
             'offence_particulars' => 'required_if:evidence_status,sufficient_evidence|nullable|string',
+            // The lawyer's recommendation is part of the review (procedure 5,
+            // 11, 12); "Submit to DPP" then sends it with the brief and charge.
+            'recommendation' => \App\Support\DppSubmission::recommendationRule($this->input('evidence_status')),
         ];
     }
 
@@ -53,7 +56,7 @@ class CaseReviewStoreRequest extends FormRequest
     {
         return [
             'reason_for_closure_id.required_if' => 'Please select a reason for closing the case.',
-        ];
+        ] + \App\Support\DppSubmission::MESSAGES;
     }
 
     /**

@@ -44,8 +44,9 @@ class ProsecutionProcedureTest extends TestCase
         $this->registrar = User::factory()->create()->assignRole('cm.registrar');
     }
 
-    private function reviewedCase(string $evidence): CriminalCase
+    private function reviewedCase(string $evidence, ?string $recommendation = null): CriminalCase
     {
+        $recommendation ??= $evidence === 'sufficient_evidence' ? 'prosecute' : 'closure';
         $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);
         $case = CriminalCase::create([
             'case_file_number' => 'TEST-' . uniqid(),
@@ -59,6 +60,7 @@ class ProsecutionProcedureTest extends TestCase
         DB::table('case_reviews')->insert([
             'case_id' => $case->id,
             'evidence_status' => $evidence,
+            'recommendation' => $recommendation,
             'review_date' => now()->toDateString(),
             'created_by' => $this->lawyer->id,
             'created_at' => now(),
@@ -73,7 +75,6 @@ class ProsecutionProcedureTest extends TestCase
         return $this->actingAs($this->lawyer)->post(route('crime.ag-reviews.store'), $extra + [
             'case_id' => $case->id,
             'submitted_at' => now()->toDateString(),
-            'recommendation' => $recommendation,
             'submission_notes' => 'Brief for the DPP and AG.',
         ]);
     }
@@ -167,17 +168,19 @@ class ProsecutionProcedureTest extends TestCase
     {
         $case = $this->reviewedCase('insufficient_evidence');
 
-        // Recording insufficient evidence no longer closes the case.
-        $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), [
-            'case_id' => $case->id,
-            'evidence_status' => 'insufficient_evidence',
-            'review_date' => now()->toDateString(),
-            'reason_for_closure_id' => DB::table('reasons_for_closure')->value('id'),
+        // The recommendation is part of the Case Review and must fit the
+        // finding: prosecution doesn't fit insufficient evidence.
+        $reviewId = DB::table('case_reviews')->where('case_id', $case->id)->value('id');
+        $update = fn (array $extra) => $this->actingAs($this->lawyer)->put(route('crime.CaseReview.update', $reviewId), $extra + [
+            'case_id' => $case->id, 'action_type' => 'review', 'evidence_status' => 'insufficient_evidence',
+            'review_date' => now()->toDateString(), 'reason_for_closure_id' => DB::table('reasons_for_closure')->value('id'),
         ]);
+        $update([])->assertSessionHasErrors('recommendation');
+        $update(['recommendation' => 'prosecute'])->assertSessionHasErrors('recommendation');
+        $update(['recommendation' => 'closure'])->assertSessionHasNoErrors();
+        // Recording insufficient evidence doesn't close the case.
         $this->assertSame('accepted', $case->fresh()->status);
-
-        // A prosecution recommendation doesn't fit insufficient evidence.
-        $this->submit($case, 'prosecute')->assertSessionHasErrors('recommendation');
+        $this->assertSame('closure', DB::table('case_reviews')->where('id', $reviewId)->value('recommendation'));
 
         $this->submit($case, 'closure')->assertRedirect();
         $review = $this->latest($case);
@@ -212,7 +215,7 @@ class ProsecutionProcedureTest extends TestCase
 
     public function test_magistrates_court_file_goes_back_to_police_to_prosecute(): void
     {
-        $case = $this->reviewedCase('sufficient_evidence');
+        $case = $this->reviewedCase('sufficient_evidence', 'magistrates_police');
 
         $this->submit($case, 'magistrates_police')->assertRedirect();
         $review = $this->latest($case);

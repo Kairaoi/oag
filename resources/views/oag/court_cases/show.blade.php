@@ -133,9 +133,6 @@
             @endif
         </div>
         <div class="card-body">
-            @if (session('error'))
-                <div class="alert alert-warning">{{ session('error') }}</div>
-            @endif
 
             @if ($appealAssessment)
                 <p class="mb-3">

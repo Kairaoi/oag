@@ -187,13 +187,6 @@
 </style>
 
 <div class="container">
-    <!-- Alert Messages -->
-    @if (session('status'))
-        <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
-            <i class="fas fa-check-circle me-2"></i> {{ session('status') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    @endif
 
     <!-- Greeting -->
     @php

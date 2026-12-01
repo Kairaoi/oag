@@ -107,7 +107,7 @@ class EndToEndWorkflowTest extends TestCase
         return $case->fresh();
     }
 
-    private function review(CriminalCase $case, string $evidence): void
+    private function review(CriminalCase $case, string $evidence, string $recommendation): void
     {
         $data = ['case_id' => $case->id, 'evidence_status' => $evidence, 'review_date' => now()->toDateString()];
         if ($evidence === 'sufficient_evidence') {
@@ -116,7 +116,10 @@ class EndToEndWorkflowTest extends TestCase
         } else {
             $data['reason_for_closure_id'] = DB::table('reasons_for_closure')->value('id');
         }
-        $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), $data)->assertSessionHasNoErrors();
+        // The recommendation is part of the review and must be given.
+        $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), $data)->assertSessionHasErrors('recommendation');
+        $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), $data + ['recommendation' => $recommendation])->assertSessionHasNoErrors();
+        $this->assertSame($recommendation, DB::table('case_reviews')->where('case_id', $case->id)->value('recommendation'));
         $this->assertSame('accepted', $case->fresh()->status, 'a review never closes the case by itself');
         $this->assertSame('Reviewed', $this->caseStatus($case));
         $this->boardShows($this->lawyer, 'Reviewed files to submit to the DPP');
@@ -126,14 +129,18 @@ class EndToEndWorkflowTest extends TestCase
     private function submitThroughDppAndAg(CriminalCase $case, string $recommendation): AgReview
     {
         $submit = fn () => $this->actingAs($this->lawyer)->post(route('crime.ag-reviews.store'), [
-            'case_id' => $case->id, 'submitted_at' => now()->toDateString(),
-            'recommendation' => $recommendation, 'submission_notes' => 'Brief.',
+            'case_id' => $case->id, 'submitted_at' => now()->toDateString(), 'submission_notes' => 'Brief.',
         ]);
         $latest = fn () => AgReview::where('case_id', $case->id)->latest('id')->firstOrFail();
 
-        // 5. Lawyer -> DPP.
+        // 5. Lawyer -> DPP (the recommendation comes from the Case Review).
         $submit()->assertSessionHasNoErrors();
         $round = $latest();
+        $this->assertSame($recommendation, $round->recommendation);
+        // While the file is with the DPP the review is locked, and only the
+        // assigned lawyer could ever change it.
+        $reviewId = DB::table('case_reviews')->where('case_id', $case->id)->value('id');
+        $this->refused([$this->lawyer, $this->lawyer2], 'GET', route('crime.CaseReview.edit', $reviewId));
         $this->assertSame('With DPP', $this->caseStatus($case));
         $this->boardShows($this->dpp, 'Submissions to review');
         $this->refused([$this->lawyer, $this->ag, $this->registrar], 'POST', route('crime.ag-reviews.dpp-decision', $round->id), ['action' => 'forward']);
@@ -218,7 +225,7 @@ class EndToEndWorkflowTest extends TestCase
     public function test_route_1_prosecution_won_accused_appeals_file_returned(): void
     {
         $case = $this->registerAllocateAccept('Republic vs Route One');
-        $this->review($case, 'sufficient_evidence');
+        $this->review($case, 'sufficient_evidence', 'prosecute');
         $review = $this->submitThroughDppAndAg($case, 'prosecute');
         $this->assertNotNull($review->charge_signed_at);
         $this->assertSame('AG Approved', $this->caseStatus($case));
@@ -270,7 +277,7 @@ class EndToEndWorkflowTest extends TestCase
     public function test_route_2_insufficient_evidence_returned_to_police(): void
     {
         $case = $this->registerAllocateAccept('Republic vs Route Two');
-        $this->review($case, 'insufficient_evidence');
+        $this->review($case, 'insufficient_evidence', 'closure');
         $this->submitThroughDppAndAg($case, 'closure');
         $this->assertSame('Approved — Return to Police', $this->caseStatus($case));
         $this->boardShows($this->registrar, 'AG-approved files to return to the Police');
@@ -282,7 +289,7 @@ class EndToEndWorkflowTest extends TestCase
     public function test_route_3_magistrates_court_returned_to_police(): void
     {
         $case = $this->registerAllocateAccept('Republic vs Route Three');
-        $this->review($case, 'sufficient_evidence');
+        $this->review($case, 'sufficient_evidence', 'magistrates_police');
         $this->submitThroughDppAndAg($case, 'magistrates_police');
         $this->returnToPolice($case, 'magistrates_police');
     }
@@ -291,7 +298,7 @@ class EndToEndWorkflowTest extends TestCase
     public function test_route_4_lost_ag_advises_appeal_then_closed(): void
     {
         $case = $this->registerAllocateAccept('Republic vs Route Four');
-        $this->review($case, 'sufficient_evidence');
+        $this->review($case, 'sufficient_evidence', 'prosecute');
         $this->submitThroughDppAndAg($case, 'prosecute');
         $this->dispatch($case);
         $court = $this->courtCase($case, 'not_guilty');

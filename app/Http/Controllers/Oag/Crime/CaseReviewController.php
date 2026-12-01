@@ -111,6 +111,8 @@ class CaseReviewController extends Controller
 
         $data = $request->validated();
         $data['created_by'] = auth()->id();
+        $data['recommendation'] = \App\Support\DppSubmission::needsRecommendation($data['evidence_status'])
+            ? ($data['recommendation'] ?? null) : null;
     
         // A review no longer closes anything by itself: under the
         // Prosecution Division procedure (step 11) an insufficient-evidence
@@ -236,7 +238,16 @@ class CaseReviewController extends Controller
         // so the case must be looked up via the review's case_id, not $id itself.
         $review = $this->caseReviewRepository->getById($id);
         $case = $review ? $this->criminalCaseRepository->getById($review->case_id) : null;
-        $case?->load('offences');
+        abort_if(!$case, 404);
+        $case->load('offences');
+
+        // The assigned lawyer revises the review (not while the file is with
+        // the DPP/AG or approved); the DPP may open it to reallocate.
+        $user = auth()->user();
+        $isLawyer = $user->hasRole('cm.user') && ($case->lawyer_id === null || (int) $case->lawyer_id === (int) $user->id);
+        abort_unless($isLawyer || $user->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES), 403, 'Only the assigned lawyer can change the case review.');
+        abort_if($isLawyer && !$user->hasRole('cm.admin') && \App\Support\DppSubmission::isLocked($case->id), 403,
+            'The file is with the DPP or AG (or approved); the review can be revised only after it is returned.');
 
         $reasonsForClosure = $this->reasonsForClosureRepository->pluck();
         $councils = $this->userRepository->pluck();
@@ -280,6 +291,8 @@ class CaseReviewController extends Controller
             'closure_decision' => $validated['evidence_status'] === 'insufficient_evidence'
                 ? ($validated['closure_decision'] ?? null)
                 : null,
+            'recommendation' => \App\Support\DppSubmission::needsRecommendation($validated['evidence_status'])
+                ? ($validated['recommendation'] ?? null) : null,
             // date_file_closed is left alone: a review no longer closes the
             // case (the Registry's return to Police does, after AG approval).
             'updated_by' => auth()->id(),

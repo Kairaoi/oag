@@ -65,13 +65,16 @@ class AgReviewController extends Controller
         $this->assertCaseIsActionable($case);
         $caseReview = $this->assertReadyForSubmission($case);
 
-        $options = array_intersect_key(
-            AgReview::RECOMMENDATIONS,
-            array_flip(AgReview::RECOMMENDATIONS_BY_EVIDENCE[$caseReview->evidence_status])
-        );
+        // The recommendation is decided in the Case Review; older reviews
+        // without one must be completed there first.
+        if (!$this->reviewRecommendation($caseReview)) {
+            return redirect()->route('crime.CaseReview.edit', $caseReview->id)
+                ->with('error', 'Add your recommendation to the Case Review before submitting the file to the DPP.');
+        }
+
         $previous = $this->agReviewRepository->getLatestForCase($case->id);
 
-        return view('oag.crime.ag_reviews.create', compact('case', 'caseReview', 'options', 'previous'));
+        return view('oag.crime.ag_reviews.create', compact('case', 'caseReview', 'previous'));
     }
 
     public function store(\App\Http\Requests\Oag\Crime\AgReviewStoreRequest $request)
@@ -79,7 +82,11 @@ class AgReviewController extends Controller
         $case = $this->criminalCaseRepository->getById($request->input('case_id'));
         abort_if(!$case, 404);
 
-        $data = $request->safe()->only(['case_id', 'submitted_at', 'submission_notes', 'recommendation']);
+        $data = $request->safe()->only(['case_id', 'submitted_at', 'submission_notes']);
+        // Taken from the lawyer's Case Review (validated there to fit the finding).
+        $caseReview = $this->caseReviewRepository->getReviewsByCaseId($case->id)->first();
+        $data['recommendation'] = $this->reviewRecommendation($caseReview);
+        abort_unless($data['recommendation'], 403, 'Add your recommendation to the Case Review before submitting the file to the DPP.');
         $data['status'] = AgReview::STATUS_PENDING_DPP;
         $data['ag_decision'] = 'pending';
         $data['submitted_by'] = auth()->id();
@@ -264,6 +271,14 @@ class AgReviewController extends Controller
         );
 
         return $review;
+    }
+
+    /** The review's recommendation, if it still fits the evidence finding. */
+    private function reviewRecommendation($caseReview): ?string
+    {
+        $allowed = AgReview::RECOMMENDATIONS_BY_EVIDENCE[$caseReview->evidence_status ?? ''] ?? [];
+
+        return in_array($caseReview->recommendation ?? null, $allowed, true) ? $caseReview->recommendation : null;
     }
 
     private function storeDocument(AgReview $agReview, string $doc, ?UploadedFile $file): void

@@ -11,7 +11,11 @@
     <div class="card bg-light mb-4">
         <div class="card-body">
             <p class="mb-1">Submit the file with your brief and charge to the DPP. The DPP may return it to you for changes, and forwards it to the AG once it is final.</p>
-            <p class="mb-0 text-muted small">Evidence finding in your Case Review: <strong>{{ ucfirst(str_replace('_', ' ', $caseReview->evidence_status)) }}</strong>. To change it, edit the Case Review first.</p>
+            <p class="mb-0 text-muted small">
+                From your Case Review: <strong>{{ ucfirst(str_replace('_', ' ', $caseReview->evidence_status)) }}</strong>,
+                recommending <strong>{{ \App\Models\OAG\Crime\AgReview::RECOMMENDATIONS[$caseReview->recommendation] ?? $caseReview->recommendation }}</strong>.
+                To change either, <a href="{{ route('crime.CaseReview.edit', $caseReview->id) }}">edit the Case Review</a> first.
+            </p>
         </div>
     </div>
 
@@ -34,20 +38,6 @@
         <div class="form-group mb-3">
             <label class="text-white">Case</label>
             <input type="text" class="form-control" value="{{ $case->case_name }}" disabled>
-        </div>
-
-        <div class="form-group mb-3">
-            <label class="text-white d-block">Recommendation</label>
-            @foreach ($options as $value => $label)
-                <div class="form-check">
-                    <input class="form-check-input @error('recommendation') is-invalid @enderror" type="radio" name="recommendation" id="rec_{{ $value }}" value="{{ $value }}"
-                           {{ old('recommendation', count($options) === 1 ? $value : null) === $value ? 'checked' : '' }} required>
-                    <label class="form-check-label text-white" for="rec_{{ $value }}">{{ $label }}</label>
-                </div>
-            @endforeach
-            @error('recommendation')
-                <span class="invalid-feedback d-block" role="alert"><strong>{{ $message }}</strong></span>
-            @enderror
         </div>
 
         <div class="form-group mb-3">

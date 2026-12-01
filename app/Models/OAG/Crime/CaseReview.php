@@ -29,6 +29,7 @@ class CaseReview extends Model
         'date_file_closed',   // Add this field
         'reason_for_closure_id', // Add this field
         'closure_decision',
+        'recommendation',
     ];
     /**
      * Default relationships to prevent N+1 queries.
