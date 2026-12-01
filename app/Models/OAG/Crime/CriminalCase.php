@@ -173,19 +173,31 @@ class CriminalCase extends Model
 }
 
     /**
-     * Who may edit a case's registration details: the HOD (cm.admin), the
-     * Registrar (cm.registrar, who registers cases), or a lawyer (cm.user)
-     * on a case that is unassigned or assigned to them. Allocators, the AG
-     * and anyone else may only view it.
+     * Statuses in which the Registrar may still correct a case they
+     * registered: before a lawyer has accepted it. From acceptance on, the
+     * case belongs to the lawyer (and the HOD).
+     */
+    public const REGISTRAR_EDITABLE_STATUSES = ['pending', 'allocated', 'reallocated'];
+
+    /**
+     * Who may edit a case's registration details: the HOD (cm.admin) at any
+     * stage, a lawyer (cm.user) on a case that is unassigned or assigned to
+     * them, or the Registrar (cm.registrar) until a lawyer accepts it.
+     * Allocators, the AG and anyone else may only view it.
      */
     public function canBeEditedBy(User $user): bool
     {
-        if ($user->hasAnyRole(['cm.admin', 'cm.registrar'])) {
+        if ($user->hasRole('cm.admin')) {
             return true;
         }
 
-        return $user->hasRole('cm.user')
-            && ($this->lawyer_id === null || (int) $this->lawyer_id === (int) $user->id);
+        if ($user->hasRole('cm.user')
+            && ($this->lawyer_id === null || (int) $this->lawyer_id === (int) $user->id)) {
+            return true;
+        }
+
+        return $user->hasRole('cm.registrar')
+            && in_array($this->status, self::REGISTRAR_EDITABLE_STATUSES, true);
     }
 
     /** Deleting a case (and with it its history) is for the HOD only. */

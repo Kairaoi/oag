@@ -283,9 +283,12 @@
         canSubmitToAg: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
         canDispatch: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
         canCloseCase: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
-        // Row-level: lawyers only ever get unassigned/own rows (see
-        // CriminalCaseRepository), so the role check matches canBeEditedBy().
-        canEditCase: {{ auth()->user()->hasAnyRole(['cm.admin', 'cm.registrar', 'cm.user']) ? 'true' : 'false' }},
+        // Mirrors CriminalCase::canBeEditedBy(). Lawyers only ever get
+        // unassigned/own rows (see CriminalCaseRepository), so a role check
+        // is enough for them; the Registrar is limited by status per row.
+        canEditAnyCase: {{ auth()->user()->hasAnyRole(['cm.admin', 'cm.user']) ? 'true' : 'false' }},
+        canEditBeforeAcceptance: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
+        registrarEditableStatuses: @json(\App\Models\OAG\Crime\CriminalCase::REGISTRAR_EDITABLE_STATUSES),
         canDeleteCase: {{ \App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()) ? 'true' : 'false' }},
         canViewRelatedRecords: {{ (auth()->user()->hasRole('cm.user') || auth()->user()->hasRole('cm.admin')) ? 'true' : 'false' }},
     };
@@ -489,10 +492,12 @@ $(document).ready(function () {
                     // Record actions dropdown: Edit / Show / Delete only
                     let actions = `<div class="d-md-flex gap-2">`;
 
-                    // Edit/Show/Delete are hidden until the case is accepted,
-                    // matching the Workflow dropdown — nothing here to act on
-                    // for a case that's still pending/allocated/rejected.
-                    if (row.status === 'accepted') {
+                    // Show is always offered (except on a rejected case, which
+                    // only the HOD/allocator can move on, via Reallocate);
+                    // Edit/Delete only to those allowed to use them.
+                    const canEditRow = userRoles.canEditAnyCase
+                        || (userRoles.canEditBeforeAcceptance && userRoles.registrarEditableStatuses.includes(row.status));
+                    if (row.status !== 'rejected') {
                         actions += `
                         <!-- Record Actions Dropdown -->
                         <div class="dropdown mb-2 mb-md-0">
@@ -500,7 +505,7 @@ $(document).ready(function () {
                                 <i class="fas fa-cog me-1"></i> Actions
                             </button>
                             <ul class="dropdown-menu shadow" aria-labelledby="actionsDropdown${row.id}">
-                                ${userRoles.canEditCase ? `<li><a class="dropdown-item" href="${routeUrls.edit.replace(':id', row.id)}">
+                                ${canEditRow ? `<li><a class="dropdown-item" href="${routeUrls.edit.replace(':id', row.id)}">
                                     <i class="fas fa-edit text-primary"></i> Edit
                                 </a></li>` : ''}
                                 <li><a class="dropdown-item" href="${routeUrls.show.replace(':id', row.id)}">

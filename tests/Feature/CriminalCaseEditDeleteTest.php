@@ -10,7 +10,8 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * Editing a case: HOD, Registrar, or the case's own lawyer.
+ * Editing a case: HOD, the case's own lawyer, or the Registrar until a
+ * lawyer accepts it.
  * Deleting a case: HOD only. Everyone else may only view.
  */
 class CriminalCaseEditDeleteTest extends TestCase
@@ -50,9 +51,9 @@ class CriminalCaseEditDeleteTest extends TestCase
         ]);
     }
 
-    public function test_hod_registrar_and_assigned_lawyer_can_open_the_edit_form(): void
+    public function test_hod_and_assigned_lawyer_can_open_the_edit_form(): void
     {
-        foreach (['hod', 'registrar', 'lawyer'] as $who) {
+        foreach (['hod', 'lawyer'] as $who) {
             $this->actingAs($this->users[$who])->get(route('crime.criminalCase.edit', $this->case->id))
                 ->assertOk();
         }
@@ -60,7 +61,8 @@ class CriminalCaseEditDeleteTest extends TestCase
 
     public function test_others_cannot_edit_or_update_the_case(): void
     {
-        foreach (['otherLawyer', 'allocator', 'ag'] as $who) {
+        // The case is accepted, so the Registrar is locked out too.
+        foreach (['otherLawyer', 'allocator', 'ag', 'registrar'] as $who) {
             $this->actingAs($this->users[$who])->get(route('crime.criminalCase.edit', $this->case->id))
                 ->assertForbidden();
             $this->actingAs($this->users[$who])->put(route('crime.criminalCase.update', $this->case->id), [
@@ -68,6 +70,21 @@ class CriminalCaseEditDeleteTest extends TestCase
             ])->assertForbidden();
         }
         $this->assertSame('Republic vs Test', $this->case->fresh()->case_name);
+    }
+
+    public function test_registrar_can_edit_only_until_a_lawyer_accepts(): void
+    {
+        foreach (['pending', 'allocated', 'reallocated'] as $status) {
+            $this->case->update(['status' => $status]);
+            $this->actingAs($this->users['registrar'])->get(route('crime.criminalCase.edit', $this->case->id))
+                ->assertOk();
+        }
+
+        foreach (['accepted', 'closed'] as $status) {
+            $this->case->update(['status' => $status]);
+            $this->actingAs($this->users['registrar'])->get(route('crime.criminalCase.edit', $this->case->id))
+                ->assertForbidden();
+        }
     }
 
     public function test_only_the_hod_can_delete_a_case(): void
