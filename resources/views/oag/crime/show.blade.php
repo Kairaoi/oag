@@ -48,12 +48,15 @@
             
             <!-- Actions -->
             <div class="text-center">
+                @if ($criminalCase->canBeEditedBy(auth()->user()))
                 <a href="{{ route('crime.criminalCase.edit', $criminalCase->id) }}" class="btn btn-primary btn-lg" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s; transform: perspective(1px) translateZ(0);">
                     Edit
                 </a>
+                @endif
                 <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-secondary btn-lg ms-3" style="border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s; transform: perspective(1px) translateZ(0);">
                     Back to List
                 </a>
+                @if (\App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()))
                 <form action="{{ route('crime.criminalCase.destroy', $criminalCase->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this case?');">
                     @csrf
                     @method('DELETE')
@@ -61,6 +64,7 @@
                         Delete
                     </button>
                 </form>
+                @endif
             </div>
         </div>
     </div>

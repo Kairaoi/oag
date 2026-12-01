@@ -20,6 +20,7 @@ class CriminalCaseUpdateRequest extends FormRequest
             return true;
         }
 
+        abort_unless($case->canBeEditedBy($this->user()), 403, 'You are not allowed to edit this case.');
         $this->assertCaseIsActionable($case);
 
         return true;

@@ -283,6 +283,10 @@
         canSubmitToAg: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
         canDispatch: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
         canCloseCase: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
+        // Row-level: lawyers only ever get unassigned/own rows (see
+        // CriminalCaseRepository), so the role check matches canBeEditedBy().
+        canEditCase: {{ auth()->user()->hasAnyRole(['cm.admin', 'cm.registrar', 'cm.user']) ? 'true' : 'false' }},
+        canDeleteCase: {{ \App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()) ? 'true' : 'false' }},
         canViewRelatedRecords: {{ (auth()->user()->hasRole('cm.user') || auth()->user()->hasRole('cm.admin')) ? 'true' : 'false' }},
     };
 
@@ -496,13 +500,13 @@ $(document).ready(function () {
                                 <i class="fas fa-cog me-1"></i> Actions
                             </button>
                             <ul class="dropdown-menu shadow" aria-labelledby="actionsDropdown${row.id}">
-                                <li><a class="dropdown-item" href="${routeUrls.edit.replace(':id', row.id)}">
+                                ${userRoles.canEditCase ? `<li><a class="dropdown-item" href="${routeUrls.edit.replace(':id', row.id)}">
                                     <i class="fas fa-edit text-primary"></i> Edit
-                                </a></li>
+                                </a></li>` : ''}
                                 <li><a class="dropdown-item" href="${routeUrls.show.replace(':id', row.id)}">
                                     <i class="fas fa-eye text-info"></i> Show
                                 </a></li>
-                                <li><hr class="dropdown-divider"></li>
+                                ${userRoles.canDeleteCase ? `<li><hr class="dropdown-divider"></li>
                                 <li>
                                     <a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); if(confirm('Are you sure?')) document.getElementById('delete-form-${row.id}').submit();">
                                         <i class="fas fa-trash-alt text-danger"></i> Delete
@@ -510,7 +514,7 @@ $(document).ready(function () {
                                     <form id="delete-form-${row.id}" action="${routeUrls.destroy.replace(':id', row.id)}" method="POST" class="d-none">
                                         @csrf @method('DELETE')
                                     </form>
-                                </li>
+                                </li>` : ''}
                             </ul>
                         </div>`;
                     }

@@ -226,6 +226,7 @@ class CriminalCaseController extends Controller
                 ->with('error', 'Criminal Case not found');
         }
 
+        abort_unless($criminalCase->canBeEditedBy(auth()->user()), 403, 'You are not allowed to edit this case.');
         $this->assertCaseIsActionable($criminalCase);
 
         // Ensure correct date formatting
@@ -320,6 +321,7 @@ class CriminalCaseController extends Controller
                 ->with('error', 'Criminal Case not found');
         }
 
+        abort_unless(\App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()), 403, 'Only the HOD can delete a case.');
         $this->assertCaseIsActionable($criminalCase);
 
         $deleted = $this->criminalCaseRepository->deleteById($id);

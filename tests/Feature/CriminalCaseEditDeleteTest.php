@@ -1,0 +1,100 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\OAG\Crime\CriminalCase;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/**
+ * Editing a case: HOD, Registrar, or the case's own lawyer.
+ * Deleting a case: HOD only. Everyone else may only view.
+ */
+class CriminalCaseEditDeleteTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private array $users = [];
+    private CriminalCase $case;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar', 'cm.allocator'] as $role) {
+            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+        }
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->users = [
+            'hod' => User::factory()->create()->assignRole('cm.admin'),
+            'registrar' => User::factory()->create()->assignRole('cm.registrar'),
+            'lawyer' => User::factory()->create()->assignRole('cm.user'),
+            'otherLawyer' => User::factory()->create()->assignRole('cm.user'),
+            'allocator' => User::factory()->create()->assignRole('cm.allocator'),
+            'ag' => User::factory()->create()->assignRole('cm.ag'),
+        ];
+
+        $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);
+        $this->case = CriminalCase::create([
+            'case_file_number' => 'TEST-' . uniqid(),
+            'case_name' => 'Republic vs Test',
+            'date_file_received' => now()->subMonth(),
+            'island_id' => $islandId,
+            'lawyer_id' => $this->users['lawyer']->id,
+            'status' => 'accepted',
+            'created_by' => $this->users['registrar']->id,
+        ]);
+    }
+
+    public function test_hod_registrar_and_assigned_lawyer_can_open_the_edit_form(): void
+    {
+        foreach (['hod', 'registrar', 'lawyer'] as $who) {
+            $this->actingAs($this->users[$who])->get(route('crime.criminalCase.edit', $this->case->id))
+                ->assertOk();
+        }
+    }
+
+    public function test_others_cannot_edit_or_update_the_case(): void
+    {
+        foreach (['otherLawyer', 'allocator', 'ag'] as $who) {
+            $this->actingAs($this->users[$who])->get(route('crime.criminalCase.edit', $this->case->id))
+                ->assertForbidden();
+            $this->actingAs($this->users[$who])->put(route('crime.criminalCase.update', $this->case->id), [
+                'case_name' => 'Hijacked',
+            ])->assertForbidden();
+        }
+        $this->assertSame('Republic vs Test', $this->case->fresh()->case_name);
+    }
+
+    public function test_only_the_hod_can_delete_a_case(): void
+    {
+        foreach (['registrar', 'lawyer', 'allocator', 'ag'] as $who) {
+            $this->actingAs($this->users[$who])->delete(route('crime.criminalCase.destroy', $this->case->id))
+                ->assertForbidden();
+        }
+        $this->assertNotNull(CriminalCase::find($this->case->id));
+
+        $this->actingAs($this->users['hod'])->delete(route('crime.criminalCase.destroy', $this->case->id))
+            ->assertRedirect(route('crime.criminalCase.index'));
+        $this->assertNull(CriminalCase::find($this->case->id));
+    }
+
+    public function test_show_page_only_offers_the_buttons_the_user_may_use(): void
+    {
+        $edit = route('crime.criminalCase.edit', $this->case->id);
+
+        $this->actingAs($this->users['allocator'])->get(route('crime.criminalCase.show', $this->case->id))
+            ->assertOk()
+            ->assertDontSee($edit, false)
+            ->assertDontSee('Are you sure you want to delete this case?');
+
+        $this->actingAs($this->users['hod'])->get(route('crime.criminalCase.show', $this->case->id))
+            ->assertOk()
+            ->assertSee($edit, false)
+            ->assertSee('Are you sure you want to delete this case?');
+    }
+}

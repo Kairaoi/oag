@@ -172,5 +172,25 @@ class CriminalCase extends Model
                 ->withTimestamps();
 }
 
+    /**
+     * Who may edit a case's registration details: the HOD (cm.admin), the
+     * Registrar (cm.registrar, who registers cases), or a lawyer (cm.user)
+     * on a case that is unassigned or assigned to them. Allocators, the AG
+     * and anyone else may only view it.
+     */
+    public function canBeEditedBy(User $user): bool
+    {
+        if ($user->hasAnyRole(['cm.admin', 'cm.registrar'])) {
+            return true;
+        }
 
+        return $user->hasRole('cm.user')
+            && ($this->lawyer_id === null || (int) $this->lawyer_id === (int) $user->id);
+    }
+
+    /** Deleting a case (and with it its history) is for the HOD only. */
+    public static function canBeDeletedBy(User $user): bool
+    {
+        return $user->hasRole('cm.admin');
+    }
 }
