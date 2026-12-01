@@ -20,23 +20,26 @@
         <p class="mb-3" style="white-space: pre-line">{{ $agReview->submission_notes ?: 'None provided' }}</p>
 
         <p class="mb-1"><strong>Documents:</strong></p>
-        <ul class="mb-3">
-            @php $anyDoc = false; @endphp
-            @foreach (\App\Models\OAG\Crime\AgReview::DOCUMENTS as $doc => $label)
-                @if ($agReview->hasDocument($doc))
-                    @php $anyDoc = true; @endphp
-                    <li>
-                        <a href="{{ route('crime.ag-reviews.download', [$agReview->id, $doc]) }}">
-                            <i class="fas fa-file-download me-1"></i>{{ $label }}
-                        </a>
-                        <span class="text-muted small">({{ $agReview->{$doc . '_file_name'} }})</span>
-                    </li>
+        @php $docs = $agReview->documents; @endphp
+        @if ($docs->isEmpty())
+            <p class="text-muted mb-3">None attached (paper file)</p>
+        @else
+            @foreach (\App\Models\OAG\Crime\AgReview::DOCUMENTS as $type => $label)
+                @php $ofType = $docs->where('type', $type); @endphp
+                @if ($ofType->isNotEmpty())
+                    <div class="small text-muted">{{ $label }}</div>
+                    <ul class="mb-2">
+                        @foreach ($ofType as $doc)
+                            <li>
+                                <a href="{{ route('crime.ag-reviews.download', [$agReview->id, $doc->id]) }}">
+                                    <i class="fas fa-file-download me-1"></i>{{ $doc->original_name }}
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
                 @endif
             @endforeach
-            @unless ($anyDoc)
-                <li class="text-muted">None attached (paper file)</li>
-            @endunless
-        </ul>
+        @endif
 
         @if ($agReview->dpp_decided_at || $agReview->dpp_comments)
             <hr>

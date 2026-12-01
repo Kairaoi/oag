@@ -35,6 +35,7 @@ class EndToEndWorkflowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \Illuminate\Support\Facades\Storage::fake('local');
 
         foreach (['cm.registrar', 'cm.admin', 'cm.allocator', 'cm.user', 'cm.ag'] as $role) {
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
@@ -128,9 +129,12 @@ class EndToEndWorkflowTest extends TestCase
     /** Steps 5-10: lawyer -> DPP (one return) -> AG (one return) -> approval. */
     private function submitThroughDppAndAg(CriminalCase $case, string $recommendation): AgReview
     {
-        $submit = fn () => $this->actingAs($this->lawyer)->post(route('crime.ag-reviews.store'), [
+        // A prosecution must carry a draft charge (procedure step 8).
+        $submit = fn () => $this->actingAs($this->lawyer)->post(route('crime.ag-reviews.store'), array_filter([
             'case_id' => $case->id, 'submitted_at' => now()->toDateString(), 'submission_notes' => 'Brief.',
-        ]);
+            'charge_files' => $recommendation === 'prosecute'
+                ? [\Illuminate\Http\UploadedFile::fake()->create('charge.pdf', 10, 'application/pdf')] : null,
+        ]));
         $latest = fn () => AgReview::where('case_id', $case->id)->latest('id')->firstOrFail();
 
         // 5. Lawyer -> DPP (the recommendation comes from the Case Review).

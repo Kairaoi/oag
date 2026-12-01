@@ -94,14 +94,22 @@ class ProsecutionProcedureTest extends TestCase
     {
         $case = $this->reviewedCase('sufficient_evidence');
 
-        // 5. Lawyer submits brief and charge to the DPP.
+        // 5. Lawyer submits brief and charge to the DPP. A prosecution needs a charge.
+        $this->submit($case, 'prosecute')->assertSessionHasErrors('charge_files');
         $this->submit($case, 'prosecute', [
-            'brief_file' => UploadedFile::fake()->create('brief.pdf', 10, 'application/pdf'),
-            'charge_file' => UploadedFile::fake()->create('charge.pdf', 10, 'application/pdf'),
+            'charge_files' => [
+                UploadedFile::fake()->create('charge-count1.pdf', 10, 'application/pdf'),
+                UploadedFile::fake()->create('charge-count2.docx', 10),
+            ],
+            'brief_files' => [
+                UploadedFile::fake()->create('brief.pdf', 10, 'application/pdf'),
+                UploadedFile::fake()->create('witness-statements.pdf', 10, 'application/pdf'),
+            ],
         ])->assertRedirect();
         $round1 = $this->latest($case);
         $this->assertSame(AgReview::STATUS_PENDING_DPP, $round1->status);
-        $this->assertTrue($round1->hasDocument('brief') && $round1->hasDocument('charge'));
+        $this->assertCount(2, $round1->documentsOf('charge'));
+        $this->assertCount(2, $round1->documentsOf('brief'));
         $this->assertSame('With DPP', $this->label($case, $this->dpp));
 
         // The lawyer can't skip the DPP, and the AG can't decide yet.
@@ -117,9 +125,25 @@ class ProsecutionProcedureTest extends TestCase
         $this->assertSame(AgReview::STATUS_RETURNED, $round1->fresh()->status);
         $this->assertSame('Returned for Revision', $this->label($case, $this->lawyer));
 
-        // Lawyer resubmits; DPP forwards to the AG.
-        $this->submit($case, 'prosecute')->assertRedirect();
+        // Lawyer resubmits: the previous documents come forward (one charge
+        // dropped, a revised one added); each round keeps its own copies.
+        $this->actingAs($this->lawyer)->get(route('crime.AgReview.create', $case->id))
+            ->assertOk()->assertSee('Documents from your previous submission')->assertSee('charge-count1.pdf');
+        $keep = $round1->documents->reject(fn ($d) => $d->original_name === 'charge-count2.docx')->pluck('id')->all();
+        $this->submit($case, 'prosecute', [
+            'keep_documents' => $keep,
+            'charge_files' => [UploadedFile::fake()->create('charge-count2-amended.docx', 10)],
+        ])->assertRedirect();
         $round2 = $this->latest($case);
+        $this->assertEqualsCanonicalizing(
+            ['charge-count1.pdf', 'charge-count2-amended.docx'],
+            $round2->documentsOf('charge')->pluck('original_name')->all()
+        );
+        $this->assertCount(2, $round2->documentsOf('brief'));
+        $this->assertCount(4, $round1->fresh()->documents, 'the earlier round keeps its record');
+        $this->assertNotSame($round1->documentsOf('charge')->first()->path, $round2->documentsOf('charge')->first()->path);
+        Storage::disk('local')->assertExists($round2->documentsOf('charge')->first()->path);
+
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round2->id), ['action' => 'forward'])->assertRedirect();
         $this->assertSame(AgReview::STATUS_PENDING_AG, $round2->fresh()->status);
         $this->assertSame('Submitted to AG', $this->label($case, $this->ag));
@@ -133,7 +157,7 @@ class ProsecutionProcedureTest extends TestCase
         ])->assertRedirect();
         $this->assertSame(AgReview::STATUS_RETURNED_BY_AG, $round2->fresh()->status);
         $this->assertSame('Returned by AG', $this->label($case, $this->dpp));
-        $this->submit($case, 'prosecute')->assertForbidden(); // still with the DPP
+        $this->submit($case, 'prosecute', ['keep_documents' => $round2->documents->pluck('id')->all()])->assertForbidden(); // still with the DPP
 
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round2->id), ['action' => 'forward'])
             ->assertSessionHasErrors('action'); // only "return" after an AG return
@@ -141,7 +165,7 @@ class ProsecutionProcedureTest extends TestCase
         $this->assertSame(AgReview::STATUS_RETURNED, $round2->fresh()->status);
 
         // 10. Final round: AG approves and signs the charge.
-        $this->submit($case, 'prosecute')->assertRedirect();
+        $this->submit($case, 'prosecute', ['keep_documents' => $round2->documents->pluck('id')->all()])->assertRedirect();
         $round3 = $this->latest($case);
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round3->id), ['action' => 'forward']);
         $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
@@ -155,11 +179,15 @@ class ProsecutionProcedureTest extends TestCase
         $this->assertSame(AgReview::STATUS_APPROVED, $round3->status);
         $this->assertNotNull($round3->charge_signed_at);
         $this->assertTrue($round3->hasDocument('signed_charge'));
+        $this->assertCount(2, $round3->documentsOf('charge'), 'carried into the final round');
         $this->assertSame('AG Approved', $this->label($case, $this->registrar));
 
         // The Registry can download the signed charge and file it in court,
         // but this is not a file to return to the Police.
-        $this->actingAs($this->registrar)->get(route('crime.ag-reviews.download', [$round3->id, 'signed_charge']))->assertOk();
+        $signed = $round3->documentsOf('signed_charge')->first();
+        $this->actingAs($this->registrar)->get(route('crime.ag-reviews.download', [$round3->id, $signed->id]))->assertOk();
+        // A document id only downloads through its own submission.
+        $this->actingAs($this->registrar)->get(route('crime.ag-reviews.download', [$round1->id, $signed->id]))->assertNotFound();
         $this->actingAs($this->registrar)->get(route('crime.RegistryDispatch.create', $case->id))->assertOk();
         $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
     }
@@ -234,7 +262,7 @@ class ProsecutionProcedureTest extends TestCase
     {
         $case = $this->reviewedCase('sufficient_evidence');
         $this->actingAs($this->lawyer)->get(route('crime.AgReview.create', $case->id))->assertOk()->assertSee('Submit to DPP');
-        $this->submit($case, 'prosecute');
+        $this->submit($case, 'prosecute', ['charge_files' => [UploadedFile::fake()->create('charge.pdf', 10, 'application/pdf')]]);
         $review = $this->latest($case);
 
         $this->actingAs($this->dpp)->get(route('crime.ag-reviews.show', $review->id))->assertOk()->assertSee('Forward to AG');

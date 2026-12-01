@@ -55,16 +55,55 @@ class AgReviewStoreRequest extends FormRequest
      */
     public function rules(): array
     {
-        $document = 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:20480';
+        $document = 'file|mimes:pdf,doc,docx,jpg,jpeg,png|max:20480';
 
         return [
             'case_id' => 'required|exists:cases,id',
             'submitted_at' => 'required|date',
             // The briefing the DPP and AG read (procedure step 8).
             'submission_notes' => 'required|string|max:10000',
-            'brief_file' => $document,
-            'charge_file' => $document,
+            'charge_files' => 'nullable|array|max:20',
+            'charge_files.*' => $document,
+            'brief_files' => 'nullable|array|max:20',
+            'brief_files.*' => $document,
+            'keep_documents' => 'nullable|array',
+            'keep_documents.*' => 'integer',
         ];
+    }
+
+    /**
+     * Documents from the case's previous round that the lawyer chose to keep.
+     * Only charge/brief documents of that same case's latest earlier round.
+     */
+    public function keptDocuments()
+    {
+        $ids = array_map('intval', (array) $this->input('keep_documents', []));
+        if (!$ids) {
+            return collect();
+        }
+        $previous = app(AgReviewRepository::class)->getLatestForCase((int) $this->input('case_id'));
+
+        return $previous
+            ? $previous->documents()->whereIn('type', ['charge', 'brief'])->whereIn('id', $ids)->get()
+            : collect();
+    }
+
+    /**
+     * Procedure step 8: for a prosecution the AG must receive a charge, so at
+     * least one draft charge (new or kept) is required.
+     */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty() || !$this->caseReview) {
+                return;
+            }
+            if ($this->caseReview->recommendation === 'prosecute'
+                && empty($this->file('charge_files'))
+                && $this->keptDocuments()->where('type', 'charge')->isEmpty()) {
+                $validator->errors()->add('charge_files', 'Attach the draft charge — the AG must receive a charge for a prosecution.');
+            }
+        });
     }
 
     public function messages(): array

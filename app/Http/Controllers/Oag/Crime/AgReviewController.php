@@ -73,8 +73,13 @@ class AgReviewController extends Controller
         }
 
         $previous = $this->agReviewRepository->getLatestForCase($case->id);
+        // On a resubmission the previous round's charge and brief documents
+        // come forward (ticked); the lawyer unticks ones that no longer apply.
+        $carryForward = $previous
+            ? $previous->documents()->whereIn('type', ['charge', 'brief'])->get()
+            : collect();
 
-        return view('oag.crime.ag_reviews.create', compact('case', 'caseReview', 'previous'));
+        return view('oag.crime.ag_reviews.create', compact('case', 'caseReview', 'previous', 'carryForward'));
     }
 
     public function store(\App\Http\Requests\Oag\Crime\AgReviewStoreRequest $request)
@@ -93,9 +98,29 @@ class AgReviewController extends Controller
         $data['created_by'] = auth()->id();
         $data['updated_by'] = null;
 
+        // Resolve the kept documents before the new round exists (it would
+        // otherwise count as "the latest round" and have none).
+        $kept = $request->keptDocuments();
         $agReview = $this->agReviewRepository->create($data);
-        $this->storeDocument($agReview, 'brief', $request->file('brief_file'));
-        $this->storeDocument($agReview, 'charge', $request->file('charge_file'));
+
+        // Documents kept from the previous round: copied, so each round keeps
+        // its own record even if the lawyer later replaces them.
+        foreach ($kept as $old) {
+            if (Storage::disk('local')->exists($old->path)) {
+                $newPath = "ag-reviews/{$agReview->id}/" . basename($old->path);
+                Storage::disk('local')->copy($old->path, $newPath);
+                $agReview->documents()->create([
+                    'type' => $old->type, 'path' => $newPath, 'original_name' => $old->original_name,
+                    'size' => $old->size, 'uploaded_by' => $old->uploaded_by,
+                ]);
+            }
+        }
+        foreach ($request->file('charge_files', []) as $file) {
+            $this->addDocument($agReview, 'charge', $file);
+        }
+        foreach ($request->file('brief_files', []) as $file) {
+            $this->addDocument($agReview, 'brief', $file);
+        }
 
         return redirect()->route('crime.criminalCase.index')
             ->with('success', 'File submitted to the DPP for review.');
@@ -203,7 +228,9 @@ class AgReviewController extends Controller
         $this->agReviewRepository->update($id, $data);
 
         if ($approved && $agReview->isProsecution()) {
-            $this->storeDocument($agReview->fresh(), 'signed_charge', $request->file('signed_charge_file'));
+            if ($request->file('signed_charge_file')) {
+                $this->addDocument($agReview, 'signed_charge', $request->file('signed_charge_file'));
+            }
         }
 
         return redirect()->route('crime.ag-reviews.index')
@@ -229,15 +256,16 @@ class AgReviewController extends Controller
     }
 
     /**
-     * Brief, draft charge and signed charge: for the case's lawyer, the DPP,
-     * the AG and the Registry (which files the signed charge in court).
+     * Draft charges, brief/supporting documents and the signed charge: for
+     * the case's lawyer, the DPP, the AG and the Registry (which files the
+     * signed charge in court).
      */
-    public function download($id, string $document)
+    public function download($id, $document)
     {
-        abort_unless(array_key_exists($document, AgReview::DOCUMENTS), 404);
-
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
+        $doc = $agReview->documents()->whereKey($document)->first();
+        abort_if(!$doc, 404);
 
         $user = auth()->user();
         abort_unless($user->hasAnyRole(['cm.admin', 'cm.ag', 'cm.registrar', 'cm.user']), 403);
@@ -245,10 +273,9 @@ class AgReviewController extends Controller
             $this->assertCanActOnCase($agReview->case, $user);
         }
 
-        $path = $agReview->{"{$document}_file_path"};
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        abort_unless(Storage::disk('local')->exists($doc->path), 404);
 
-        return Storage::disk('local')->download($path, $agReview->{"{$document}_file_name"});
+        return Storage::disk('local')->download($doc->path, $doc->original_name);
     }
 
     /**
@@ -281,16 +308,14 @@ class AgReviewController extends Controller
         return in_array($caseReview->recommendation ?? null, $allowed, true) ? $caseReview->recommendation : null;
     }
 
-    private function storeDocument(AgReview $agReview, string $doc, ?UploadedFile $file): void
+    private function addDocument(AgReview $agReview, string $type, UploadedFile $file): void
     {
-        if (!$file) {
-            return;
-        }
-
-        $path = $file->store("ag-reviews/{$agReview->id}", 'local');
-        $agReview->update([
-            "{$doc}_file_path" => $path,
-            "{$doc}_file_name" => $file->getClientOriginalName(),
+        $agReview->documents()->create([
+            'type' => $type,
+            'path' => $file->store("ag-reviews/{$agReview->id}", 'local'),
+            'original_name' => $file->getClientOriginalName(),
+            'size' => $file->getSize(),
+            'uploaded_by' => auth()->id(),
         ]);
     }
 }

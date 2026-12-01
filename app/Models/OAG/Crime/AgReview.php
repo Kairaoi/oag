@@ -100,8 +100,8 @@ class AgReview extends Model
     ];
 
     public const DOCUMENTS = [
-        'brief' => 'Legal brief',
-        'charge' => 'Draft charge',
+        'charge' => 'Draft charge(s)',
+        'brief' => 'Legal brief / supporting documents',
         'signed_charge' => 'Signed charge',
     ];
 
@@ -182,9 +182,19 @@ class AgReview extends Model
             && $user->hasRole('cm.admin');
     }
 
-    public function hasDocument(string $doc): bool
+    public function documents()
     {
-        return !empty($this->{"{$doc}_file_path"});
+        return $this->hasMany(AgReviewDocument::class)->orderBy('id');
+    }
+
+    public function documentsOf(string $type)
+    {
+        return $this->documents->where('type', $type)->values();
+    }
+
+    public function hasDocument(string $type): bool
+    {
+        return $this->documents()->where('type', $type)->exists();
     }
 
 

@@ -50,20 +50,52 @@
             @enderror
         </div>
 
+        @php $chargeRequired = $caseReview->recommendation === 'prosecute'; @endphp
+
+        @if ($carryForward->isNotEmpty())
+            {{-- Resubmission: the previous round's documents come forward unless unticked. --}}
+            <div class="bg-white bg-opacity-25 rounded p-3 mb-3">
+                <label class="text-white d-block mb-2">Documents from your previous submission <span class="text-white-50">(untick any that no longer apply)</span></label>
+                @foreach ($carryForward as $doc)
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="keep_documents[]" value="{{ $doc->id }}" id="keep_{{ $doc->id }}"
+                               {{ in_array($doc->id, old('keep_documents', $carryForward->pluck('id')->all())) ? 'checked' : '' }}>
+                        <label class="form-check-label text-white" for="keep_{{ $doc->id }}">
+                            {{ \App\Models\OAG\Crime\AgReview::DOCUMENTS[$doc->type] ?? $doc->type }}: {{ $doc->original_name }}
+                        </label>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
         <div class="row">
             <div class="col-md-6 mb-3">
-                <label for="brief_file" class="text-white">Legal brief document <span class="text-white-50">(optional)</span></label>
-                <input type="file" name="brief_file" id="brief_file" class="form-control @error('brief_file') is-invalid @enderror" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
-                @error('brief_file')
+                <label for="charge_files" class="text-white">
+                    {{ $carryForward->isNotEmpty() ? 'Add draft charge(s)' : 'Draft charge(s)' }}
+                    <span class="text-white-50">{{ $chargeRequired ? '(required for a prosecution)' : '(optional)' }}</span>
+                </label>
+                <input type="file" name="charge_files[]" id="charge_files" multiple
+                       class="form-control @error('charge_files') is-invalid @enderror @error('charge_files.*') is-invalid @enderror" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                @error('charge_files')
+                    <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+                @enderror
+                @error('charge_files.*')
                     <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
                 @enderror
             </div>
             <div class="col-md-6 mb-3">
-                <label for="charge_file" class="text-white">Draft charge <span class="text-white-50">(optional)</span></label>
-                <input type="file" name="charge_file" id="charge_file" class="form-control @error('charge_file') is-invalid @enderror" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
-                @error('charge_file')
+                <label for="brief_files" class="text-white">
+                    {{ $carryForward->isNotEmpty() ? 'Add legal brief / supporting documents' : 'Legal brief / supporting documents' }}
+                    <span class="text-white-50">(optional)</span>
+                </label>
+                <input type="file" name="brief_files[]" id="brief_files" multiple
+                       class="form-control @error('brief_files.*') is-invalid @enderror" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                @error('brief_files.*')
                     <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
                 @enderror
+            </div>
+            <div class="col-12 mb-3">
+                <small class="text-white-50">You can select several files at once (PDF, Word or image, up to 20 MB each).</small>
             </div>
         </div>
 
