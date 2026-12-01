@@ -216,7 +216,7 @@
                 <h3 class="fw-bold mb-3">Criminal Case <span class="accent">Management Portal</span></h3>
                 <p class="mb-2">Register, review and track criminal cases through every stage &mdash; from initial complaint to court hearing and appeal &mdash; in one system used across the Office of the Attorney General.</p>
                 <div class="d-flex flex-wrap gap-3">
-                    @hasanyrole('cm.registrar|cm.admin|cm.user')
+                    @hasanyrole('cm.registrar')
                     <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-accent btn-lg">
                         <i class="fas fa-plus-circle me-2"></i> New Case
                     </a>
@@ -288,7 +288,7 @@
                     </div>
                     <h5 class="card-title">New Criminal Case</h5>
                     <p class="card-text text-muted">Initiate a new criminal case with all required legal details.</p>
-                    @hasanyrole('cm.registrar|cm.admin|cm.user')
+                    @hasanyrole('cm.registrar')
                     <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-action w-100">
                         <i class="fas fa-plus-circle me-2"></i> Create Case
                     </a>

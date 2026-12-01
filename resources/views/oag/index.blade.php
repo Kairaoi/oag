@@ -267,7 +267,7 @@
                 <div class="card-header">Quick actions</div>
                 <div class="card-body">
                     <div class="row g-2">
-                        @hasanyrole('cm.registrar|cm.admin|cm.user')
+                        @hasanyrole('cm.registrar')
                             <div class="col-6">
                                 <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-plus-circle"></i>Register case</a>
                             </div>

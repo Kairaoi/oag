@@ -15,7 +15,7 @@
     </h2>
 
     <!-- Create Button -->
-    @hasanyrole('cm.registrar|cm.admin|cm.user')
+    @hasanyrole('cm.registrar')
     <div class="text-center mb-3">
         <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-lg px-5" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s;">
             Create New Criminal Case

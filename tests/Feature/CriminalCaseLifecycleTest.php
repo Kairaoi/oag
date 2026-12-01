@@ -209,20 +209,18 @@ class CriminalCaseLifecycleTest extends TestCase
 
     // --- Registration --------------------------------------------------
 
-    public function test_only_case_management_staff_can_register_a_case(): void
+    public function test_only_the_law_clerk_can_register_a_case(): void
     {
         $outsider = User::factory()->create(); // logged in, no criminal role
 
-        foreach ([$outsider, $this->ag] as $user) {
+        // Procedure step 1: files are received only by the law clerk (Registrar).
+        foreach ([$outsider, $this->ag, $this->hod, $this->lawyer] as $user) {
             $this->actingAs($user)->get(route('crime.criminalCase.create'))->assertForbidden();
             $this->actingAs($user)->post(route('crime.criminalCase.store'), [])->assertForbidden();
+            $this->actingAs($user)->get(route('home'))->assertOk()->assertDontSee('New Case');
         }
 
-        foreach ([$this->registrar, $this->hod, $this->lawyer] as $user) {
-            $this->actingAs($user)->get(route('crime.criminalCase.create'))->assertOk();
-        }
-
-        $this->actingAs($outsider)->get(route('home'))->assertOk()->assertDontSee('New Case');
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.create'))->assertOk();
         $this->actingAs($this->registrar)->get(route('home'))->assertOk()->assertSee('New Case');
     }
 

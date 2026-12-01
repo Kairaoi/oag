@@ -7,17 +7,17 @@ use Illuminate\Foundation\Http\FormRequest;
 class CriminalCaseStoreRequest extends FormRequest
 {
     /**
-     * Registering a case file is for criminal case-management staff: the
-     * Registry (cm.registrar, its main job), HOD (cm.admin) and lawyers
-     * (cm.user). Other logged-in staff (e.g. Civil/Legal/Drafting only, or
-     * the AG reviewer) cannot.
+     * Procedure step 1-2: criminal case files are received from the Police
+     * only by the law clerk (Registrar, cm.registrar), who stamps and records
+     * them. The DPP, lawyers, the AG and other staff cannot register a file;
+     * the AG can still see every recorded file.
      */
     public function authorize(): bool
     {
         return $this->user()->hasAnyRole(self::ROLES);
     }
 
-    public const ROLES = ['cm.registrar', 'cm.admin', 'cm.user'];
+    public const ROLES = ['cm.registrar'];
 
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
