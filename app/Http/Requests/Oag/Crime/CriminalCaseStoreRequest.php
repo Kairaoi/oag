@@ -8,16 +8,14 @@ class CriminalCaseStoreRequest extends FormRequest
 {
     /**
      * Procedure step 1-2: criminal case files are received from the Police
-     * only by the law clerk (Registrar, cm.registrar), who stamps and records
+     * only by the law clerk (Registrar, Create:Case), who stamps and records
      * them. The DPP, lawyers, the AG and other staff cannot register a file;
      * the AG can still see every recorded file.
      */
     public function authorize(): bool
     {
-        return $this->user()->hasAnyRole(self::ROLES);
+        return $this->user()->can('Create:Case');
     }
-
-    public const ROLES = ['cm.registrar'];
 
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>

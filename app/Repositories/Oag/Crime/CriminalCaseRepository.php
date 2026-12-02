@@ -132,10 +132,10 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.status IN ('pending_hod','pending_ag','returned','advised_by_ag')) as open_assessment_count"),
         ]);
 
-    // 🔐 Role-based filtering: a plain cm.user (lawyer) can see only unassigned +
-    // self-assigned cases. cm.admin accounts (even if they also hold cm.user)
-    // always see every case.
-    if ($user->hasRole('cm.user') && !$user->hasRole('cm.admin')) {
+    // 🔐 Role-based filtering: a plain lawyer (user role) can see only unassigned +
+    // self-assigned cases. The DPP and super_admin (even if they also hold
+    // the user role) always see every case.
+    if ($user->hasRole('user') && !$user->hasAnyRole(['dpp', 'super_admin'])) {
         $query->where(function ($q) use ($user) {
             $q->whereNull('cases.lawyer_id')
               ->orWhere('cases.lawyer_id', $user->id);

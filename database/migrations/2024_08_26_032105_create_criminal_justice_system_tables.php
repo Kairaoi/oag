@@ -321,10 +321,17 @@ class CreateCriminalJusticeSystemTables extends Migration
         Schema::dropIfExists('appeal_details');
         Schema::dropIfExists('court_cases');
         Schema::dropIfExists('court_hearings');
+        // Must drop before 'cases' — it has a case_id FK. The name here was
+        // previously 'courts_of_appeal' (doesn't exist; the real table
+        // created above is 'court_of_appeals'), which silently no-opped and
+        // left the FK blocking 'cases' from being dropped.
+        Schema::dropIfExists('court_of_appeals');
         Schema::dropIfExists('cases');
-        Schema::dropIfExists('courts_of_appeal');
         Schema::dropIfExists('reasons_for_closure');
         Schema::dropIfExists('islands');
         Schema::dropIfExists('offence_categories');
+        // Never dropped at all — left stray created_by/updated_by FKs to
+        // 'users' behind, blocking that table's own migration from rolling back.
+        Schema::dropIfExists('courts');
     }
 }

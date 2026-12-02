@@ -50,7 +50,7 @@ class AppealNoticeController extends Controller
 
     public function create($caseId)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->can('RecordCourtNotice:Case'), 403);
 
         $case = CriminalCase::find($caseId);
         abort_if(!$case, 404);
@@ -61,7 +61,7 @@ class AppealNoticeController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->can('RecordCourtNotice:Case'), 403);
 
         $case = CriminalCase::find($request->input('case_id'));
         abort_if(!$case, 404);
@@ -79,8 +79,26 @@ class AppealNoticeController extends Controller
             'registered_by' => auth()->id(),
         ]);
 
+        $this->notifyAg($notice);
+
         return redirect()->route('crime.appeal-notices.show', $notice->id)
             ->with('success', 'Appeal by the accused recorded and brought to the AG.');
+    }
+
+    /** Procedure 15(3): "the law clerk will bring up the appeal to the AG". */
+    private function notifyAg(AppealNotice $notice): void
+    {
+        foreach (User::role('ag')->get() as $ag) {
+            try {
+                $ag->notify(new \App\Notifications\CourtCaseAppealed($notice));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Appeal-lodged notification failed', [
+                    'recipient_id' => $ag->id,
+                    'appeal_notice_id' => $notice->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     public function show($id)
@@ -88,7 +106,7 @@ class AppealNoticeController extends Controller
         $notice = AppealNotice::with(['case.lawyer', 'courtCase', 'registeredBy', 'ag', 'allocatedLawyer', 'allocatedBy'])->find($id);
         abort_if(!$notice, 404);
 
-        $lawyers = User::role('cm.user')->orderBy('name')->pluck('name', 'id');
+        $lawyers = User::role('user')->orderBy('name')->pluck('name', 'id');
 
         return view('oag.crime.appeal_notices.show', compact('notice', 'lawyers'));
     }
@@ -124,7 +142,7 @@ class AppealNoticeController extends Controller
         abort_unless($notice->canAllocate(auth()->user()), 403);
 
         $validated = $request->validate([
-            'allocated_lawyer_id' => ['required', 'exists:users,id', new UserHasRole('cm.user')],
+            'allocated_lawyer_id' => ['required', 'exists:users,id', new UserHasRole('user')],
             'ag_comments' => 'nullable|string|max:5000',
         ]);
 

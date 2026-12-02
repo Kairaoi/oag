@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -10,14 +11,14 @@
         </ol>
     </nav>
 
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">Create Case Review</h1>
+    <h1 class="page-heading mb-4">Create Case Review</h1>
 
-    <form action="{{ route('crime.CaseReview.store') }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.CaseReview.store') }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
 
         <!-- Case Selection -->
         <div class="form-group">
-            <label for="case_id" class="text-white">Case</label>
+            <label for="case_id">Case</label>
             <select class="form-control @error('case_id') is-invalid @enderror" id="case_id" name="case_id" required>
                 <option value="">Select a case</option>
                 <option value="{{ $case->id }}" {{ old('case_id', $case->id) == $case->id ? 'selected' : '' }}>
@@ -33,7 +34,7 @@
 
         <!-- Evidence Status -->
         <div class="form-group">
-            <label for="evidence_status" class="text-white">Evidence Status</label>
+            <label for="evidence_status">Evidence Status</label>
             <select class="form-control @error('evidence_status') is-invalid @enderror" id="evidence_status" name="evidence_status" required>
                 <option value="pending_review" {{ old('evidence_status') == 'pending_review' ? 'selected' : '' }}>Pending Review</option>
                 <option value="sufficient_evidence" {{ old('evidence_status') == 'sufficient_evidence' ? 'selected' : '' }}>Sufficient Evidence</option>
@@ -52,7 +53,7 @@
 
         <!-- Reason for Closure / Return -->
         <div class="form-group" id="reason_for_closure_container" style="display: none;">
-            <label for="reason_for_closure_id" class="text-white" id="reason_for_closure_label">Reason for Closure</label>
+            <label for="reason_for_closure_id" id="reason_for_closure_label">Reason for Closure</label>
             <select class="form-control @error('reason_for_closure_id') is-invalid @enderror" id="reason_for_closure_id" name="reason_for_closure_id">
                 <option value="">Select a reason</option>
                 @foreach($reasonsForClosure as $id => $reason)
@@ -83,7 +84,7 @@
 
         <!-- Dynamic Offences Group (Moved above Review Notes) -->
         <div id="offenceGroupsSection" style="display: none;">
-            <label class="text-white">Offences Charged</label>
+            <label>Offences Charged</label>
             <div id="offenceGroupsContainer">
                 <div class="offence-group row mb-3">
                     <div class="form-group col-md-4">
@@ -102,12 +103,22 @@
                     <div class="form-group col-md-3 d-flex align-items-center">
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="dv_0" name="offences[0][domestic_violence]" value="1">
-                            <label class="form-check-label text-white" for="dv_0">Domestic Violence</label>
+                            <label class="form-check-label" for="dv_0">Domestic Violence</label>
                         </div>
                     </div>
 
                     <div class="form-group col-md-1 d-flex align-items-end">
                         <button type="button" class="btn btn-danger btn-sm remove-offence-group">&times;</button>
+                    </div>
+
+                    <div class="form-group col-md-6">
+                        <label class="small mb-1">Statute/Section Reference</label>
+                        <input type="text" class="form-control" name="offences[0][statute_reference]" placeholder="e.g. section 135 (1) of the Penal Code, Cap 67">
+                    </div>
+
+                    <div class="form-group col-md-6">
+                        <label class="small mb-1">Particular of Offence</label>
+                        <textarea class="form-control" name="offences[0][particulars]" rows="2" placeholder="Who, when, where, how — the factual narrative for this count"></textarea>
                     </div>
                 </div>
             </div>
@@ -121,23 +132,10 @@
             </div>
         </div>
 
-         <!-- Offence Particulars -->
-         <div class="form-group">
-            <label for="offence_particulars" class="text-white">Offence Particulars</label>
-            <textarea class="form-control @error('offence_particulars') is-invalid @enderror" id="offence_particulars" name="offence_particulars" rows="3" required>{{ old('offence_particulars') }}</textarea>
-            @error('offence_particulars')
-                <span class="invalid-feedback" role="alert">
-                    <strong>{{ $message }}</strong>
-                </span>
-            @enderror
-        </div>
-
-        
-
         <!-- Review Date -->
         <div class="form-group">
-            <label for="review_date" class="text-white">Review Date</label>
-            <input type="datetime-local" class="form-control @error('review_date') is-invalid @enderror" id="review_date" name="review_date" value="{{ old('review_date') }}" required>
+            <label for="review_date">Review Date</label>
+            <input type="datetime-local" class="form-control @error('review_date') is-invalid @enderror" id="review_date" name="review_date" value="{{ old('review_date', now()->format('Y-m-d\TH:i')) }}" required>
             @error('review_date')
                 <span class="invalid-feedback" role="alert">
                     <strong>{{ $message }}</strong>
@@ -178,9 +176,9 @@
                 reasonLabel.innerText = status === 'insufficient_evidence' ? 'Reason for Closure' : 'Reason for Return';
             }
 
-            // Only an actual closure (insufficient evidence) stamps a closure
-            // date or asks for a Closure Decision — "returned_to_police" sends
-            // the file back to the lawyer instead of closing the case.
+            // Only an actual closure recommendation (insufficient evidence)
+            // asks for a Closure Decision — this is only finalized once the
+            // AG approves it and Registry records the closure.
             if (status === 'insufficient_evidence') {
                 closureDecisionContainer.style.display = 'block';
                 dateFileClosed.value = new Date().toISOString().slice(0, 16);
@@ -208,7 +206,7 @@
             const clone = original.cloneNode(true);
             const index = nextOffenceRowIndex++;
 
-            clone.querySelectorAll('select, input[type="text"]').forEach(el => el.value = '');
+            clone.querySelectorAll('select, input[type="text"], textarea').forEach(el => el.value = '');
             clone.querySelectorAll('input[type="checkbox"]').forEach(el => el.checked = false);
 
             clone.querySelectorAll('[name]').forEach(el => {

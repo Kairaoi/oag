@@ -124,9 +124,9 @@ class CriminalCaseController extends Controller
     public function create()
     {
         abort_unless(
-            auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseStoreRequest::ROLES),
+            auth()->user()->can('Create:Case'),
             403,
-            'Only criminal case-management staff can register a case.'
+            'Only the Registrar (law clerk) can register a case.'
         );
 
         $islands = $this->islandRepository->pluck();
@@ -432,7 +432,7 @@ public function reject(\App\Http\Requests\Oag\Crime\CriminalCaseRejectRequest $r
 
 public function showReallocationForm($id)
 {
-    abort_unless(auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES), 403);
+    abort_unless(auth()->user()->can('Reallocate:Case'), 403);
     $case = $this->criminalCaseRepository->getById($id);
     $lawyers = $this->userRepository->pluck();
     return view('oag.crime.reallocate', compact('case', 'lawyers'));
@@ -890,7 +890,7 @@ public function showCaseTimeline($id)
  */
 public function showAllocationForm($id)
 {
-    abort_unless(auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES), 403);
+    abort_unless(auth()->user()->can('Allocate:Case'), 403);
     // Attempt to find the criminal case
     $criminalCase = $this->criminalCaseRepository->getById($id);
     

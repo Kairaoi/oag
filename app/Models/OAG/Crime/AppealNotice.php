@@ -76,12 +76,12 @@ class AppealNotice extends Model
     /** The AG allocates directly or sends to the DPP; the DPP allocates. */
     public function canAllocate(User $user): bool
     {
-        return ($this->status === self::STATUS_WITH_AG && $user->hasRole('cm.ag'))
-            || ($this->status === self::STATUS_WITH_DPP && $user->hasRole('cm.admin'));
+        return ($this->status === self::STATUS_WITH_AG && $user->can('DecideAppealGrounds:Case'))
+            || ($this->status === self::STATUS_WITH_DPP && $user->can('Allocate:Case'));
     }
 
     public function canSendToDpp(User $user): bool
     {
-        return $this->status === self::STATUS_WITH_AG && $user->hasRole('cm.ag');
+        return $this->status === self::STATUS_WITH_AG && $user->can('DecideAppealGrounds:Case');
     }
 }

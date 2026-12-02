@@ -301,7 +301,7 @@ function getCrimeBreadcrumbs($routeName, $parameters = [])
         case 'incident':
             $breadcrumbs[] = [
                 'name' => 'Incidents',
-                'url' => route('crime.incident.index'),
+                'url' => null,
                 'active' => isset($routeParts[1]) ? false : true
             ];
             break;

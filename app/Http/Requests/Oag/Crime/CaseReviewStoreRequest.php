@@ -13,7 +13,7 @@ class CaseReviewStoreRequest extends FormRequest
 
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.user'), 403);
+        abort_unless($this->user()->hasRole('user'), 403);
 
         $case = app(CriminalCaseRepository::class)->getById($this->input('case_id'));
 
@@ -45,7 +45,11 @@ class CaseReviewStoreRequest extends FormRequest
             'offences.*.offence_name' => 'required_with:offences.*.category_id|nullable|string|max:255',
             'offences.*.category_id' => 'required_with:offences.*.offence_name|nullable|exists:offence_categories,id',
             'offences.*.domestic_violence' => 'nullable|boolean',
-            'offence_particulars' => 'required_if:evidence_status,sufficient_evidence|nullable|string',
+            // Per-count statute and particulars for the charge document.
+            'offences.*.statute_reference' => 'nullable|string|max:255',
+            'offences.*.particulars' => 'nullable|string',
+            // Superseded by the per-count particulars above (charge document).
+            'offence_particulars' => 'nullable|string',
             // The lawyer's recommendation is part of the review (procedure 5,
             // 11, 12); "Submit to DPP" then sends it with the brief and charge.
             'recommendation' => \App\Support\DppSubmission::recommendationRule($this->input('evidence_status')),

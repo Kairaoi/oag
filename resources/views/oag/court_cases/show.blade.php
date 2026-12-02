@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -12,7 +13,7 @@
     </nav>
 
     <!-- Heading -->
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
+    <h2 class="page-heading mb-4">
         Court Hearing Details
     </h2>
 
@@ -99,7 +100,7 @@
                         @php $recorder = \App\Models\User::find($courtCase->judgment_copies_recorded_by); @endphp
                         @if ($recorder) ({{ $recorder->name }}) @endif.
                     </p>
-                @elseif (auth()->user()->hasRole('cm.registrar'))
+                @elseif (auth()->user()->can('RecordCourtNotice:Case'))
                     <p class="text-muted">Copy the judgment for the AG and the law librarian, then record it here.</p>
                     <form method="POST" action="{{ route('crime.court-cases.judgment-copies', $courtCase->id) }}" class="row g-2 align-items-end">
                         @csrf
@@ -142,7 +143,7 @@
                 <a href="{{ route('crime.appeal-assessments.show', $appealAssessment->id) }}" class="btn btn-primary">View assessment</a>
             @elseif (! $courtCase->judgment_delivered_date)
                 <p class="text-muted mb-0">Once the judgment is delivered, the AG can advise an appeal if the case was lost.</p>
-            @elseif (auth()->user()->hasRole('cm.ag') && in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true))
+            @elseif (auth()->user()->can('DecideAppealGrounds:Case') && in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true))
                 {{-- Procedure 16(1): the AG advises the DPP to lodge an appeal on a lost case. --}}
                 <p class="text-muted">The case was lost. If there are grounds, advise the DPP to lodge an appeal; the DPP passes the file to the assigned lawyer.</p>
                 <a href="{{ route('crime.appeal-assessments.advise', $courtCase->id) }}" class="btn btn-primary"><i class="fas fa-balance-scale me-1"></i>Advise appeal</a>

@@ -1,14 +1,15 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <nav aria-label="breadcrumb">
         {{ Breadcrumbs::render() }}
     </nav>
 
-    <h2 class="text-center mb-4">Appeal Cases</h2>
+    <h2 class="page-heading mb-4">Appeal Cases</h2>
 
-    <div class="table-responsive shadow-lg rounded-3">
+    <div class="table-responsive shadow-lg rounded-3 page-card">
         <table class="table table-striped table-hover" id="appeal-details-table">
             <thead class="thead-dark">
                 <tr>

@@ -42,8 +42,8 @@ $(document).ready(function () {
         destroy: @json(route('crime.ag-reviews.destroy', ':id')),
     };
     // Mirror AgReview::canRecordDecision() / canDppAct() / canBeDeletedBy().
-    const isAg = {{ auth()->user()->hasRole('cm.ag') ? 'true' : 'false' }};
-    const isDpp = {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }};
+    const isAg = {{ auth()->user()->can('DecideAgReview:Case') ? 'true' : 'false' }};
+    const isDpp = {{ auth()->user()->can('Review:Case') ? 'true' : 'false' }};
     const stages = @json(\App\Models\OAG\Crime\AgReview::STATUSES);
     const recommendations = @json(\App\Models\OAG\Crime\AgReview::RECOMMENDATIONS);
     const stageBadges = { pending_dpp: 'bg-info', pending_ag: 'bg-warning text-dark', returned_by_ag: 'bg-danger', returned: 'bg-secondary', approved: 'bg-success' };

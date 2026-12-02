@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
 use App\Repositories\Oag\Crime\CourtCaseRepository;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
+use App\Repositories\Oag\Crime\RegistryDispatchRepository;
 use App\Repositories\Oag\Crime\UserRepository;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -18,15 +19,18 @@ class CourtCaseController extends Controller
     protected $courtCaseRepository;
     protected $criminalCaseRepository;
     protected $userRepository;
+    protected $registryDispatchRepository;
 
     public function __construct(
         CourtCaseRepository $courtCaseRepository,
         CriminalCaseRepository $criminalCaseRepository,
-        UserRepository $userRepository
+        UserRepository $userRepository,
+        RegistryDispatchRepository $registryDispatchRepository
     ) {
         $this->courtCaseRepository = $courtCaseRepository;
         $this->criminalCaseRepository = $criminalCaseRepository;
         $this->userRepository = $userRepository;
+        $this->registryDispatchRepository = $registryDispatchRepository;
     }
 
     public function index()
@@ -43,13 +47,19 @@ class CourtCaseController extends Controller
 
     public function create($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.user'), 403);
+        abort_unless(auth()->user()->can('RecordCourtCase:Case'), 403);
 
         $case = $this->criminalCaseRepository->getById($id);
         abort_if(!$case, 404);
         $this->assertCaseIsDispatched($case);
 
-        return view('oag.court_cases.create', compact('case'));
+        // Charge File Dated is the same date the Law Clerk filed the signed
+        // charge in Court — default it from that record instead of asking
+        // the lawyer to re-enter a fact already on file.
+        $dispatch = $this->registryDispatchRepository->getByCaseId($case->id)->first();
+        $chargeFileDated = $dispatch?->date_dispatched;
+
+        return view('oag.court_cases.create', compact('case', 'chargeFileDated'));
     }
 
     public function store(\App\Http\Requests\Oag\Crime\CourtCaseStoreRequest $request)
@@ -58,6 +68,15 @@ class CourtCaseController extends Controller
         abort_if(!$case, 404);
 
         $data = $request->validated();
+
+        // charge_file_dated is read-only on the form for a reason — it must
+        // equal the date the Law Clerk actually filed the charge in Court,
+        // so it's set here from that record rather than trusted from the
+        // request (a readonly field is still just a client-side hint).
+        $dispatch = $this->registryDispatchRepository->getByCaseId($case->id)->first();
+        if ($dispatch) {
+            $data['charge_file_dated'] = $dispatch->date_dispatched;
+        }
 
         $data['created_by'] = auth()->id();
         $data['updated_by'] = null;
@@ -100,8 +119,6 @@ class CourtCaseController extends Controller
 
     public function update(\App\Http\Requests\Oag\Crime\CourtCaseUpdateRequest $request, $id)
     {
-        $courtCase = $this->courtCaseRepository->getById($id);
-
         $data = $request->validated();
 
         $data['updated_by'] = auth()->id();

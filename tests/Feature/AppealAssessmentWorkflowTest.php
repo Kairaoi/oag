@@ -6,7 +6,7 @@ use App\Models\OAG\Crime\AppealAssessment;
 use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -15,7 +15,7 @@ use Tests\TestCase;
 
 class AppealAssessmentWorkflowTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private User $lawyer;
     private User $otherLawyer;
@@ -26,15 +26,13 @@ class AppealAssessmentWorkflowTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->lawyer = User::factory()->create()->assignRole('cm.user');
-        $this->otherLawyer = User::factory()->create()->assignRole('cm.user');
-        $this->hod = User::factory()->create()->assignRole('cm.admin');
-        $this->ag = User::factory()->create()->assignRole('cm.ag');
+        $this->lawyer = User::factory()->create()->assignRole('user');
+        $this->otherLawyer = User::factory()->create()->assignRole('user');
+        $this->hod = User::factory()->create()->assignRole('dpp');
+        $this->ag = User::factory()->create()->assignRole('ag');
     }
 
     private function makeCourtCase(bool $judgmentIssued = true): CourtCase

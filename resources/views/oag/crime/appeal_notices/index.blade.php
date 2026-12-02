@@ -37,7 +37,7 @@ $(document).ready(function () {
     const showUrl = @json(route('crime.appeal-notices.show', ':id'));
     const badges = { with_ag: 'bg-warning text-dark', with_dpp: 'bg-info', allocated: 'bg-success' };
     // The AG acts on "with_ag", the DPP on "with_dpp" (AppealNotice::canAllocate()).
-    const actsOn = {{ auth()->user()->hasRole('cm.ag') ? "'with_ag'" : (auth()->user()->hasRole('cm.admin') ? "'with_dpp'" : 'null') }};
+    const actsOn = {{ auth()->user()->hasRole('ag') ? "'with_ag'" : (auth()->user()->hasRole('dpp') ? "'with_dpp'" : 'null') }};
 
     $('#appeal-notice-table').DataTable({
         processing: true,

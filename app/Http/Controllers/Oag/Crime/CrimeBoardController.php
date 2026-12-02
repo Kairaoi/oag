@@ -17,8 +17,8 @@ use Illuminate\Support\Collection;
  * the signed-in user at their step, and a working quick search.
  *
  * Case rows come from CriminalCaseRepository::getForDataTable(), so the
- * same visibility rule applies as on the case list (a lawyer without
- * cm.admin sees only unassigned + own cases) and the same derived status.
+ * same visibility rule applies as on the case list (a lawyer who is not
+ * also DPP/super_admin sees only unassigned + own cases) and the same derived status.
  */
 class CrimeBoardController extends Controller
 {
@@ -63,8 +63,8 @@ class CrimeBoardController extends Controller
             'outcomeCounts' => $outcomeCounts,
             'recent' => $recent,
             'attention' => $this->attentionFor($user, $rows),
-            'lawyerCount' => User::role('cm.user')->count(),
-            'scopedToOwn' => $user->hasRole('cm.user') && ! $user->hasRole('cm.admin'),
+            'lawyerCount' => User::role('user')->count(),
+            'scopedToOwn' => $user->hasRole('user') && ! $user->hasAnyRole(['dpp', 'super_admin']),
             'search' => $this->search(trim((string) $request->query('q')), $rows),
             'q' => trim((string) $request->query('q')),
         ]);
@@ -84,12 +84,12 @@ class CrimeBoardController extends Controller
             }
         };
 
-        if ($user->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES)) {
+        if ($user->can('Allocate:Case')) {
             $add('Cases to allocate to a lawyer', $rows->where('case_status', 'Pending Allocation')->count(), $stageUrl('allocation'), 'fa-inbox');
             $add('Rejected cases to reallocate', $rows->where('case_status', 'Rejected')->count(), $stageUrl('rejected'), 'fa-exchange-alt');
         }
 
-        if ($user->hasRole('cm.admin')) {
+        if ($user->can('Review:Case')) {
             // Procedure 5-9: the DPP reviews submissions and passes AG returns back to the lawyer.
             $add('Submissions to review (brief and charge)', $rows->where('case_status', 'With DPP')->count(), $stageUrl('dpp'), 'fa-user-tie');
             $add('Returned by the AG — send back to the lawyer', $rows->where('case_status', 'Returned by AG')->count(), $stageUrl('dpp'), 'fa-undo');
@@ -100,7 +100,7 @@ class CrimeBoardController extends Controller
             $add('Finished matters ready to close', $rows->where('can_close', true)->count(), route('crime.criminalCase.index'), 'fa-lock');
         }
 
-        if ($user->hasRole('cm.user')) {
+        if ($user->hasRole('user')) {
             $mine = $rows->filter(fn ($r) => (int) $r->lawyer_id === (int) $user->id);
             $add('Cases allocated to you to accept or reject', $mine->where('case_status', 'Allocated')->count(), $stageUrl('acceptance'), 'fa-user-check');
             $add('Accepted cases awaiting your case review', $mine->where('case_status', 'Under Review')->count(), $stageUrl('review'), 'fa-clipboard-list');
@@ -114,14 +114,14 @@ class CrimeBoardController extends Controller
             $add('Appeals advised by the AG — lodge the appeal', $mine->filter(fn ($r) => $r->confirmed_grounds_count > 0 && $r->appeal_count == 0)->count(), route('crime.criminalCase.index'), 'fa-balance-scale');
         }
 
-        if ($user->hasRole('cm.ag')) {
+        if ($user->can('DecideAgReview:Case')) {
             $add('Cases submitted for your approval', $rows->where('case_status', 'Submitted to AG')->count(), route('crime.ag-reviews.index'), 'fa-stamp');
             // Procedure 16(1): lost cases on which the AG may advise an appeal.
             $add('Lost cases — consider advising an appeal', $rows->filter(fn ($r) => $r->case_status === 'Judgment — Lost' && !$r->latest_assessment_id)->count(), route('crime.boards.index', ['outcome' => 'lost']), 'fa-balance-scale');
             $add('Appeals by the accused to allocate or send to the DPP', \App\Models\OAG\Crime\AppealNotice::where('status', 'with_ag')->count(), route('crime.appeal-notices.index'), 'fa-file-import');
         }
 
-        if ($user->hasRole('cm.registrar')) {
+        if ($user->can('FileCourtCase:Case')) {
             $add('AG-approved cases to dispatch to the High Court Registry', $rows->where('case_status', 'AG Approved')->count(), $stageUrl('registry'), 'fa-paper-plane');
             $add('AG-approved files to return to the Police', $rows->where('case_status', 'Approved — Return to Police')->count(), $stageUrl('registry'), 'fa-undo-alt');
             // Procedure 15(1)-(2).

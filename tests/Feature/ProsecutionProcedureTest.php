@@ -7,7 +7,7 @@ use App\Models\OAG\Crime\CriminalCase;
 use App\Models\OAG\Crime\PoliceReturn;
 use App\Models\User;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -21,7 +21,7 @@ use Tests\TestCase;
  */
 class ProsecutionProcedureTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private User $lawyer;
     private User $dpp;
@@ -33,15 +33,13 @@ class ProsecutionProcedureTest extends TestCase
         parent::setUp();
         Storage::fake('local');
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->lawyer = User::factory()->create()->assignRole('cm.user');
-        $this->dpp = User::factory()->create()->assignRole('cm.admin');
-        $this->ag = User::factory()->create()->assignRole('cm.ag');
-        $this->registrar = User::factory()->create()->assignRole('cm.registrar');
+        $this->lawyer = User::factory()->create()->assignRole('user');
+        $this->dpp = User::factory()->create()->assignRole('dpp');
+        $this->ag = User::factory()->create()->assignRole('ag');
+        $this->registrar = User::factory()->create()->assignRole('registrar');
     }
 
     private function reviewedCase(string $evidence, ?string $recommendation = null): CriminalCase

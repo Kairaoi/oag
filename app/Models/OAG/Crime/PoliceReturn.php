@@ -33,6 +33,16 @@ class PoliceReturn extends Model
         'judgment_won' => 'Case won - file returned after judgment',
     ];
 
+    /** The permission each kind of return needs (all held by the Registrar). */
+    public const PERMISSION_BY_REASON = [
+        'further_investigation' => 'RecordClosure:Case',
+        'closure' => 'RecordClosure:Case',
+        'magistrates_police' => 'ReturnMagistratesReferral:Case',
+        'judgment_won' => 'RecordCourtCaseClosure:Case',
+    ];
+
+    public const PERMISSIONS = ['RecordClosure:Case', 'ReturnMagistratesReferral:Case', 'RecordCourtCaseClosure:Case'];
+
     public function case()
     {
         return $this->belongsTo(CriminalCase::class, 'case_id');

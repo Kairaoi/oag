@@ -22,8 +22,8 @@ return [
 
     'super_admin' => [
         'enabled' => true,
-        'name' => 'cm.sysadmin',
-        // true = cm.sysadmin passes every Gate/policy check (Gate::before), so the
+        'name' => 'super_admin',
+        // true = super_admin passes every Gate/policy check (Gate::before), so the
         // system admin can see and use Users/Roles/Permissions without first
         // being granted each individual Shield permission.
         'define_via_gate' => true,

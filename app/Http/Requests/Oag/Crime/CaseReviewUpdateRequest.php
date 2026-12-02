@@ -10,25 +10,25 @@ class CaseReviewUpdateRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        // Reallocation is an admin-level action everywhere else in the app
+        // Reallocation is a DPP action everywhere else in the app
         // (CriminalCaseController::allocateLawyer/reallocateCase both require
-        // cm.admin) — enforced here too, before any side effects, so a
+        // Allocate:Case / Reallocate:Case) — enforced here too, before any side effects, so a
         // lawyer can't use this form to move a case to themselves or
         // someone else without approval. Every other action_type is
         // unrestricted here today, matching the original controller.
         if ($this->input('action_type') === 'reallocate') {
-            abort_unless($this->user()->hasAnyRole(CriminalCaseAllocateRequest::ROLES), 403, 'Only the DPP or Deputy DPP can reallocate a case.');
+            abort_unless($this->user()->can('Reallocate:Case'), 403, 'Only the DPP can reallocate a case.');
 
             return true;
         }
 
         // Reviewing is the assigned lawyer's work, and only while the file
         // is not with the DPP/AG or approved (it can be revised after a return).
-        abort_unless($this->user()->hasRole('cm.user'), 403, 'Only the assigned lawyer can change the case review.');
+        abort_unless($this->user()->hasRole('user'), 403, 'Only the assigned lawyer can change the case review.');
         $review = \App\Models\OAG\Crime\CaseReview::find($this->route('CaseReview'));
         $case = $review ? \App\Models\OAG\Crime\CriminalCase::find($review->case_id) : null;
         if ($case) {
-            abort_unless($case->lawyer_id === null || (int) $case->lawyer_id === (int) $this->user()->id || $this->user()->hasRole('cm.admin'), 403, 'Only the assigned lawyer can change the case review.');
+            abort_unless($case->lawyer_id === null || (int) $case->lawyer_id === (int) $this->user()->id || $this->user()->hasAnyRole(['dpp', 'super_admin']), 403, 'Only the assigned lawyer can change the case review.');
             abort_if(\App\Support\DppSubmission::isLocked($case->id), 403, 'The file is with the DPP or AG (or approved); the review can be revised only after it is returned.');
         }
 
@@ -51,8 +51,11 @@ class CaseReviewUpdateRequest extends FormRequest
             'offences.*.offence_name' => 'required_with:offences.*.category_id|nullable|string|max:255',
             'offences.*.category_id' => 'required_with:offences.*.offence_name|nullable|exists:offence_categories,id',
             'offences.*.domestic_violence' => 'nullable|boolean',
+            // Per-count statute and particulars for the charge document.
+            'offences.*.statute_reference' => 'nullable|string|max:255',
+            'offences.*.particulars' => 'nullable|string',
             'action_type' => 'nullable|in:review,reallocate,update_court_info',
-            'new_lawyer_id' => ['required_if:action_type,reallocate', 'nullable', 'exists:users,id', new \App\Rules\UserHasRole('cm.user')],
+            'new_lawyer_id' => ['required_if:action_type,reallocate', 'nullable', 'exists:users,id', new \App\Rules\UserHasRole('user')],
             'reallocation_reason' => 'required_if:action_type,reallocate|nullable|string',
             'recommendation' => \App\Support\DppSubmission::recommendationRule(
                 $this->input('evidence_status'),

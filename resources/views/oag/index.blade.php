@@ -149,7 +149,6 @@
         <li class="nav-item"><a class="nav-link" href="{{ route('crime.criminalCase.index') }}"><i class="fas fa-briefcase me-1"></i>All Cases</a></li>
         <li class="nav-item"><a class="nav-link" href="{{ route('crime.accused.index') }}"><i class="fas fa-user-shield me-1"></i>Accused</a></li>
         <li class="nav-item"><a class="nav-link" href="{{ route('crime.victim.index') }}"><i class="fas fa-user-injured me-1"></i>Victims</a></li>
-        <li class="nav-item"><a class="nav-link" href="{{ route('crime.incident.index') }}"><i class="fas fa-exclamation-triangle me-1"></i>Incidents</a></li>
         <li class="nav-item"><a class="nav-link" href="{{ route('crime.reports.index') }}"><i class="fas fa-chart-bar me-1"></i>Reports</a></li>
         <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-book me-1"></i>References</a>
@@ -221,7 +220,7 @@
                                             <td><span class="badge stage-badge stage-{{ $st['color'] }}">{{ $row->case_status }}</span></td>
                                             <td class="pe-3 text-end">
                                                 @if ($row->status === 'rejected')
-                                                    @hasanyrole('cm.admin|cm.allocator')
+                                                    @hasanyrole('dpp|super_admin')
                                                         <a href="{{ route('crime.criminalCase.showReallocationForm', $row->id) }}" class="btn btn-sm btn-outline-danger">Reallocate</a>
                                                     @endhasanyrole
                                                 @else
@@ -267,22 +266,22 @@
                 <div class="card-header">Quick actions</div>
                 <div class="card-body">
                     <div class="row g-2">
-                        @hasanyrole('cm.registrar')
+                        @hasanyrole('registrar')
                             <div class="col-6">
                                 <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-plus-circle"></i>Register case</a>
                             </div>
                         @endhasanyrole
-                        @hasanyrole('cm.ag|cm.admin')
+                        @hasanyrole('ag|dpp|super_admin')
                             <div class="col-6">
                                 <a href="{{ route('crime.ag-reviews.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-stamp"></i>DPP &amp; AG submissions</a>
                             </div>
                         @endhasanyrole
-                        @role('cm.registrar')
+                        @role('registrar')
                             <div class="col-6">
                                 <a href="{{ route('crime.registry-dispatches.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-paper-plane"></i>Dispatches</a>
                             </div>
                         @endrole
-                        @hasanyrole('cm.registrar|cm.ag|cm.admin')
+                        @hasanyrole('registrar|ag|dpp|super_admin')
                             <div class="col-6">
                                 <a href="{{ route('crime.police-returns.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-undo-alt"></i>Returned to Police</a>
                             </div>
@@ -290,7 +289,7 @@
                                 <a href="{{ route('crime.appeal-notices.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-file-import"></i>Appeals by accused</a>
                             </div>
                         @endhasanyrole
-                        @hasanyrole('cm.user|cm.admin')
+                        @hasanyrole('user|dpp|super_admin')
                             <div class="col-6">
                                 <a href="{{ route('crime.court-hearings.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-calendar-alt"></i>Court hearings</a>
                             </div>

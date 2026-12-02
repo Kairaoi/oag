@@ -56,7 +56,7 @@ class PoliceReturnController extends Controller
 
     public function create($caseId)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->canAny(PoliceReturn::PERMISSIONS), 403);
 
         $case = CriminalCase::find($caseId);
         abort_if(!$case, 404);
@@ -67,7 +67,7 @@ class PoliceReturnController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->canAny(PoliceReturn::PERMISSIONS), 403);
 
         $validated = $request->validate([
             'case_id' => 'required|exists:cases,id',
@@ -78,6 +78,7 @@ class PoliceReturnController extends Controller
 
         $case = CriminalCase::findOrFail($validated['case_id']);
         ['agReview' => $agReview, 'courtCase' => $courtCase, 'reason' => $reason] = $this->assertReadyForReturn($case);
+        abort_unless(auth()->user()->can(PoliceReturn::PERMISSION_BY_REASON[$reason] ?? 'RecordClosure:Case'), 403);
 
         DB::transaction(function () use ($validated, $case, $agReview, $courtCase, $reason) {
             PoliceReturn::create([

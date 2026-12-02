@@ -48,7 +48,7 @@ class AppealDetailController extends Controller
 
     public function create($id = null)
     {
-        abort_unless(auth()->user()->hasRole('cm.user'), 403);
+        abort_unless(auth()->user()->hasRole('user'), 403);
 
         if ($id) {
             $originalCase = $this->criminalCaseRepository->getById($id);

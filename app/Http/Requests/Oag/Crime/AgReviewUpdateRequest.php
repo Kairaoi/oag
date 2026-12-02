@@ -11,7 +11,7 @@ class AgReviewUpdateRequest extends FormRequest
 
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.ag'), 403);
+        abort_unless($this->user()->can('DecideAgReview:Case'), 403);
 
         $this->agReview = AgReview::find($this->route('ag_review'));
         abort_if($this->agReview && !$this->agReview->isPending(), 403, 'This file is not waiting for the AG\'s decision.');

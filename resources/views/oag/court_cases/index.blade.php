@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -10,23 +11,20 @@
             <li class="breadcrumb-item active" aria-current="page">DataTable</li>
         </ol>
     </nav>
-    
+
     <!-- Heading -->
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
-        Court Hearings DataTable
+    <h2 class="page-heading mb-4">
+        Court Cases
     </h2>
-    
-    <!-- Create New Court Hearing Button -->
-    <div class="text-center mb-3">
-        <a href="{{ route('crime.court-cases.create') }}" class="btn btn-lg px-5" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s;">
-            Create New Court Hearing
-        </a>
-    </div>
-    
+
+    <!-- Court Cases are always created in the context of a specific,
+         charge-filed criminal case — via that case's Workflow dropdown on
+         the Criminal Cases list — not from an unscoped entry point here. -->
+
     <!-- DataTables Table -->
-    <div class="table-responsive shadow-lg rounded-3 overflow-hidden" style="background: linear-gradient(145deg, #f1f1f1, #ffffff); border: 2px solid #007bff; border-radius: 20px;">
-        <table class="table table-striped table-hover" id="court-hearing-table" style="border-collapse: separate; border-spacing: 0; border-radius: 20px; overflow: hidden;">
-            <thead class="thead-dark" style="background: #343a40; color: #f8f9fa; text-transform: uppercase; letter-spacing: 1px;">
+    <div class="table-responsive shadow-lg rounded-3 page-card">
+        <table class="table table-striped table-hover" id="court-hearing-table">
+            <thead class="thead-dark">
                 <tr>
                     <th>ID</th>
                     <th>Case Name</th>
@@ -67,6 +65,28 @@
 $(document).ready(function() {
     if ($.fn.DataTable.isDataTable('#court-hearing-table')) {
         $('#court-hearing-table').DataTable().clear().destroy();
+    }
+
+    // The table sits inside a scrollable, overflow-clipped .table-responsive
+    // container, which cuts off the Actions dropdown-menu whenever Bootstrap
+    // positions it with the default "absolute" Popper strategy. Rendering it
+    // with "fixed" strategy instead positions it relative to the viewport,
+    // so it floats freely above the table regardless of the container's
+    // overflow/scroll clipping.
+    function initDropdowns() {
+        document.querySelectorAll('#court-hearing-table [data-bs-toggle="dropdown"]').forEach(function (toggleEl) {
+            const existing = bootstrap.Dropdown.getInstance(toggleEl);
+            if (existing) {
+                existing.dispose();
+            }
+
+            new bootstrap.Dropdown(toggleEl, {
+                popperConfig: (defaultBsPopperConfig) => ({
+                    ...defaultBsPopperConfig,
+                    strategy: 'fixed',
+                }),
+            });
+        });
     }
 
     $('#court-hearing-table').DataTable({
@@ -137,7 +157,10 @@ $(document).ready(function() {
                     columns: [0, 1, 2, 3, 4]
                 }
             }
-        ]
+        ],
+        drawCallback: function() {
+            initDropdowns();
+        }
     });
 });
 </script>

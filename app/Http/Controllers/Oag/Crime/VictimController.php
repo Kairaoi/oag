@@ -127,6 +127,10 @@ class VictimController extends Controller
  */
 public function store(Request $request)
 {
+    // Part of the case-registration intake wizard — Registrar-only, same
+    // gate as creating the case itself.
+    abort_unless(auth()->user()->can('Create:Case'), 403);
+
     $data = $request->validate([
         'case_id' => 'required|exists:cases,id',
         'first_name' => 'required|string|max:255',
@@ -135,12 +139,16 @@ public function store(Request $request)
         'contact' => 'nullable|string',
         'phone' => 'nullable|string',
         'gender' => 'required|in:Male,Female,Other',
-        'age' => 'required|string|max:10',
         'date_of_birth' => 'required|date',
         'island_id' => 'required|exists:islands,id',
-        'age_group' => 'nullable|in:Under 13,Under 15,Under 18,Above 18',
     ]);
-    
+
+
+    // Age and age_group are derived from date_of_birth rather than typed
+    // in — age changes every birthday, so a manually-entered value (and a
+    // manually-picked bracket) inevitably drifts out of sync with the
+    // actual date of birth.
+    [$data['age'], $data['age_group']] = $this->deriveAgeFields($data['date_of_birth']);
 
     // Add additional fields
     $data['created_by'] = auth()->id();
@@ -240,15 +248,17 @@ public function store(Request $request)
         
         $data = $request->validate([
             'case_id' => 'required|exists:cases,id',
-            'lawyer_id' => ['required', 'exists:users,id', new \App\Rules\UserHasRole('cm.user')],
+            'lawyer_id' => ['required', 'exists:users,id', new \App\Rules\UserHasRole('user')],
             'island_id' => 'required|exists:islands,id',
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
             'victim_particulars' => 'required|string',
             'gender' => 'required|in:Male,Female,Other',
             'date_of_birth' => 'required|date',
-            'age_group' => 'required|in:Under 13,Under 15,Under 18,Above 18',
         ]);
+
+        // Keep age/age_group in sync in case date_of_birth was changed.
+        [$data['age'], $data['age_group']] = $this->deriveAgeFields($data['date_of_birth']);
 
         $data['updated_by'] = auth()->id();
 
@@ -261,6 +271,28 @@ public function store(Request $request)
 
         return redirect()->route('crime.victim.index')
             ->with('success', 'Victim updated successfully.');
+    }
+
+    /**
+     * Derive [age, age_group] from a date of birth — age_group brackets are
+     * checked in ascending order so the narrowest threshold a person's age
+     * satisfies wins (e.g. a 10-year-old is "Under 13", not "Under 15").
+     *
+     * @param string $dateOfBirth
+     * @return array{0: string, 1: string}
+     */
+    private function deriveAgeFields(string $dateOfBirth): array
+    {
+        $age = \Carbon\Carbon::parse($dateOfBirth)->age;
+
+        $ageGroup = match (true) {
+            $age < 13 => 'Under 13',
+            $age < 15 => 'Under 15',
+            $age < 18 => 'Under 18',
+            default => 'Above 18',
+        };
+
+        return [(string) $age, $ageGroup];
     }
 
     /**

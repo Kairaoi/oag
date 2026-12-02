@@ -15,7 +15,7 @@
             <h1 class="h3 mb-1">Criminal Cases</h1>
             <p class="text-muted mb-0">Every criminal case file, its current stage, and the next step for you.</p>
         </div>
-        @hasanyrole('cm.registrar')
+        @hasanyrole('registrar')
             <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-primary">
                 <i class="fas fa-plus me-1"></i> Register Case
             </a>
@@ -122,25 +122,25 @@
 
 <script>
     const userRoles = {
-        canCaseReview: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canCourtCase: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canReallocate: {{ auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES) ? 'true' : 'false' }},
-        canAppeal: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canallocate: {{ auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES) ? 'true' : 'false' }},
-        canSubmitToAg: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canDispatch: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
+        canCaseReview: {{ auth()->user()->hasRole('user') ? 'true' : 'false' }},
+        canCourtCase: {{ auth()->user()->can('RecordCourtCase:Case') ? 'true' : 'false' }},
+        canReallocate: {{ auth()->user()->can('Reallocate:Case') ? 'true' : 'false' }},
+        canAppeal: {{ auth()->user()->hasRole('user') ? 'true' : 'false' }},
+        canallocate: {{ auth()->user()->can('Allocate:Case') ? 'true' : 'false' }},
+        canSubmitToAg: {{ auth()->user()->hasRole('user') ? 'true' : 'false' }},
+        canDispatch: {{ auth()->user()->can('FileCourtCase:Case') ? 'true' : 'false' }},
         // Procedure 5-12: DPP reviews submissions, AG decides, Registry returns files to Police.
-        canDppReview: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
-        canAgDecide: {{ auth()->user()->hasRole('cm.ag') ? 'true' : 'false' }},
-        canCloseCase: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
+        canDppReview: {{ auth()->user()->can('Review:Case') ? 'true' : 'false' }},
+        canAgDecide: {{ auth()->user()->can('DecideAgReview:Case') ? 'true' : 'false' }},
+        canCloseCase: {{ auth()->user()->can('Close:Case') ? 'true' : 'false' }},
         // Mirrors CriminalCase::canBeEditedBy(). Lawyers only ever get
         // unassigned/own rows (see CriminalCaseRepository), so a role check
         // is enough for them; the Registrar is limited by status per row.
-        canEditAnyCase: {{ auth()->user()->hasAnyRole(['cm.admin', 'cm.user']) ? 'true' : 'false' }},
-        canEditBeforeAcceptance: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
+        canEditAnyCase: {{ auth()->user()->hasAnyRole(['dpp', 'super_admin', 'user']) ? 'true' : 'false' }},
+        canEditBeforeAcceptance: {{ auth()->user()->can('Create:Case') ? 'true' : 'false' }},
         registrarEditableStatuses: @json(\App\Models\OAG\Crime\CriminalCase::REGISTRAR_EDITABLE_STATUSES),
         canDeleteCase: {{ \App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()) ? 'true' : 'false' }},
-        canViewRelatedRecords: {{ (auth()->user()->hasRole('cm.user') || auth()->user()->hasRole('cm.admin')) ? 'true' : 'false' }},
+        canViewRelatedRecords: {{ auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']) ? 'true' : 'false' }},
     };
 
     // Define route URLs for cleaner code
@@ -259,7 +259,7 @@ $(document).ready(function () {
                         'Dispatched': 'bg-primary',
                     };
                     let html = `<span class="badge status-badge ${badgeClasses[caseStatus] || 'bg-secondary'}">${caseStatus}</span>`;
-                    @if (auth()->user()->hasRole('cm.user'))
+                    @if (auth()->user()->hasRole('user'))
                         if (row.status === 'allocated' || row.status === 'reallocated') {
                             html += `
                                 <div class="d-flex gap-2 mt-2 accept-reject">

@@ -157,10 +157,10 @@ class AgReview extends Model
      */
     public function canRecordDecision(User $user): bool
     {
-        return $this->isPending() && $user->hasRole('cm.ag');
+        return $this->isPending() && $user->can('DecideAgReview:Case');
     }
 
-    /** The DPP (cm.admin) reviews new submissions and AG returns. */
+    /** The DPP (Review:Case) reviews new submissions and AG returns. */
     public function awaitsDpp(): bool
     {
         return in_array($this->stage(), [self::STATUS_PENDING_DPP, self::STATUS_RETURNED_BY_AG], true);
@@ -168,7 +168,7 @@ class AgReview extends Model
 
     public function canDppAct(User $user): bool
     {
-        return $this->awaitsDpp() && $user->hasRole('cm.admin');
+        return $this->awaitsDpp() && $user->can('Review:Case');
     }
 
     /**
@@ -179,7 +179,7 @@ class AgReview extends Model
     public function canBeDeletedBy(User $user): bool
     {
         return in_array($this->stage(), [self::STATUS_PENDING_DPP, self::STATUS_PENDING_AG], true)
-            && $user->hasRole('cm.admin');
+            && $user->can('Review:Case');
     }
 
     public function documents()

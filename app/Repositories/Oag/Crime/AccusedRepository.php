@@ -6,6 +6,7 @@ use App\Models\OAG\Crime\Accused;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Collection;
 use App\Repositories\CustomBaseRepository;
+use Illuminate\Support\Facades\DB;
 
 class AccusedRepository extends CustomBaseRepository
 {
@@ -66,13 +67,24 @@ class AccusedRepository extends CustomBaseRepository
      */
     public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $trashed = false): Collection
 {
+    // Offences Charged are recorded per case (case_offence, with a category
+    // chosen for that case — see CaseReviewController::buildOffenceSyncData()),
+    // not per accused — accused_offence is a leftover from the old
+    // per-accused offence design and is never populated any more, which is
+    // why these columns always came back blank. Pull them via the accused's
+    // case instead, aggregating in case a case has more than one offence.
     $dataTableQuery = $this->getModelInstance()->newQuery()
-        ->leftJoin('accused_offence', 'accused.id', '=', 'accused_offence.accused_id')
-        ->leftJoin('offences', 'accused_offence.offence_id', '=', 'offences.id')
- 
-        ->leftJoin('offence_categories', 'offences.offence_category_id', '=', 'offence_categories.id')
-        ->select('accused.*',  'offences.offence_name', 'offence_categories.category_name')
-        ->distinct(); // To ensure distinct rows
+        ->select([
+            'accused.*',
+            DB::raw("(SELECT GROUP_CONCAT(DISTINCT offences.offence_name SEPARATOR ', ')
+                        FROM case_offence
+                        INNER JOIN offences ON offences.id = case_offence.offence_id
+                        WHERE case_offence.case_id = accused.case_id) as offence_name"),
+            DB::raw("(SELECT GROUP_CONCAT(DISTINCT offence_categories.category_name SEPARATOR ', ')
+                        FROM case_offence
+                        INNER JOIN offence_categories ON offence_categories.id = case_offence.category_id
+                        WHERE case_offence.case_id = accused.case_id) as category_name"),
+        ]);
 
     if (!empty($search)) {
         $search = '%' . strtolower($search) . '%';
@@ -82,9 +94,10 @@ class AccusedRepository extends CustomBaseRepository
                   ->orWhereRaw('LOWER(accused.date_of_birth) LIKE ?', [$search])
                   ->orWhereRaw('LOWER(accused.first_name) LIKE ?', [$search])
                   ->orWhereRaw('LOWER(accused.last_name) LIKE ?', [$search])
-                  ->orWhereRaw('LOWER(users.name) LIKE ?', [$search])
-                  ->orWhereRaw('LOWER(offences.offence_name) LIKE ?', [$search])
-                  ->orWhereRaw('LOWER(offence_categories.category_name) LIKE ?', [$search]);
+                  ->orWhereRaw('EXISTS (SELECT 1 FROM case_offence INNER JOIN offences ON offences.id = case_offence.offence_id
+                                    WHERE case_offence.case_id = accused.case_id AND LOWER(offences.offence_name) LIKE ?)', [$search])
+                  ->orWhereRaw('EXISTS (SELECT 1 FROM case_offence INNER JOIN offence_categories ON offence_categories.id = case_offence.category_id
+                                    WHERE case_offence.case_id = accused.case_id AND LOWER(offence_categories.category_name) LIKE ?)', [$search]);
         });
     }
 

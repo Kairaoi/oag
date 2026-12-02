@@ -188,13 +188,29 @@
                             <div class="col-sm-6"><div class="detail-label">Review date</div><div class="detail-value">{{ $caseReview->review_date ? \Carbon\Carbon::parse($caseReview->review_date)->format('j M Y') : '—' }}</div></div>
                             <div class="col-sm-6"><div class="detail-label">Offences charged</div><div class="detail-value">{{ $caseReview->offence_names ?: '—' }}</div></div>
                             <div class="col-sm-6"><div class="detail-label">Offence category</div><div class="detail-value">{{ $caseReview->category_names ?: '—' }}</div></div>
-                            <div class="col-12"><div class="detail-label">Offence particulars</div><div class="detail-value">{{ $caseReview->offence_particulars ?: '—' }}</div></div>
+                            @if ($caseReview->offence_particulars)
+                                <div class="col-12"><div class="detail-label">Offence particulars</div><div class="detail-value">{{ $caseReview->offence_particulars }}</div></div>
+                            @endif
                         @else
                             <div class="col-12 text-muted">No case review found for this case.</div>
                         @endif
                     </div>
                 </div>
             </div>
+
+            <!-- The charge as it will be filed: "Information by the Attorney-General" -->
+            @if ($agReview->isProsecution() && $case->offences->isNotEmpty())
+                <div class="card mb-4">
+                    <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                        <span>Charge (draft)</span>
+                        <span class="small text-muted fw-normal">From the lawyer's Case Review &middot; court, date and signature are added when filed</span>
+                    </div>
+                    <div class="card-body">
+                        @include('oag.crime.partials._charge_document', ['case' => $case, 'showFooter' => false, 'class' => 'charge-doc--preview'])
+                    </div>
+                </div>
+                @include('oag.crime.partials._charge_document_styles')
+            @endif
 
             <!-- Earlier rounds -->
             @if ($priorSubmissions->isNotEmpty())

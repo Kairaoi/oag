@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
 /**
  * Grounds for appeal after a lost case (procedure step 16):
  *
- *   AG (cm.ag) advises an appeal and sets out the grounds  ->  DPP (cm.admin)
+ *   AG (DecideAppealGrounds) advises an appeal and sets out the grounds  ->  DPP (Allocate:Case)
  *   passes the file to the assigned lawyer  ->  the lawyer lodges the
  *   Republic's appeal and later records the outcome and the court's
  *   finding/principles on each ground.
@@ -32,12 +32,12 @@ class AppealAssessmentController extends Controller
             ->findOrFail($id);
 
         $user = auth()->user();
-        abort_unless($user->hasAnyRole(['cm.user', 'cm.admin', 'cm.ag']), 403);
+        abort_unless($user->hasAnyRole(['user', 'dpp', 'ag', 'super_admin']), 403);
 
         return view('oag.crime.appeal_assessments.show', [
             'assessment' => $assessment,
             'canRecordOutcome' => $assessment->canRecordOutcome() && $this->userCanActAsLawyer($assessment),
-            'canDppPass' => $assessment->status === AppealAssessment::STATUS_ADVISED && $user->hasRole('cm.admin'),
+            'canDppPass' => $assessment->status === AppealAssessment::STATUS_ADVISED && $user->can('Allocate:Case'),
         ]);
     }
 
@@ -111,7 +111,7 @@ class AppealAssessmentController extends Controller
     public function dppPass(Request $request, $id)
     {
         $assessment = AppealAssessment::findOrFail($id);
-        abort_unless(auth()->user()->hasRole('cm.admin'), 403);
+        abort_unless(auth()->user()->can('Allocate:Case'), 403);
         abort_unless($assessment->status === AppealAssessment::STATUS_ADVISED, 403, 'This appeal advice is not waiting for the DPP.');
 
         $data = $request->validate(['comments' => 'nullable|string|max:5000']);
@@ -132,7 +132,7 @@ class AppealAssessmentController extends Controller
     /** AG only, on an active case whose judgment was lost (not guilty / dismissed). */
     private function assertAgCanAdvise(CourtCase $courtCase): void
     {
-        abort_unless(auth()->user()->hasRole('cm.ag'), 403);
+        abort_unless(auth()->user()->can('DecideAppealGrounds:Case'), 403);
         abort_unless($courtCase->case && $courtCase->case->status === 'accepted', 403, 'Only an active case can be appealed.');
         abort_unless($courtCase->judgment_delivered_date, 403, 'No judgment has been delivered on this court case yet.');
         abort_unless(in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true), 403, 'The AG advises appeals on lost cases (not guilty or dismissed).');
@@ -194,7 +194,7 @@ class AppealAssessmentController extends Controller
      */
     public function download($id, string $document)
     {
-        abort_unless(auth()->user()->hasAnyRole(['cm.user', 'cm.admin', 'cm.ag']), 403);
+        abort_unless(auth()->user()->hasAnyRole(['user', 'dpp', 'ag', 'super_admin']), 403);
         abort_unless(isset(AppealAssessment::DOCUMENTS[$document]), 404);
 
         $assessment = AppealAssessment::findOrFail($id);
@@ -238,7 +238,7 @@ class AppealAssessmentController extends Controller
     private function authorizeLawyer(CourtCase $courtCase, bool $requireActionable = true): void
     {
         $user = auth()->user();
-        abort_unless($user->hasAnyRole(['cm.user', 'cm.admin']), 403);
+        abort_unless($user->hasAnyRole(['user', 'dpp', 'super_admin']), 403);
         abort_unless($courtCase->case, 404, 'The criminal case for this court case no longer exists.');
 
         $this->assertCanActOnCase($courtCase->case, $user);
@@ -252,11 +252,11 @@ class AppealAssessmentController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->hasRole('cm.admin')) {
+        if ($user->hasAnyRole(['dpp', 'super_admin'])) {
             return true;
         }
 
-        return $user->hasRole('cm.user')
+        return $user->hasRole('user')
             && (int) ($assessment->case->lawyer_id ?? $assessment->lawyer_id) === (int) $user->id;
     }
 

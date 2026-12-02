@@ -57,7 +57,7 @@ class AgReviewController extends Controller
      */
     public function create($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.user'), 403);
+        abort_unless(auth()->user()->hasRole('user'), 403);
 
         $case = $this->criminalCaseRepository->getById($id);
         abort_if(!$case, 404);
@@ -122,8 +122,29 @@ class AgReviewController extends Controller
             $this->addDocument($agReview, 'brief', $file);
         }
 
+        $this->notifyDpp($agReview);
+
         return redirect()->route('crime.criminalCase.index')
             ->with('success', 'File submitted to the DPP for review.');
+    }
+
+    /**
+     * Tells the DPP (whoever holds Review:Case through the dpp role) that a
+     * file is waiting in their queue. A failed mail never blocks the submission.
+     */
+    private function notifyDpp(AgReview $agReview): void
+    {
+        foreach (\App\Models\User::role('dpp')->get() as $dpp) {
+            try {
+                $dpp->notify(new \App\Notifications\BriefSubmittedForDppReview($agReview));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('DPP submission notification failed', [
+                    'recipient_id' => $dpp->id,
+                    'ag_review_id' => $agReview->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     public function show($id)
@@ -131,7 +152,7 @@ class AgReviewController extends Controller
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
 
-        $agReview->load(['case.lawyer', 'submittedBy', 'dpp']);
+        $agReview->load(['case.lawyer', 'case.accused', 'case.victims', 'case.offences', 'case.island', 'submittedBy', 'dpp']);
         $caseReview = $this->caseReviewRepository->getReviewsByCaseId($agReview->case_id)->first();
         $priorSubmissions = $this->agReviewRepository->getPriorSubmissions($agReview->case_id, $agReview->id);
 
@@ -139,7 +160,7 @@ class AgReviewController extends Controller
     }
 
     /**
-     * DPP (cm.admin):
+     * DPP (Review:Case):
      * - a new submission: forward it to the AG, or return it to the lawyer;
      * - a file the AG returned: send it back to the lawyer with the AG's
      *   comments (procedure step 9).
@@ -189,7 +210,7 @@ class AgReviewController extends Controller
     /** AG: record the decision on a file the DPP forwarded. */
     public function edit($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.ag'), 403);
+        abort_unless(auth()->user()->can('DecideAgReview:Case'), 403);
 
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
@@ -268,8 +289,8 @@ class AgReviewController extends Controller
         abort_if(!$doc, 404);
 
         $user = auth()->user();
-        abort_unless($user->hasAnyRole(['cm.admin', 'cm.ag', 'cm.registrar', 'cm.user']), 403);
-        if (!$user->hasAnyRole(['cm.admin', 'cm.ag', 'cm.registrar'])) {
+        abort_unless($user->hasAnyRole(['dpp', 'ag', 'registrar', 'user', 'super_admin']), 403);
+        if (!$user->hasAnyRole(['dpp', 'ag', 'registrar', 'super_admin'])) {
             $this->assertCanActOnCase($agReview->case, $user);
         }
 

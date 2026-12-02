@@ -206,7 +206,7 @@ class CreateCivilLitigationCaseManagementTables extends Migration
     public function down()
     {
         Schema::dropIfExists('external_counsels');
-         Schema::dropIfExists('case_counsels');
+        Schema::dropIfExists('casse_counsels');
         Schema::dropIfExists('quarterly_report_cases');
         Schema::dropIfExists('quarterly_reports');
         Schema::dropIfExists('case_closures');

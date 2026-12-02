@@ -6,14 +6,14 @@ use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
 use App\Support\CrimeWorkflow;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class CrimeBoardTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private User $lawyer;
     private User $otherLawyer;
@@ -25,16 +25,14 @@ class CrimeBoardTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->lawyer = User::factory()->create()->assignRole('cm.user');
-        $this->otherLawyer = User::factory()->create()->assignRole('cm.user');
-        $this->hod = User::factory()->create()->assignRole('cm.admin');
-        $this->ag = User::factory()->create()->assignRole('cm.ag');
-        $this->registrar = User::factory()->create()->assignRole('cm.registrar');
+        $this->lawyer = User::factory()->create()->assignRole('user');
+        $this->otherLawyer = User::factory()->create()->assignRole('user');
+        $this->hod = User::factory()->create()->assignRole('dpp');
+        $this->ag = User::factory()->create()->assignRole('ag');
+        $this->registrar = User::factory()->create()->assignRole('registrar');
     }
 
     private function makeCase(string $name, string $status, ?User $lawyer): CriminalCase
