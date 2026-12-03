@@ -72,14 +72,16 @@ class HomeController extends Controller
 
         $add($user->can('Create:Case'), 'Register a case', 'New file from the Police', 'crime.criminalCase.create', 'fa-plus-circle');
         $add(true, $lawyer && !$oversight ? 'My cases' : 'All cases', $lawyer && !$oversight ? 'Cases allocated to you' : 'The criminal case register', 'crime.criminalCase.index', 'fa-folder-open');
-        $add(true, 'Crime board', 'Where every case sits', 'crime.boards.index', 'fa-columns');
+        // A lawyer's own list and "Waiting on you" already cover the board.
+        $add(!$lawyer || $oversight, 'Crime board', 'Where every case sits', 'crime.boards.index', 'fa-columns');
         $add($user->can('DecideAgReview:Case'), 'For your approval', 'Briefs and charges from the DPP', 'crime.ag-reviews.index', 'fa-stamp');
         $add($lawyer || $user->can('Review:Case'), 'Case reviews', 'Evidence findings', 'crime.CaseReview.index', 'fa-clipboard-check');
         $add($lawyer || $user->can('Review:Case'), 'Submissions', 'Files with the DPP and AG', 'crime.ag-reviews.index', 'fa-paper-plane');
         $add($user->can('FileCourtCase:Case'), 'Registry dispatches', 'Charges filed in court', 'crime.registry-dispatches.index', 'fa-truck');
         $add($user->can('FileCourtCase:Case') || $user->can('RecordClosure:Case'), 'Returns to Police', 'Files sent back to the Police', 'crime.police-returns.index', 'fa-undo-alt');
         $add($user->can('RecordCourtCase:Case') || $user->can('FileCourtCase:Case'), 'Court cases', 'Hearings and judgments', 'crime.court-cases.index', 'fa-gavel');
-        $add($user->can('RecordCourtCase:Case') || $user->can('FileCourtCase:Case'), 'Court hearings', 'Upcoming dates', 'crime.court-hearings.index', 'fa-calendar-alt');
+        // Lawyers reach hearings from each court case; the Registry tracks dates.
+        $add($user->can('FileCourtCase:Case'), 'Court hearings', 'Upcoming dates', 'crime.court-hearings.index', 'fa-calendar-alt');
         $add($user->can('RecordCourtNotice:Case'), 'Court notices', 'From the pigeon hole', 'crime.court-notices.index', 'fa-envelope-open-text');
         $add($user->canAny(['RecordCourtNotice:Case', 'DecideAppealGrounds:Case', 'AllocateAppeal:Case']), 'Appeals by the accused', 'Lodged by the accused', 'crime.appeal-notices.index', 'fa-file-import');
         $add($lawyer || $user->can('AllocateAppeal:Case'), 'Appeals', 'Appeal cases', 'crime.appeal.index', 'fa-balance-scale');
