@@ -742,7 +742,9 @@ public function showCaseTimeline($id)
                 'icon' => 'fa-stamp',
                 'color' => 'success',
                 'summary' => $agReview->isProsecution()
-                    ? 'Approved by the Attorney General' . ($agReview->charge_signed_at ? ', who signed the charge.' : '.')
+                    ? 'Approved by the Attorney General' . ($agReview->isSigned()
+                        ? ', who signed the charge electronically.'
+                        : ($agReview->charge_signed_at ? ', who signed the charge.' : '.'))
                     : 'The Attorney General approved: ' . $agReview->recommendationLabel() . '.',
             ];
         } elseif ($agReview->ag_decision === 'rejected') {
@@ -886,6 +888,21 @@ public function showCaseTimeline($id)
 
         return strtotime($a['date'] ?? 'now') <=> strtotime($b['date'] ?? 'now');
     });
+
+    // Group the register into the procedure's phases for the on-screen timeline.
+    $phaseByRank = [
+        1 => 'Registration', 2 => 'Registration', 3 => 'Registration',
+        4 => 'Case review',
+        5 => 'DPP and AG', 6 => 'DPP and AG',
+        7 => 'Registry',
+        8 => 'Court', 9 => 'Court',
+        10 => 'Appeal',
+        11 => 'Court of Appeal', 12 => 'Court of Appeal',
+    ];
+    foreach ($events as &$event) {
+        $event['phase'] = $phaseByRank[$stageRank[$event['stage']] ?? 99] ?? 'Other';
+    }
+    unset($event);
 
     return view('oag.crime.related_records.timeline', compact('case', 'events', 'closureReasonDescription', 'dateFileClosed', 'appealDetails'));
 }

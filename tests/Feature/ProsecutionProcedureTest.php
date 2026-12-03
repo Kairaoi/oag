@@ -369,6 +369,14 @@ class ProsecutionProcedureTest extends TestCase
             ->assertSee('HCCrC 12/2026')
             ->assertDontSee('Not submitted to the DPP yet.')
             ->assertSee('No appeal.');
+
+        // The timeline leads with the events grouped by phase; the certified
+        // record is still on the page for printing.
+        $this->actingAs($this->dpp)->get(route('crime.caseTimeline', $case->id))->assertOk()
+            ->assertSeeInOrder(['Case review', 'Case Reviewed', 'DPP and AG', 'Submitted to DPP', 'Court', 'Court Case Filed'])
+            ->assertSee('Latest')
+            ->assertSee('Certified Record of Case Proceedings')
+            ->assertSee('Register of Proceedings');
     }
 
     public function test_pages_render_for_each_role(): void

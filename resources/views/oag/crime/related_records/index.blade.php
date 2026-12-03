@@ -89,7 +89,7 @@
                 <h1 class="h3 mb-2">{{ $case->case_name }}</h1>
                 <div class="rr-meta">
                     <span><i class="fas fa-user-tie"></i> {{ $case->lawyer->name ?? 'Unassigned' }}</span>
-                    @if ($case->island)<span><i class="fas fa-map-marker-alt"></i> {{ $case->island->name }}</span>@endif
+                    @if ($case->island)<span><i class="fas fa-map-marker-alt"></i> {{ $case->island->island_name }}</span>@endif
                     @if ($accused)<span><i class="fas fa-user"></i> {{ $accused }}</span>@endif
                     @if ($case->date_file_received)<span><i class="fas fa-inbox"></i> Received {{ $date($case->date_file_received) }}</span>@endif
                     <span><i class="fas fa-flag"></i> {{ $words($case->status) }}</span>
