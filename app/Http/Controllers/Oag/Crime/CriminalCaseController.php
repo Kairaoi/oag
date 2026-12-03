@@ -569,9 +569,17 @@ public function showRelatedRecords($id)
     $courtCases = $this->courtCaseRepository->getCourtCasesByCaseId($id);
     $appealDetails = $this->appealDetailRepository->getAppealDetailsByCaseId($id);
     $courtOfAppeals = $this->courtOfAppealRepository->getCourtOfAppealByCaseId($id);
+    // Each round of the brief/charge going to the DPP and AG (procedure 5-10).
+    $submissions = \App\Models\OAG\Crime\AgReview::where('case_id', $id)
+        ->with(['submittedBy', 'signedBy'])
+        ->withCount('documents')
+        ->orderByDesc('id')
+        ->get();
+    $case->loadMissing(['lawyer', 'island', 'accused']);
 
     return view('oag.crime.related_records.index', compact(
         'case',
+        'submissions',
         'caseReviews',
         'courtCases',
         'appealDetails',

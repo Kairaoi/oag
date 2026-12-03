@@ -341,6 +341,36 @@ class ProsecutionProcedureTest extends TestCase
         $this->assertCount(1, $this->actingAs($this->ag)->getJson($commentsUrl)->json('comments'));
     }
 
+    public function test_related_records_lists_each_stage_of_the_case(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+        $url = route('crime.relatedRecords', $case->id);
+
+        // Nothing past the review yet: empty states, not empty tables.
+        $this->actingAs($this->lawyer)->get($url)->assertOk()
+            ->assertSee('Republic vs Procedure')
+            ->assertSee('Not submitted to the DPP yet.')
+            ->assertSee('No court case recorded yet.')
+            ->assertDontSee('dataTables', false);
+
+        $this->submit($case, 'prosecute', ['charge_files' => [UploadedFile::fake()->create('charge.pdf', 10, 'application/pdf')]]);
+        $round = $this->latest($case);
+        \App\Models\OAG\Crime\CourtCase::create([
+            'case_id' => $case->id,
+            'high_court_case_number' => 'HCCrC 12/2026',
+            'charge_file_dated' => now()->subMonth(),
+            'created_by' => $this->lawyer->id,
+        ]);
+
+        $this->actingAs($this->dpp)->get($url)->assertOk()
+            ->assertSee('Submissions to the DPP / AG')
+            ->assertSee($round->stageLabel())
+            ->assertSee(route('crime.ag-reviews.show', $round->id), false)
+            ->assertSee('HCCrC 12/2026')
+            ->assertDontSee('Not submitted to the DPP yet.')
+            ->assertSee('No appeal.');
+    }
+
     public function test_pages_render_for_each_role(): void
     {
         $case = $this->reviewedCase('sufficient_evidence');
