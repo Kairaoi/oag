@@ -168,6 +168,10 @@ Route::resource('ag-reviews', AgReviewController::class)->except(['create']);
 // DPP step of the submission (procedure 5-9) and attached documents.
 Route::post('ag-reviews/{id}/dpp-decision', [AgReviewController::class, 'dppDecision'])->name('ag-reviews.dpp-decision');
 Route::get('ag-reviews/{id}/documents/{document}', [AgReviewController::class, 'download'])->name('ag-reviews.download');
+Route::get('ag-reviews/{id}/documents/{document}/preview', [AgReviewController::class, 'preview'])->name('ag-reviews.preview');
+Route::get('ag-reviews/{id}/documents/{document}/comments', [AgReviewController::class, 'comments'])->name('ag-reviews.document-comments');
+Route::post('ag-reviews/{id}/documents/{document}/comments', [AgReviewController::class, 'storeComment'])->name('ag-reviews.document-comments.store');
+Route::delete('ag-reviews/{id}/documents/{document}/comments/{comment}', [AgReviewController::class, 'destroyComment'])->name('ag-reviews.document-comments.destroy');
 
 // Registry record of files returned to the Police (procedure 11-12)
 Route::match(['get', 'post'], 'police-returns/datatables', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'getDataTables'])->name('police-returns.datatables');

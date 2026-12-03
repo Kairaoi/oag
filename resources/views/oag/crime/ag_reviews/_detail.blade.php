@@ -121,7 +121,7 @@
                     <div class="note-block mb-4">{{ $agReview->submission_notes ?: 'None provided' }}</div>
 
                     <div class="detail-label mb-2">Documents</div>
-                    @php $docs = $agReview->documents; @endphp
+                    @php $docs = $agReview->documents()->withCount('comments')->get(); @endphp
                     @if ($docs->isEmpty())
                         <p class="text-muted mb-0">None attached (paper file).</p>
                     @else
@@ -132,16 +132,16 @@
                                 <div class="row g-2 mb-3">
                                     @foreach ($ofType as $doc)
                                         <div class="col-md-6">
-                                            <a class="doc-link" href="{{ route('crime.ag-reviews.download', [$agReview->id, $doc->id]) }}">
-                                                <i class="fas {{ $fileIcon($doc->original_name) }}"></i>
-                                                <span class="text-truncate">{{ $doc->original_name }}</span>
-                                                <i class="fas fa-download ms-auto text-muted small"></i>
-                                            </a>
+                                            @include('oag.crime.ag_reviews._document_card', ['agReview' => $agReview, 'doc' => $doc, 'icon' => $fileIcon($doc->original_name)])
                                         </div>
                                     @endforeach
                                 </div>
                             @endif
                         @endforeach
+                    @endif
+                    @if ($docs->isNotEmpty())
+                        <div class="small text-muted"><i class="fas fa-eye me-1"></i> Hover a document for a quick look, or click it to open it and add comments.</div>
+                        @include('oag.crime.ag_reviews._document_viewer')
                     @endif
                 </div>
             </div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Oag\Crime;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
 use App\Models\OAG\Crime\AgReview;
+use App\Models\OAG\Crime\AgReviewDocument;
 use App\Repositories\Oag\Crime\AgReviewRepository;
 use App\Repositories\Oag\Crime\CaseReviewRepository;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
@@ -283,6 +284,76 @@ class AgReviewController extends Controller
      */
     public function download($id, $document)
     {
+        $doc = $this->viewableDocument($id, $document);
+
+        return Storage::disk('local')->download($doc->path, $doc->original_name);
+    }
+
+    /**
+     * The document shown inside the page (PDF/image viewer, or the raw .docx
+     * for the in-browser Word preview), not as a download.
+     */
+    public function preview($id, $document)
+    {
+        $doc = $this->viewableDocument($id, $document);
+        abort_if($doc->previewKind() === 'none', 404, 'This file type cannot be previewed. Download it instead.');
+
+        return response()->file(Storage::disk('local')->path($doc->path), [
+            'Content-Type' => $doc->mimeType(),
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=300',
+        ])->setContentDisposition(
+            'inline',
+            str_replace(['/', '\\'], '_', $doc->original_name),
+            preg_replace('/[^A-Za-z0-9._ -]/', '_', \Illuminate\Support\Str::ascii($doc->original_name)) ?: 'document'
+        );
+    }
+
+    /** Comments on one document, for the preview panel. */
+    public function comments($id, $document)
+    {
+        $doc = $this->viewableDocument($id, $document, requireFile: false);
+        $user = auth()->user();
+
+        return response()->json([
+            'comments' => $doc->comments()->with('user.roles')->get()->map->toPanelArray($user),
+        ]);
+    }
+
+    public function storeComment(Request $request, $id, $document)
+    {
+        $doc = $this->viewableDocument($id, $document, requireFile: false);
+        $validated = $request->validate(['body' => 'required|string|max:5000']);
+
+        $comment = $doc->comments()->create([
+            'user_id' => auth()->id(),
+            'body' => trim($validated['body']),
+        ])->load('user.roles');
+
+        if ($request->expectsJson()) {
+            return response()->json(['comment' => $comment->toPanelArray(auth()->user())], 201);
+        }
+
+        return back()->with('success', 'Comment added.');
+    }
+
+    /** A commenter can remove their own comment. */
+    public function destroyComment(Request $request, $id, $document, $comment)
+    {
+        $doc = $this->viewableDocument($id, $document, requireFile: false);
+        $row = $doc->comments()->whereKey($comment)->firstOrFail();
+        abort_unless($row->user_id === auth()->id(), 403, 'You can only delete your own comments.');
+        $row->delete();
+
+        return $request->expectsJson() ? response()->noContent() : back()->with('success', 'Comment deleted.');
+    }
+
+    /**
+     * A document of this submission that the signed-in user may see: the DPP,
+     * AG, Registry and admin see all; a lawyer only on cases they act on.
+     */
+    private function viewableDocument($id, $document, bool $requireFile = true): AgReviewDocument
+    {
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
         $doc = $agReview->documents()->whereKey($document)->first();
@@ -294,9 +365,9 @@ class AgReviewController extends Controller
             $this->assertCanActOnCase($agReview->case, $user);
         }
 
-        abort_unless(Storage::disk('local')->exists($doc->path), 404);
+        abort_if($requireFile && !Storage::disk('local')->exists($doc->path), 404);
 
-        return Storage::disk('local')->download($doc->path, $doc->original_name);
+        return $doc;
     }
 
     /**

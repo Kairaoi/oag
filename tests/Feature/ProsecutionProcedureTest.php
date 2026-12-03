@@ -285,6 +285,49 @@ class ProsecutionProcedureTest extends TestCase
         $this->assertCount(1, $this->latest($case)->documentsOf('charge'));
     }
 
+    public function test_documents_can_be_previewed_and_commented_on_by_the_reviewers(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+        $this->submit($case, 'prosecute', [
+            'charge_files' => [UploadedFile::fake()->create('charge.pdf', 10, 'application/pdf')],
+            'brief_files' => [UploadedFile::fake()->create('old-brief.doc', 10, 'application/msword')],
+        ])->assertRedirect();
+        $round = $this->latest($case);
+        $charge = $round->documentsOf('charge')->first();
+        $doc = $round->documentsOf('brief')->first();
+        $outsider = User::factory()->create()->assignRole('user');
+
+        // Shown inside the page, not downloaded; old .doc files have no preview.
+        $preview = $this->actingAs($this->dpp)->get(route('crime.ag-reviews.preview', [$round->id, $charge->id]));
+        $preview->assertOk();
+        $this->assertStringStartsWith('inline', $preview->headers->get('Content-Disposition'));
+        $this->assertSame('application/pdf', $preview->headers->get('Content-Type'));
+        $this->actingAs($this->dpp)->get(route('crime.ag-reviews.preview', [$round->id, $doc->id]))->assertNotFound();
+        $this->actingAs($outsider)->get(route('crime.ag-reviews.preview', [$round->id, $charge->id]))->assertForbidden();
+
+        // The page lists the documents with the viewer.
+        $this->actingAs($this->dpp)->get(route('crime.ag-reviews.show', $round->id))
+            ->assertOk()->assertSee('docViewer', false)->assertSee('charge.pdf');
+
+        // DPP and lawyer comment; both see the thread with role labels.
+        $commentsUrl = route('crime.ag-reviews.document-comments', [$round->id, $charge->id]);
+        $this->actingAs($this->dpp)->postJson($commentsUrl, ['body' => 'Count 1: add the date.'])
+            ->assertCreated()->assertJsonPath('comment.role', 'DPP')->assertJsonPath('comment.mine', true);
+        $this->actingAs($this->lawyer)->postJson($commentsUrl, ['body' => 'Done.'])->assertCreated();
+        $this->actingAs($this->lawyer)->postJson($commentsUrl, ['body' => ''])->assertUnprocessable();
+        $this->actingAs($outsider)->postJson($commentsUrl, ['body' => 'Hi'])->assertForbidden();
+
+        $thread = $this->actingAs($this->ag)->getJson($commentsUrl)->assertOk()->json('comments');
+        $this->assertSame(['Count 1: add the date.', 'Done.'], array_column($thread, 'body'));
+        $this->assertSame(['DPP', 'Lawyer'], array_column($thread, 'role'));
+
+        // Only the author can delete a comment.
+        $dppComment = $thread[0]['id'];
+        $this->actingAs($this->lawyer)->deleteJson($commentsUrl.'/'.$dppComment)->assertForbidden();
+        $this->actingAs($this->dpp)->deleteJson($commentsUrl.'/'.$dppComment)->assertNoContent();
+        $this->assertCount(1, $this->actingAs($this->ag)->getJson($commentsUrl)->json('comments'));
+    }
+
     public function test_pages_render_for_each_role(): void
     {
         $case = $this->reviewedCase('sufficient_evidence');

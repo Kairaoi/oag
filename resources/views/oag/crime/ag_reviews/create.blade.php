@@ -20,7 +20,7 @@
         cursor: pointer; transition: border-color .15s, background .15s; }
     .drop-zone:hover, .drop-zone.is-dragover { border-color: #0b2a5b; background: #eef3fb; }
     .drop-zone.is-invalid { border-color: #dc3545; background: #fff5f5; }
-    .drop-zone .fa-cloud-arrow-up { font-size: 1.6rem; color: #0b2a5b; }
+    .drop-zone .fa-cloud-upload-alt { font-size: 1.6rem; color: #0b2a5b; }
     .drop-zone input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
     .file-list { list-style: none; padding: 0; margin: .75rem 0 0; text-align: left; }
     .file-list li { display: flex; align-items: center; gap: .5rem; padding: .4rem .6rem; border-radius: 6px; background: #fff;
@@ -49,7 +49,7 @@
 
     {{-- What this step does, and what the Case Review decided. --}}
     <div class="alert alert-light border d-flex gap-3 align-items-start">
-        <i class="fas fa-circle-info text-primary mt-1"></i>
+        <i class="fas fa-info-circle text-primary mt-1"></i>
         <div>
             <div>The DPP reviews your brief and charge, may return it to you for changes, and forwards it to the AG once it is final.</div>
             <div class="small text-muted mt-1">
@@ -62,7 +62,7 @@
 
     @if ($previous && $previous->stage() === AgReview::STATUS_RETURNED)
         <div class="alert alert-warning">
-            <strong><i class="fas fa-rotate-left me-1"></i> Returned for revision</strong> on {{ optional($previous->dpp_decided_at)->format('d M Y') }}.
+            <strong><i class="fas fa-undo me-1"></i> Returned for revision</strong> on {{ optional($previous->dpp_decided_at)->format('d M Y') }}.
             @if ($previous->ag_comments)
                 <div class="mt-2"><strong>AG:</strong> <span style="white-space: pre-line">{{ $previous->ag_comments }}</span></div>
             @endif
@@ -74,7 +74,7 @@
 
     @if ($errors->any())
         <div class="alert alert-danger">
-            <strong><i class="fas fa-triangle-exclamation me-1"></i> The file was not submitted.</strong>
+            <strong><i class="fas fa-exclamation-triangle me-1"></i> The file was not submitted.</strong>
             <ul class="mb-0 mt-2">
                 @foreach ($errors->all() as $message)
                     <li>{{ $message }}</li>
@@ -140,7 +140,7 @@
                                 <span class="badge {{ $field['required'] ? 'bg-danger' : 'bg-light text-muted border' }} ms-1 fw-normal">{{ $field['note'] }}</span>
                             </div>
                             <label class="drop-zone d-block position-relative {{ $hasError ? 'is-invalid' : '' }}" for="{{ $field['name'] }}">
-                                <i class="fas fa-cloud-arrow-up d-block mb-2"></i>
+                                <i class="fas fa-cloud-upload-alt d-block mb-2"></i>
                                 <span class="fw-semibold">Choose files</span> <span class="text-muted">or drag them here</span>
                                 <input type="file" name="{{ $field['name'] }}[]" id="{{ $field['name'] }}" multiple
                                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" data-file-list="{{ $field['name'] }}_list">
@@ -215,7 +215,7 @@
             var li = document.createElement('li');
             if (issue) li.className = 'bad';
             var icon = document.createElement('i');
-            icon.className = 'fas ' + (issue ? 'fa-circle-exclamation' : 'fa-file-lines text-primary');
+            icon.className = 'fas ' + (issue ? 'fa-exclamation-circle' : 'fa-file-alt text-primary');
             var name = document.createElement('span');
             name.textContent = file.name + (issue ? ' — ' + issue : '');
             var sz = document.createElement('span');
