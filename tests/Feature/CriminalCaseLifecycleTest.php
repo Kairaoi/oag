@@ -213,11 +213,51 @@ class CriminalCaseLifecycleTest extends TestCase
         foreach ([$outsider, $this->ag, $this->hod, $this->lawyer] as $user) {
             $this->actingAs($user)->get(route('crime.criminalCase.create'))->assertForbidden();
             $this->actingAs($user)->post(route('crime.criminalCase.store'), [])->assertForbidden();
-            $this->actingAs($user)->get(route('home'))->assertOk()->assertDontSee('New Case');
+            $this->actingAs($user)->get(route('home'))->assertOk()->assertDontSee('Register a case');
         }
 
         $this->actingAs($this->registrar)->get(route('crime.criminalCase.create'))->assertOk();
-        $this->actingAs($this->registrar)->get(route('home'))->assertOk()->assertSee('New Case');
+        $this->actingAs($this->registrar)->get(route('home'))->assertOk()->assertSee('Register a case');
+    }
+
+    public function test_dashboard_shows_each_role_its_work_and_only_its_pages(): void
+    {
+        $case = $this->makeCase();
+        $case->update(['status' => 'allocated']);
+
+        // Lawyer: the allocated case is waiting on them; no registry or management links.
+        $this->actingAs($this->lawyer)->get(route('home'))->assertOk()
+            ->assertSee('Lawyer')
+            ->assertSee('Cases allocated to you to accept or reject')
+            ->assertSee('My cases')
+            ->assertSee('Case reviews')
+            ->assertDontSee('Register a case')
+            ->assertDontSee('Registry dispatches')
+            ->assertDontSee('Victims')
+            ->assertDontSee('crime/reports', false)
+            ->assertDontSee('Criminal Case Management Portal');
+
+        // AG: approvals, appeals by the accused and reports; no lawyer pages.
+        $this->actingAs($this->ag)->get(route('home'))->assertOk()
+            ->assertSee('Attorney General')
+            ->assertSee('For your approval')
+            ->assertSee('Appeals by the accused')
+            ->assertSee('Reports')
+            ->assertSee('All clear')
+            ->assertDontSee('Case reviews')
+            ->assertDontSee('Register a case');
+
+        // Registry: registering, dispatching and court notices.
+        $this->actingAs($this->registrar)->get(route('home'))->assertOk()
+            ->assertSee('Registry')
+            ->assertSee('Registry dispatches')
+            ->assertSee('Court notices')
+            ->assertDontSee('For your approval');
+
+        // No criminal role: no crime links at all.
+        $this->actingAs(User::factory()->create())->get(route('home'))->assertOk()
+            ->assertSee('Use the menu above')
+            ->assertDontSee('Waiting on you');
     }
 
     public function test_unused_case_statuses_are_rejected_by_the_database(): void

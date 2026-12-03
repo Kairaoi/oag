@@ -1,423 +1,136 @@
 @extends('layouts.app')
 
-@section('content')
+{{-- Dashboard: what is waiting on the signed-in user, a case search, and
+     shortcuts to only the pages their role uses (HomeController). --}}
+@php
+    $hour = now()->hour;
+    $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
+    $waiting = array_sum(array_column($attention, 'count'));
+@endphp
+
+@push('styles')
 <style>
-    .section-heading {
-        font-family: Georgia, 'Times New Roman', serif;
-        font-weight: 700;
-        color: #0a2463;
-        letter-spacing: 0.3px;
-        border-bottom: 2px solid #dfe3ea;
-        padding-bottom: 0.5rem;
-    }
-    .feature-card {
-        border: 1px solid #dfe3ea;
-        border-top: 3px solid #0a2463;
-        border-radius: 6px;
-        box-shadow: none;
-        transition: box-shadow 0.2s ease, transform 0.2s ease;
-        height: 100%;
-    }
-    .feature-card:hover {
-        box-shadow: 0 10px 28px rgba(10, 36, 99, 0.10);
-        transform: translateY(-2px);
-    }
-    .feature-card .card-body {
-        display: flex;
-        flex-direction: column;
-    }
-    .feature-card .card-text {
-        flex: 1;
-    }
-    .feature-card .card-body {
-        padding: 1.5rem;
-    }
-    .feature-card .icon-box {
-        width: 48px;
-        height: 48px;
-        border-radius: 4px;
-        background: #0a2463;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-bottom: 1rem;
-    }
-    .feature-card .icon-box i {
-        color: #fff !important;
-    }
-    .feature-card .card-title {
-        font-weight: 700;
-        color: #1a1a1a;
-    }
-    .btn-action {
-        border-radius: 3px;
-        padding: 0.6rem 1.2rem;
-        font-weight: 600;
-        letter-spacing: 0.2px;
-        background-color: #0a2463;
-        border-color: #0a2463;
-        color: #fff;
-    }
-    .btn-action:hover {
-        background-color: #08194d;
-        border-color: #08194d;
-        color: #fff;
-    }
-    .reports-section {
-        background:
-            radial-gradient(circle at 90% 10%, rgba(127, 227, 238, 0.16), transparent 40%),
-            linear-gradient(160deg, #0a2463 0%, #071a4a 100%);
-        border-bottom: 4px solid #f5a623;
-        border-radius: 8px;
-        padding: 2.25rem 2.5rem;
-        color: #fff;
-        margin-bottom: 1.5rem;
-    }
-    .hero-badge {
-        display: inline-block;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 1.5px;
-        text-transform: uppercase;
-        color: #7fe3ee;
-        border: 1px solid rgba(127, 227, 238, 0.4);
-        border-radius: 3px;
-        padding: 4px 10px;
-        margin-bottom: 1rem;
-    }
-    .reports-section h3 {
-        font-family: Georgia, 'Times New Roman', serif;
-        font-size: 1.85rem;
-    }
-    .reports-section h3 .accent {
-        color: #4fd6e6;
-    }
-    .reports-section p {
-        color: #c3ccdf;
-    }
-    .reports-section .btn-accent {
-        background: #17a2b8;
-        border-color: #17a2b8;
-        color: #fff;
-        border-radius: 3px;
-        font-weight: 600;
-    }
-    .reports-section .btn-accent:hover {
-        background: #128a9d;
-        border-color: #128a9d;
-        color: #fff;
-    }
-    .reports-section .btn-outline-light {
-        border-radius: 3px;
-        font-weight: 600;
-    }
-    .hero-stat {
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 4px;
-        padding: 0.75rem 1rem;
-        margin-bottom: 0.75rem;
-    }
-    .hero-stat .label {
-        font-size: 10.5px;
-        letter-spacing: 1px;
-        text-transform: uppercase;
-        color: #8b98b8;
-        margin-bottom: 2px;
-    }
-    .hero-stat .value {
-        font-size: 14.5px;
-        font-weight: 600;
-        color: #fff;
-    }
-    .quick-action {
-        border-radius: 6px;
-        padding: 1.1rem 1.4rem;
-        margin-bottom: 0.9rem;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        flex-wrap: wrap;
-    }
-    .quick-action--primary {
-        background: #0a2463;
-        color: #fff;
-    }
-    .quick-action--primary .qa-label {
-        color: #7fe3ee;
-    }
-    .quick-action--primary .qa-desc {
-        color: #c3ccdf;
-    }
-    .quick-action--secondary {
-        background: #fff;
-        border: 1px solid #dfe3ea;
-        border-left: 4px solid #17a2b8;
-    }
-    .quick-action--secondary .qa-label {
-        color: #17a2b8;
-    }
-    .quick-action--secondary .qa-desc {
-        color: #667;
-    }
-    .qa-label {
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 1px;
-        text-transform: uppercase;
-        margin-bottom: 4px;
-    }
-    .qa-title {
-        font-weight: 700;
-        margin-bottom: 2px;
-    }
-    .qa-desc {
-        font-size: 13.5px;
-        color: #667;
-        margin: 0;
-    }
-    .card-number {
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 1px;
-        color: #9aa5bd;
-        margin-bottom: 0.5rem;
-    }
+    .dash { max-width: 1080px; }
+    .dash-hello h1 { color: #0a2463; }
+    .dash-role { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+        color: #0a2463; background: #e8edf7; border-radius: 999px; padding: .2rem .65rem; }
+
+    .dash-search { background: linear-gradient(160deg, #0a2463 0%, #071a4a 100%); border-bottom: 4px solid #f5a623;
+        border-radius: 12px; padding: 1.25rem 1.5rem; color: #fff; }
+    .dash-search label { color: #c3ccdf; font-size: .85rem; }
+    .dash-search .form-control { border: 0; padding: .7rem 1rem; }
+    .dash-search .btn { background: #f5a623; border-color: #f5a623; color: #0a2463; font-weight: 600; padding-left: 1.25rem; padding-right: 1.25rem; }
+    .dash-search .btn:hover { background: #e0951a; border-color: #e0951a; }
+
+    .dash-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
+    .dash-card > .head { display: flex; align-items: center; gap: .6rem; padding: 1rem 1.25rem; border-bottom: 1px solid #eef1f6; }
+    .dash-card > .head h2 { font-size: 1.05rem; margin: 0; color: #0a2463; }
+    .todo { display: flex; align-items: center; gap: .85rem; padding: .8rem 1.25rem; border-top: 1px solid #f0f2f6;
+        color: #1c2434; text-decoration: none; }
+    .todo:first-child { border-top: 0; }
+    .todo:hover { background: #f8f9fc; color: #0a2463; }
+    .todo .ico { width: 2.1rem; height: 2.1rem; border-radius: 50%; background: #e8edf7; color: #0a2463; display: inline-flex;
+        align-items: center; justify-content: center; flex-shrink: 0; }
+    .todo .count { margin-left: auto; min-width: 2rem; text-align: center; font-weight: 700; background: #f5a623; color: #0a2463;
+        border-radius: 999px; padding: .1rem .55rem; }
+    .todo .fa-chevron-right { color: #b6bdc9; font-size: .8rem; }
+    .all-clear { padding: 1.75rem 1.25rem; text-align: center; color: #5d6779; }
+    .all-clear i { font-size: 2rem; color: #198754; }
+
+    .shortcuts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
+    .shortcut { display: flex; align-items: center; gap: .75rem; padding: .85rem 1rem; background: #fff; border: 1px solid #e3e7ef;
+        border-radius: 10px; color: #1c2434; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+    .shortcut:hover { border-color: #0a2463; box-shadow: 0 4px 14px rgba(10, 36, 99, .08); color: #0a2463; }
+    .shortcut .ico { width: 2.4rem; height: 2.4rem; border-radius: 8px; background: #0a2463; color: #fff; display: inline-flex;
+        align-items: center; justify-content: center; flex-shrink: 0; }
+    .shortcut.primary { border-color: #f5a623; }
+    .shortcut.primary .ico { background: #f5a623; color: #0a2463; }
+    .shortcut .t { font-weight: 600; line-height: 1.2; }
+    .shortcut .h { font-size: .8rem; color: #6b7280; }
 </style>
+@endpush
 
-<div class="container">
+@section('content')
+<div class="container dash my-4">
 
-    <!-- Greeting -->
-    @php
-        $hour = now()->hour;
-        $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
-    @endphp
-    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+    {{-- Greeting --}}
+    <div class="dash-hello d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
         <div>
-            <div class="text-muted small text-uppercase fw-semibold" style="letter-spacing: 1px;">Dashboard</div>
-            <h2 class="h4 mb-0" style="color: #0a2463;">{{ $greeting }}, {{ Auth::user()->name }}</h2>
+            @if ($roleLabel)<span class="dash-role mb-2">{{ $roleLabel }}</span>@endif
+            <h1 class="h3 mb-1">{{ $greeting }}, {{ Auth::user()->name }}</h1>
+            @if ($inCrime)
+                <div class="text-muted">
+                    @if ($waiting)
+                        You have <strong>{{ $waiting }}</strong> {{ Str::plural('item', $waiting) }} waiting on you.
+                    @else
+                        Nothing is waiting on you right now.
+                    @endif
+                    @if ($myCaseCount !== null)
+                        &middot; {{ $myCaseCount }} {{ Str::plural('case', $myCaseCount) }} allocated to you.
+                    @endif
+                </div>
+            @endif
         </div>
         <div class="text-muted small"><i class="far fa-calendar-alt me-1"></i>{{ now()->format('l, j F Y') }}</div>
     </div>
 
-    <!-- Hero / Reports Section -->
-    <div class="reports-section">
-        <div class="row align-items-center">
-            <div class="col-lg-8">
-                <span class="hero-badge">Official Case Management System</span>
-                <h3 class="fw-bold mb-3">Criminal Case <span class="accent">Management Portal</span></h3>
-                <p class="mb-2">Register, review and track criminal cases through every stage &mdash; from initial complaint to court hearing and appeal &mdash; in one system used across the Office of the Attorney General.</p>
-                <div class="d-flex flex-wrap gap-3">
-                    @hasanyrole('registrar')
-                    <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-accent btn-lg">
-                        <i class="fas fa-plus-circle me-2"></i> New Case
-                    </a>
-                    @endhasanyrole
-                    <a href="{{ route('crime.reports.index') }}" class="btn btn-outline-light btn-lg">
-                        <i class="fas fa-file-alt me-2"></i> Generate Reports
-                    </a>
-                </div>
+    @if ($inCrime)
+        {{-- Find a case --}}
+        <form class="dash-search mb-4" action="{{ route('crime.boards.index') }}" method="GET" role="search">
+            <label for="dash-q" class="d-block mb-2"><i class="fas fa-search me-1"></i> Find a case by file number, case name, accused or victim</label>
+            <div class="input-group">
+                <input type="search" name="q" id="dash-q" class="form-control" placeholder="e.g. Republic vs Peter Wong" minlength="2" required>
+                <button class="btn" type="submit">Search</button>
             </div>
-            <div class="col-lg-4 mt-4 mt-lg-0">
-                <div class="hero-stat">
-                    <div class="label">Case Types</div>
-                    <div class="value">Criminal &middot; Civil &middot; Appeals</div>
-                </div>
-                <div class="hero-stat">
-                    <div class="label">Access</div>
-                    <div class="value">Role-based &amp; fully audited</div>
-                </div>
-                <div class="hero-stat mb-0">
-                    <div class="label">Availability</div>
-                    <div class="value">Internal system &middot; 24/7</div>
-                </div>
-            </div>
-        </div>
-    </div>
+        </form>
 
-    <!-- Quick Actions -->
-    @unless (auth()->user()->hasRole('staff'))
-    <div class="quick-action quick-action--primary">
-        <div>
-            <div class="qa-label">Looking for an existing case?</div>
-            <div class="qa-title">Search the full criminal case register</div>
-            <p class="qa-desc">Filter by status, offence or party to find a case already in the system.</p>
+        <div class="row g-4">
+            {{-- What is waiting on you --}}
+            <div class="col-lg-7">
+                <div class="dash-card h-100">
+                    <div class="head"><i class="fas fa-tasks text-primary"></i><h2>Waiting on you</h2>
+                        @if ($waiting)<span class="ms-auto small text-muted">{{ $waiting }} in total</span>@endif
+                    </div>
+                    @forelse ($attention as $item)
+                        <a class="todo" href="{{ $item['url'] }}">
+                            <span class="ico"><i class="fas {{ $item['icon'] }}"></i></span>
+                            <span>{{ $item['label'] }}</span>
+                            <span class="count">{{ $item['count'] }}</span>
+                            <i class="fas fa-chevron-right"></i>
+                        </a>
+                    @empty
+                        <div class="all-clear">
+                            <i class="fas fa-check-circle d-block mb-2"></i>
+                            <div class="fw-semibold text-dark">All clear</div>
+                            <div class="small">New work for you will appear here.</div>
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+
+            {{-- Shortcuts for this role only --}}
+            <div class="col-lg-5">
+                <div class="dash-card h-100">
+                    <div class="head"><i class="fas fa-bolt text-primary"></i><h2>Go to</h2></div>
+                    <div class="p-3">
+                        <div class="shortcuts" style="grid-template-columns: 1fr;">
+                            @foreach ($shortcuts as $s)
+                                <a class="shortcut {{ $loop->first && $s['icon'] === 'fa-plus-circle' ? 'primary' : '' }}" href="{{ $s['url'] }}">
+                                    <span class="ico"><i class="fas {{ $s['icon'] }}"></i></span>
+                                    <span><span class="t d-block">{{ $s['label'] }}</span><span class="h">{{ $s['hint'] }}</span></span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-accent">View All Cases &rarr;</a>
-    </div>
-    @endunless
-    @if (auth()->user()->hasRole('user') || auth()->user()->canAny(['Review:Case', 'RecordClosure:Case', 'ReturnMagistratesReferral:Case']))
-    <div class="quick-action quick-action--secondary">
-        <div>
-            <div class="qa-label">Have a case awaiting action?</div>
-            <div class="qa-title">Continue a pending case review</div>
-            <p class="qa-desc">Pick up cases pending or completed review without re-entering details.</p>
+    @else
+        <div class="dash-card p-4 text-center text-muted">
+            <i class="fas fa-compass fa-2x mb-2 text-primary"></i>
+            <div class="fw-semibold text-dark">Use the menu above to open your section.</div>
+            <div class="small">Civil, Civil II, Legal Advice and Drafting are in the blue bar.</div>
         </div>
-        <a href="{{ route('crime.CaseReview.index') }}" class="btn btn-action">Review Cases &rarr;</a>
-    </div>
     @endif
-
-    <!-- Main Features -->
-    <h4 class="section-heading mb-4 mt-5">Case Management Tools</h4>
-    <div class="row g-4 mb-5">
-        @unless (auth()->user()->hasRole('staff'))
-        <div class="col-md-4">
-            <div class="feature-card card">
-                <div class="card-body">
-                    <div class="card-number">MODULE 01</div>
-                    <div class="icon-box">
-                        <i class="fas fa-folder-open fa-lg"></i>
-                    </div>
-                    <h5 class="card-title">Criminal Case List</h5>
-                    <p class="card-text text-muted">Browse, filter and manage all registered criminal cases in the system.</p>
-                    <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-action w-100">
-                        <i class="fas fa-list me-2"></i> View All Cases
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endunless
-        @can('Create:Case')
-        <div class="col-md-4">
-            <div class="feature-card card">
-                <div class="card-body">
-                    <div class="card-number">MODULE 02</div>
-                    <div class="icon-box">
-                        <i class="fas fa-plus fa-lg"></i>
-                    </div>
-                    <h5 class="card-title">New Criminal Case</h5>
-                    <p class="card-text text-muted">Initiate a new criminal case with all required legal details.</p>
-                    @hasanyrole('registrar')
-                    <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-action w-100">
-                        <i class="fas fa-plus-circle me-2"></i> Create Case
-                    </a>
-                    @else
-                    <span class="btn btn-outline-secondary w-100 disabled">Registry / case staff only</span>
-                    @endhasanyrole
-                </div>
-            </div>
-        </div>
-        @endcan
-        @if (auth()->user()->hasRole('user') || auth()->user()->canAny(['Review:Case', 'RecordClosure:Case', 'ReturnMagistratesReferral:Case']))
-        <div class="col-md-4">
-            <div class="feature-card card">
-                <div class="card-body">
-                    <div class="card-number">MODULE 03</div>
-                    <div class="icon-box">
-                        <i class="fas fa-search fa-lg"></i>
-                    </div>
-                    <h5 class="card-title">Case Reviews</h5>
-                    <p class="card-text text-muted">View cases pending or completed review processes.</p>
-                    <a href="{{ route('crime.CaseReview.index') }}" class="btn btn-action w-100">
-                        <i class="fas fa-clipboard-list me-2"></i> Review Cases
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endif
-        @if (auth()->user()->hasRole('user') || auth()->user()->canAny(['Allocate:Case', 'AllocateAppeal:Case']))
-        <div class="col-md-4">
-            <div class="feature-card card">
-                <div class="card-body">
-                    <div class="card-number">MODULE 04</div>
-                    <div class="icon-box">
-                        <i class="fas fa-balance-scale fa-lg"></i>
-                    </div>
-                    <h5 class="card-title">Appeal Cases</h5>
-                    <p class="card-text text-muted">Track and manage appeal cases with detailed documentation.</p>
-                    <a href="{{ route('crime.appeal.index') }}" class="btn btn-action w-100">
-                        <i class="fas fa-gavel me-2"></i> Manage Appeals
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endif
-        @canany(['RecordCourtCase:Case', 'FileCourtCase:Case'])
-        <div class="col-md-4">
-            <div class="feature-card card">
-                <div class="card-body">
-                    <div class="card-number">MODULE 05</div>
-                    <div class="icon-box">
-                        <i class="fas fa-calendar-alt fa-lg"></i>
-                    </div>
-                    <h5 class="card-title">Court Hearings</h5>
-                    <p class="card-text text-muted">Monitor upcoming hearings and courtroom schedules.</p>
-                    <a href="{{ route('crime.court-hearings.index') }}" class="btn btn-action w-100">
-                        <i class="fas fa-calendar me-2"></i> View Hearings
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endcanany
-        @can('Create:Case')
-        <div class="col-md-4">
-            <div class="feature-card card">
-                <div class="card-body">
-                    <div class="card-number">MODULE 06</div>
-                    <div class="icon-box">
-                        <i class="fas fa-users fa-lg"></i>
-                    </div>
-                    <h5 class="card-title">Victim Management</h5>
-                    <p class="card-text text-muted">Register and update details of victims involved in cases.</p>
-                    <a href="{{ route('crime.victim.index') }}" class="btn btn-action w-100">
-                        <i class="fas fa-user-shield me-2"></i> Manage Victims
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endcan
-        @canany(['RecordCourtNotice:Case', 'DecideAppealGrounds:Case', 'AllocateAppeal:Case'])
-        <div class="col-md-4">
-            <div class="feature-card card">
-                <div class="card-body">
-                    <div class="card-number">MODULE 07</div>
-                    <div class="icon-box">
-                        <i class="fas fa-scale-unbalanced fa-lg"></i>
-                    </div>
-                    <h5 class="card-title">Appeals by the Accused</h5>
-                    <p class="card-text text-muted">Appeals lodged by the accused: brought to the AG, then allocated to a lawyer.</p>
-                    <a href="{{ route('crime.appeal-notices.index') }}" class="btn btn-action w-100">
-                        <i class="fas fa-gavel me-2"></i> View Appeals
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endcanany
-        @can('RecordCourtOfAppeal:Case')
-        <div class="col-md-4">
-            <div class="feature-card card">
-                <div class="card-body">
-                    <div class="card-number">MODULE 08</div>
-                    <div class="icon-box">
-                        <i class="fas fa-landmark fa-lg"></i>
-                    </div>
-                    <h5 class="card-title">Court of Appeal</h5>
-                    <p class="card-text text-muted">Track cases escalated to the Court of Appeal.</p>
-                    <a href="{{ route('crime.courtOfAppeal.index') }}" class="btn btn-action w-100">
-                        <i class="fas fa-university me-2"></i> View Court of Appeal
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endcan
-        @can('RecordCourtNotice:Case')
-        <div class="col-md-4">
-            <div class="feature-card card">
-                <div class="card-body">
-                    <div class="card-number">MODULE 09</div>
-                    <div class="icon-box">
-                        <i class="fas fa-envelope-open-text fa-lg"></i>
-                    </div>
-                    <h5 class="card-title">Court Notices</h5>
-                    <p class="card-text text-muted">PTC dates and hearing notices collected from the pigeon hole.</p>
-                    <a href="{{ route('crime.court-notices.index') }}" class="btn btn-action w-100">
-                        <i class="fas fa-inbox me-2"></i> View Court Notices
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endcan
-    </div>
 </div>
 @endsection
