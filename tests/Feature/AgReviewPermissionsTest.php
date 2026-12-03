@@ -74,7 +74,7 @@ class AgReviewPermissionsTest extends TestCase
         $this->actingAs($this->users['ag'])->put(route('crime.ag-reviews.update', $review->id), [
             'ag_decision' => 'approved',
             'decision_date' => now()->toDateString(),
-            'charge_signed' => '1',
+            'ag_signature' => self::SIGNATURE,
         ])->assertRedirect(route('crime.ag-reviews.index'));
 
         $this->assertSame('approved', $review->fresh()->ag_decision);

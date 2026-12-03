@@ -65,6 +65,8 @@
         width: 260px;
         text-align: center;
     }
+    .charge-doc-signimg { display: block; max-height: 70px; max-width: 220px; margin: 0 auto -6px; }
+    .charge-doc-signedat { font-size: .72rem; color: #6b7280; margin-top: .15rem; }
     .charge-doc-signline {
         border-bottom: 1px dotted #1a1a1a;
         height: 2.5rem;

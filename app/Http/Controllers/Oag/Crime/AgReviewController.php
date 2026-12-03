@@ -247,6 +247,10 @@ class AgReviewController extends Controller
             'updated_by' => auth()->id(),
         ];
 
+        if ($approved && $agReview->isProsecution()) {
+            $data += $this->storeSignature($request, $agReview);
+        }
+
         $this->agReviewRepository->update($id, $data);
 
         if ($approved && $agReview->isProsecution()) {
@@ -257,6 +261,34 @@ class AgReviewController extends Controller
 
         return redirect()->route('crime.ag-reviews.index')
             ->with('success', $approved ? 'AG decision recorded.' : 'File returned to the DPP with your comments.');
+    }
+
+    /**
+     * Keep the AG's signature with this decision (its own copy, so a later
+     * change to the saved signature never alters a signed charge), and
+     * remember it for next time when asked.
+     */
+    private function storeSignature(\App\Http\Requests\Oag\Crime\AgReviewUpdateRequest $request, AgReview $agReview): array
+    {
+        $user = $request->user();
+        $disk = Storage::disk('local');
+        $useSaved = $request->boolean('use_saved_signature') && $request->savedSignaturePath();
+        $png = $useSaved ? $disk->get($request->savedSignaturePath()) : $request->signaturePng();
+
+        $path = 'signatures/ag-reviews/'.$agReview->id.'-'.now()->format('YmdHis').'.png';
+        $disk->put($path, $png);
+
+        if (!$useSaved && $request->boolean('remember_signature')) {
+            $saved = 'signatures/users/'.$user->id.'.png';
+            $disk->put($saved, $png);
+            $user->forceFill(['signature_path' => $saved])->save();
+        }
+
+        return [
+            'ag_signature_path' => $path,
+            'ag_signed_by' => $user->id,
+            'ag_signed_at' => now(),
+        ];
     }
 
     public function destroy($id)

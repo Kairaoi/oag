@@ -123,8 +123,12 @@ class RegistryDispatchCertificateTest extends TestCase
         $this->actingAs($ag)->put(route('crime.ag-reviews.update', $agReview->id), [
             'ag_decision' => 'approved',
             'decision_date' => now()->toDateString(),
-            'charge_signed' => '1',
+            'ag_signature' => self::SIGNATURE,
         ])->assertSessionHasNoErrors();
+
+        // The signature now prints on the charge on the submission page.
+        $this->actingAs($dpp)->get(route('crime.ag-reviews.show', $agReview->id))
+            ->assertOk()->assertSee('Signed by the AG')->assertSee(self::SIGNATURE, false);
 
         // 5. The Registrar (law clerk) files the charge — dispatched.
         $this->actingAs($lawClerk)->post(route('crime.registry-dispatches.store'), [
@@ -149,5 +153,7 @@ class RegistryDispatchCertificateTest extends TestCase
         $response->assertSee('Pauline Beiatau');
         $response->assertSee('Attorney General');
         $response->assertSee('Charged by: Terenga Rimon');
+        $response->assertSee(self::SIGNATURE, false);
+        $response->assertSee('Signed electronically');
     }
 }

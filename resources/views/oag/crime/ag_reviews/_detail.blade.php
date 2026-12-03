@@ -202,11 +202,21 @@
             @if ($agReview->isProsecution() && $case->offences->isNotEmpty())
                 <div class="card mb-4">
                     <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
-                        <span>Charge (draft)</span>
-                        <span class="small text-muted fw-normal">From the lawyer's Case Review &middot; court, date and signature are added when filed</span>
+                        @if ($agReview->isSigned())
+                            <span>Charge <span class="badge bg-success ms-1"><i class="fas fa-signature me-1"></i>Signed by the AG</span></span>
+                            <span class="small text-muted fw-normal">Court and date are added when the Registry files it</span>
+                        @else
+                            <span>Charge (draft)</span>
+                            <span class="small text-muted fw-normal">From the lawyer's Case Review &middot; the AG signs it on approval</span>
+                        @endif
                     </div>
                     <div class="card-body">
-                        @include('oag.crime.partials._charge_document', ['case' => $case, 'showFooter' => false, 'class' => 'charge-doc--preview'])
+                        @include('oag.crime.partials._charge_document', [
+                            'case' => $case, 'showFooter' => false, 'class' => 'charge-doc--preview',
+                            'signature' => $agReview->signatureDataUri(),
+                            'signedAt' => $agReview->ag_signed_at,
+                            'signerName' => $agReview->signedBy?->name,
+                        ])
                     </div>
                 </div>
                 @include('oag.crime.partials._charge_document_styles')

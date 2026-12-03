@@ -174,7 +174,7 @@ class EndToEndWorkflowTest extends TestCase
         // 10 / 11 / 12. AG approves (signing the charge for a prosecution).
         $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round->id), array_filter([
             'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
-            'charge_signed' => $recommendation === 'prosecute' ? '1' : null,
+            'ag_signature' => $recommendation === 'prosecute' ? self::SIGNATURE : null,
         ]))->assertSessionHasNoErrors();
 
         // A decided round is locked.

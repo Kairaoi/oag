@@ -168,14 +168,27 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round3->id), ['action' => 'forward']);
         $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
             'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
-        ])->assertSessionHasErrors('charge_signed');
+        ])->assertSessionHasErrors(['ag_signature' => 'Sign the charge before approving.']);
         $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
-            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(), 'charge_signed' => '1',
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
+            'ag_signature' => 'data:image/png;base64,'.base64_encode('not an image'),
+        ])->assertSessionHasErrors(['ag_signature' => 'The signature could not be read. Clear it and sign again.']);
+        // No saved signature yet, so "use saved" alone is not enough.
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(), 'use_saved_signature' => '1',
+        ])->assertSessionHasErrors('ag_signature');
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
+            'ag_signature' => self::SIGNATURE, 'remember_signature' => '1',
             'signed_charge_file' => UploadedFile::fake()->create('signed.pdf', 10, 'application/pdf'),
         ])->assertRedirect();
         $round3->refresh();
         $this->assertSame(AgReview::STATUS_APPROVED, $round3->status);
         $this->assertNotNull($round3->charge_signed_at);
+        $this->assertTrue($round3->isSigned());
+        $this->assertSame($this->ag->id, $round3->ag_signed_by);
+        $this->assertSame(self::SIGNATURE, $round3->signatureDataUri());
+        $this->assertNotNull($this->ag->fresh()->signature_path, 'remembered for next time');
         $this->assertTrue($round3->hasDocument('signed_charge'));
         $this->assertCount(2, $round3->documentsOf('charge'), 'carried into the final round');
         $this->assertSame('AG Approved', $this->label($case, $this->registrar));
@@ -341,7 +354,7 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->dpp)->get(route('crime.boards.index'))->assertOk()->assertSee('Submissions to review');
 
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $review->id), ['action' => 'forward']);
-        $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $review->id))->assertOk()->assertSee('I have signed the charge');
+        $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $review->id))->assertOk()->assertSee('Sign the charge')->assertSee('sig-pad', false);
         $this->actingAs($this->ag)->get(route('crime.criminalCase.show', $case->id))->assertOk();
         $this->actingAs($this->registrar)->get(route('crime.police-returns.index'))->assertOk();
     }

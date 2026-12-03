@@ -34,6 +34,7 @@ class User extends Authenticatable implements FilamentUser
         'name',
         'email',
         'password',
+        'signature_path',
     ];
 
     /**
