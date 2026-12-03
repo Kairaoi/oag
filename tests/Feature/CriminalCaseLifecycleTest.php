@@ -229,6 +229,9 @@ class CriminalCaseLifecycleTest extends TestCase
         $this->actingAs($this->lawyer)->get(route('home'))->assertOk()
             ->assertSee('Lawyer')
             ->assertSee('Cases allocated to you to accept or reject')
+            ->assertSee('Your cases')
+            ->assertSee('Republic vs Test')
+            ->assertSee(route('crime.criminalCase.show', $case->id), false)
             ->assertSee('My cases')
             ->assertSee('Case reviews')
             ->assertSee('Submissions')
@@ -250,6 +253,7 @@ class CriminalCaseLifecycleTest extends TestCase
             ->assertSee('Appeals by the accused')
             ->assertSee('Reports')
             ->assertSee('All clear')
+            ->assertSee('Recent cases')
             ->assertDontSee('Case reviews')
             ->assertDontSee('Register a case');
 

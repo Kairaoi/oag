@@ -34,10 +34,10 @@
     .todo .count { margin-left: auto; min-width: 2rem; text-align: center; font-weight: 700; background: #f5a623; color: #0a2463;
         border-radius: 999px; padding: .1rem .55rem; }
     .todo .fa-chevron-right { color: #b6bdc9; font-size: .8rem; }
-    .all-clear { padding: 1.75rem 1.25rem; text-align: center; color: #5d6779; }
-    .all-clear i { font-size: 2rem; color: #198754; }
+    .all-clear { text-align: center; color: #5d6779; }
+    .all-clear i { font-size: 1.75rem; color: #198754; }
 
-    .shortcuts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
+    .shortcuts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .6rem; }
     .shortcut { display: flex; align-items: center; gap: .75rem; padding: .85rem 1rem; background: #fff; border: 1px solid #e3e7ef;
         border-radius: 10px; color: #1c2434; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
     .shortcut:hover { border-color: #0a2463; box-shadow: 0 4px 14px rgba(10, 36, 99, .08); color: #0a2463; }
@@ -46,7 +46,18 @@
     .shortcut.primary { border-color: #f5a623; }
     .shortcut.primary .ico { background: #f5a623; color: #0a2463; }
     .shortcut .t { font-weight: 600; line-height: 1.2; }
-    .shortcut .h { font-size: .8rem; color: #6b7280; }
+    .shortcut .h { font-size: .78rem; color: #6b7280; }
+    .section-label { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8a93a3; margin-bottom: .6rem; }
+
+    .case-row { display: flex; align-items: center; gap: .75rem; padding: .7rem 1.25rem; border-top: 1px solid #f0f2f6;
+        color: #1c2434; text-decoration: none; }
+    .case-row:first-child { border-top: 0; }
+    .case-row:hover { background: #f8f9fc; color: #0a2463; }
+    .case-row .name { font-weight: 600; line-height: 1.2; }
+    .case-row .num { font-size: .78rem; color: #8a93a3; }
+    .case-row .badge { margin-left: auto; font-weight: 500; white-space: nowrap; }
+    .dash-card .foot { display: block; padding: .65rem 1.25rem; border-top: 1px solid #eef1f6; font-size: .88rem; text-decoration: none; }
+    .all-clear { padding: 1.25rem; }
 </style>
 @endpush
 
@@ -84,10 +95,21 @@
             </div>
         </form>
 
-        <div class="row g-4">
+        {{-- Shortcuts for this role only --}}
+        <div class="section-label">Go to</div>
+        <div class="shortcuts mb-4">
+            @foreach ($shortcuts as $s)
+                <a class="shortcut {{ $s['icon'] === 'fa-plus-circle' ? 'primary' : '' }}" href="{{ $s['url'] }}">
+                    <span class="ico"><i class="fas {{ $s['icon'] }}"></i></span>
+                    <span><span class="t d-block">{{ $s['label'] }}</span><span class="h">{{ $s['hint'] }}</span></span>
+                </a>
+            @endforeach
+        </div>
+
+        <div class="row g-4 align-items-start">
             {{-- What is waiting on you --}}
-            <div class="col-lg-7">
-                <div class="dash-card h-100">
+            <div class="col-lg-6">
+                <div class="dash-card">
                     <div class="head"><i class="fas fa-tasks text-primary"></i><h2>Waiting on you</h2>
                         @if ($waiting)<span class="ms-auto small text-muted">{{ $waiting }} in total</span>@endif
                     </div>
@@ -108,20 +130,27 @@
                 </div>
             </div>
 
-            {{-- Shortcuts for this role only --}}
-            <div class="col-lg-5">
-                <div class="dash-card h-100">
-                    <div class="head"><i class="fas fa-bolt text-primary"></i><h2>Go to</h2></div>
-                    <div class="p-3">
-                        <div class="shortcuts" style="grid-template-columns: 1fr;">
-                            @foreach ($shortcuts as $s)
-                                <a class="shortcut {{ $loop->first && $s['icon'] === 'fa-plus-circle' ? 'primary' : '' }}" href="{{ $s['url'] }}">
-                                    <span class="ico"><i class="fas {{ $s['icon'] }}"></i></span>
-                                    <span><span class="t d-block">{{ $s['label'] }}</span><span class="h">{{ $s['hint'] }}</span></span>
-                                </a>
-                            @endforeach
+            {{-- The user's cases (lawyer) or the latest registered (others) --}}
+            <div class="col-lg-6">
+                <div class="dash-card">
+                    <div class="head"><i class="fas fa-folder-open text-primary"></i><h2>{{ $casesTitle }}</h2></div>
+                    @forelse ($recentCases as $row)
+                        <a class="case-row" href="{{ route('crime.criminalCase.show', $row->id) }}">
+                            <span>
+                                <span class="name d-block">{{ $row->case_name }}</span>
+                                <span class="num">{{ $row->case_file_number }}</span>
+                            </span>
+                            <span class="badge bg-{{ $row->stage_color }} {{ in_array($row->stage_color, ['warning', 'info', 'light'], true) ? 'text-dark' : '' }}">{{ $row->case_status }}</span>
+                        </a>
+                    @empty
+                        <div class="all-clear">
+                            <i class="far fa-folder-open d-block mb-2 text-muted"></i>
+                            <div class="small">No cases yet.</div>
                         </div>
-                    </div>
+                    @endforelse
+                    @if ($recentCases->isNotEmpty())
+                        <a class="foot" href="{{ route('crime.criminalCase.index') }}">See all cases <i class="fas fa-arrow-right ms-1"></i></a>
+                    @endif
                 </div>
             </div>
         </div>

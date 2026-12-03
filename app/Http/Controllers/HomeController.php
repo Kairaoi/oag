@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
 use App\Support\CrimeAttention;
+use App\Support\CrimeWorkflow;
 
 class HomeController extends Controller
 {
@@ -27,12 +28,21 @@ class HomeController extends Controller
 
         $attention = [];
         $myCaseCount = null;
+        $recentCases = collect();
+        $ownList = $user->hasRole('user') && !$user->hasAnyRole(['dpp', 'super_admin']);
         if ($inCrime) {
             $rows = $cases->getForDataTable();
             $attention = CrimeAttention::for($user, $rows);
+            $mine = $rows->filter(fn ($r) => (int) $r->lawyer_id === (int) $user->id);
             if ($user->hasRole('user')) {
-                $myCaseCount = $rows->filter(fn ($r) => (int) $r->lawyer_id === (int) $user->id)->count();
+                $myCaseCount = $mine->count();
             }
+            // A lawyer's own cases; everyone else the most recently registered.
+            $recentCases = ($ownList ? $mine : $rows)->take(6)->map(function ($row) {
+                $stage = CrimeWorkflow::STAGES[CrimeWorkflow::stageFor($row->case_status)] ?? null;
+                $row->stage_color = $stage['color'] ?? 'secondary';
+                return $row;
+            })->values();
         }
 
         return view('home', [
@@ -40,6 +50,8 @@ class HomeController extends Controller
             'inCrime' => $inCrime,
             'attention' => $attention,
             'myCaseCount' => $myCaseCount,
+            'recentCases' => $recentCases,
+            'casesTitle' => $ownList ? 'Your cases' : 'Recent cases',
             'shortcuts' => $inCrime ? $this->shortcutsFor($user) : [],
         ]);
     }
