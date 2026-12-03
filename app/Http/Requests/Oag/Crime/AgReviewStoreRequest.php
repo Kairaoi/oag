@@ -55,7 +55,7 @@ class AgReviewStoreRequest extends FormRequest
      */
     public function rules(): array
     {
-        $document = 'file|mimes:pdf,doc,docx,jpg,jpeg,png|max:20480';
+        $document = ['file', 'max:20480', new \App\Rules\CaseDocument];
 
         return [
             'case_id' => 'required|exists:cases,id',

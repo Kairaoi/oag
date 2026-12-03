@@ -35,7 +35,7 @@ class AgReviewUpdateRequest extends FormRequest
             // Procedure step 10: the AG signs the charge when approving a
             // prosecution.
             'charge_signed' => $prosecution ? 'accepted_if:ag_decision,approved' : 'nullable',
-            'signed_charge_file' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:20480',
+            'signed_charge_file' => ['nullable', 'file', 'max:20480', new \App\Rules\CaseDocument],
         ];
     }
 

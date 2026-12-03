@@ -256,6 +256,35 @@ class ProsecutionProcedureTest extends TestCase
         $this->assertSame('magistrates_police', PoliceReturn::where('case_id', $case->id)->value('reason'));
     }
 
+    /** A real upload whose content type is read from the bytes, like on the server. */
+    private function realUpload(string $name, string $bytes): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'up');
+        file_put_contents($path, $bytes);
+
+        return new UploadedFile($path, $name, null, null, true);
+    }
+
+    public function test_word_files_read_as_generic_binary_are_accepted_but_other_files_are_not(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+
+        // Not a document at all: rejected, naming the file.
+        $this->submit($case, 'prosecute', ['charge_files' => [$this->realUpload('notes.txt', 'plain text')]])
+            ->assertSessionHasErrors(['charge_files.0' => 'notes.txt is not a PDF, Word document or image (pdf, doc, docx, jpg, png).']);
+
+        // Called .pdf but the content is plain text: rejected.
+        $this->submit($case, 'prosecute', ['charge_files' => [$this->realUpload('charge.pdf', 'not really a pdf')]])
+            ->assertSessionHasErrors('charge_files.0');
+
+        // A genuine .docx that the server can only read as binary data: accepted.
+        $this->submit($case, 'prosecute', [
+            'charge_files' => [$this->realUpload('charge.docx', random_bytes(2048))],
+            'brief_files' => [$this->realUpload('brief.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertCount(1, $this->latest($case)->documentsOf('charge'));
+    }
+
     public function test_pages_render_for_each_role(): void
     {
         $case = $this->reviewedCase('sufficient_evidence');
