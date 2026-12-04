@@ -318,6 +318,72 @@
                     : `These files add up to ${fmt(total)}; one submission can carry up to ${TOTAL_MB} MB. Attach fewer or smaller files and try again.`;
                 banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }, true);
+
+            // Remember submit buttons as they were, before a form's own
+            // handler turns them into a "Submitting..." spinner.
+            document.addEventListener('submit', function (e) {
+                e.target.querySelectorAll('button[type=submit], button:not([type]), input[type=submit]').forEach(function (b) {
+                    b.dataset.uploadOrigHtml = b.innerHTML;
+                });
+            }, true);
+
+            function restoreButtons(form) {
+                form.querySelectorAll('button[type=submit], button:not([type]), input[type=submit]').forEach(function (b) {
+                    b.disabled = false;
+                    if (b.dataset.uploadOrigHtml !== undefined) b.innerHTML = b.dataset.uploadOrigHtml;
+                });
+            }
+
+            function warn(form, text) {
+                let banner = form.querySelector(':scope > .upload-size-banner');
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.className = 'upload-size-banner alert alert-danger';
+                    banner.setAttribute('role', 'alert');
+                    form.insertAdjacentElement('afterbegin', banner);
+                }
+                banner.innerHTML = '<strong><i class="fas fa-exclamation-triangle me-1"></i> Not sent.</strong> ';
+                banner.appendChild(document.createTextNode(text));
+                restoreButtons(form);
+                banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            // Forms with files attached are sent in the background, so that a
+            // "too large" refusal from the server (nginx or PHP answer 413
+            // before the app sees the request) shows a warning on the form,
+            // with everything still filled in, instead of a bare error page.
+            // Any other answer is shown exactly as a normal submit would.
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                if (e.defaultPrevented || form.hasAttribute('data-native-submit')) return;
+                if ((form.getAttribute('method') || 'get').toLowerCase() !== 'post') return;
+                const hasFiles = Array.from(form.querySelectorAll('input[type=file]')).some((i) => i.files && i.files.length);
+                if (!hasFiles || !window.fetch || !window.FormData) return;
+
+                e.preventDefault();
+                let body;
+                try { body = new FormData(form, e.submitter || undefined); } catch (err) { body = new FormData(form); }
+
+                fetch(form.action, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'Accept': 'text/html' } })
+                    .then(function (res) {
+                        if (res.status === 413) {
+                            warn(form, 'The attached files are larger than the server accepts in one submission, so nothing was saved. '
+                                + 'Try smaller files (for example a reduced-size PDF) or fewer at a time. '
+                                + 'If this keeps happening, ask the system administrator to raise the upload limit.');
+                            return;
+                        }
+                        return res.text().then(function (html) {
+                            // Show the server's page as a normal submit would.
+                            document.open();
+                            document.write(html);
+                            document.close();
+                            if (res.url) history.replaceState(null, '', res.url);
+                        });
+                    })
+                    .catch(function () {
+                        warn(form, 'The upload could not reach the server (the connection may have dropped). Nothing was saved; please try again.');
+                    });
+            });
         })();
     </script>
 
