@@ -165,6 +165,9 @@ class CriminalCaseController extends Controller
         return view('oag.accused.create', [
             'cases' => $cases,
             'selected_case_id' => $id,
+            'case' => $criminalCase,
+            // Accused already added, so "add another" shows progress.
+            'existingAccused' => $criminalCase->accused()->orderBy('id')->get(),
             'islands' => $islands,
             'offencesByCategory' => $offencesByCategory,
         ]);

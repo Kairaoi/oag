@@ -249,7 +249,36 @@ class CriminalCaseLifecycleTest extends TestCase
             $this->actingAs($user)->get(route('home'))->assertOk()->assertDontSee('Register a case');
         }
 
-        $this->actingAs($this->registrar)->get(route('crime.criminalCase.create'))->assertOk();
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.create'))->assertOk()
+            ->assertSee('Register a new case')->assertSee('DPP allocates')
+            ->assertSee('value="' . now()->format('Y-m-d') . '"', false);
+
+        // The form's starting text is not a name; dates must make sense.
+        $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);
+        $file = ['case_file_number' => 'NEW-' . uniqid(), 'date_file_received' => now()->toDateString(), 'island_id' => $islandId];
+        $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $file + ['case_name' => 'Republic vs '])
+            ->assertSessionHasErrors(['case_name' => 'Add the accused\'s name after "Republic vs".']);
+        $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $file + [
+            'case_name' => 'Republic vs Tom', 'date_of_incident' => now()->addDay()->toDateString(),
+        ])->assertSessionHasErrors('date_of_incident');
+        $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), array_merge($file, [
+            'case_name' => 'Republic vs Tom', 'date_file_received' => now()->addDay()->toDateString(),
+        ]))->assertSessionHasErrors('date_file_received');
+        $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $file + [
+            'case_name' => 'Republic vs Tom', 'date_of_incident' => now()->subWeek()->toDateString(),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        // Step 2: the accused, on this case, listing who is already added.
+        $newCase = CriminalCase::where('case_file_number', $file['case_file_number'])->firstOrFail();
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.createAccused', $newCase->id))->assertOk()
+            ->assertSee('Add the accused')->assertSee('Republic vs Tom')
+            ->assertSee('Save and add victims')->assertDontSee('Already added');
+        $this->actingAs($this->registrar)->post(route('crime.accused.store'), [
+            'case_id' => $newCase->id, 'first_name' => 'Tom', 'last_name' => 'Teatao', 'gender' => 'Male',
+            'date_of_birth' => '1990-01-01', 'island_id' => $islandId, 'add_another_accused' => '1',
+        ])->assertRedirect(route('crime.criminalCase.createAccused', $newCase->id));
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.createAccused', $newCase->id))->assertOk()
+            ->assertSee('Already added')->assertSee('Tom Teatao');
         $this->actingAs($this->registrar)->get(route('home'))->assertOk()->assertSee('Register a case');
     }
 
