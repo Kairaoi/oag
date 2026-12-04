@@ -197,6 +197,21 @@ class CriminalCaseLifecycleTest extends TestCase
         $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), ['case_id' => $case->id])
             ->assertStatus(302); // passes authorization, fails ordinary validation
 
+        // The form opens on this case (no case to pick again) and shows the
+        // appeal decision being taken further.
+        $this->actingAs($this->lawyer)->get(route('crime.courtOfAppeal.create', $case->id))->assertOk()
+            ->assertSee('Take a case to the Court of Appeal')
+            ->assertSee('<input type="hidden" name="case_id" value="' . $case->id . '">', false)
+            ->assertSee('The appeal decision is what goes to the Court of Appeal.')
+            ->assertDontSee('Choose the case');
+        $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), [
+            'case_id' => $case->id, 'filing_date_source' => 'someone', 'appeal_filing_date' => now()->toDateString(),
+        ])->assertSessionHasErrors('filing_date_source');
+        $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), [
+            'case_id' => $case->id, 'filing_date_source' => 'defendant', 'appeal_filing_date' => now()->toDateString(),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseHas('court_of_appeals', ['case_id' => $case->id, 'filing_date_source' => 'defendant']);
+
         // ...but not for a first appeal, which is against the court case's judgment.
         $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), [
             'case_id' => $case->id, 'filing_date_type' => 'defendant',

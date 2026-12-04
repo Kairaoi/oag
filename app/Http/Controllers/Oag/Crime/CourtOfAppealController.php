@@ -40,6 +40,9 @@ class CourtOfAppealController extends Controller
     {
         abort_unless(auth()->user()->can('RecordCourtOfAppeal:Case'), 403);
 
+        $case = null;
+        $priorAppeal = null;
+        $courtCase = null;
         if ($caseId) {
             $case = $this->criminalCaseRepository->getById($caseId);
 
@@ -48,10 +51,16 @@ class CourtOfAppealController extends Controller
             }
 
             $this->assertCaseIsActionable($case);
+            $case->loadMissing(['accused', 'lawyer']);
+            // What is being taken to the Court of Appeal: the latest appeal
+            // decision, or else the court's judgment.
+            $priorAppeal = \App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)->orderByDesc('id')->first();
+            $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id)
+                ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
         }
 
         $cases = $this->criminalCaseRepository->pluck();
-        return view('oag.crime.court_of_appeals.create', compact('cases', 'caseId'));
+        return view('oag.crime.court_of_appeals.create', compact('cases', 'caseId', 'case', 'priorAppeal', 'courtCase'));
     }
 
     public function store(\App\Http\Requests\Oag\Crime\CourtOfAppealStoreRequest $request)
@@ -70,7 +79,7 @@ class CourtOfAppealController extends Controller
             $appeal = $this->courtOfAppealRepository->create($validated);
             Log::info('Court of Appeal created:', $appeal->toArray());
 
-            return redirect()->route('crime.courtOfAppeal.index')->with('success', 'Court of Appeal record created successfully.');
+            return redirect()->route('crime.courtOfAppeal.show', $appeal->id)->with('success', 'Court of Appeal case recorded.');
         } catch (\Exception $e) {
             Log::error('Error creating court of appeal: ' . $e->getMessage());
             return back()->withInput()->with('error', 'Failed to create court of appeal record.');
