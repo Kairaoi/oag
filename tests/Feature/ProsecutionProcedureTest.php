@@ -151,6 +151,19 @@ class ProsecutionProcedureTest extends TestCase
 
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round2->id), ['action' => 'forward'])->assertRedirect();
         $this->assertSame(AgReview::STATUS_PENDING_AG, $round2->fresh()->status);
+
+        // The AG's submissions page leads with what waits for a decision;
+        // the DPP's queue is clear; another lawyer sees none of it.
+        $this->actingAs($this->ag)->get(route('crime.ag-reviews.index'))->assertOk()
+            ->assertSee('Waiting for your decision')->assertSee('Review and decide')
+            ->assertSee(route('crime.ag-reviews.edit', $round2->id), false);
+        $this->actingAs($this->dpp)->get(route('crime.ag-reviews.index'))->assertOk()
+            ->assertSee('Waiting for your review')->assertSee('Nothing is waiting on you.');
+        $this->assertCount(1, $this->actingAs($this->ag)->getJson(route('crime.ag-reviews.datatables', ['stage' => 'pending_ag']))->json('data'));
+        $this->assertCount(0, $this->actingAs($this->ag)->getJson(route('crime.ag-reviews.datatables', ['stage' => 'approved']))->json('data'));
+        $outsider = User::factory()->create()->assignRole('user');
+        $this->assertCount(0, $this->actingAs($outsider)->getJson(route('crime.ag-reviews.datatables'))->json('data'));
+        $this->assertGreaterThan(0, count($this->actingAs($this->lawyer)->getJson(route('crime.ag-reviews.datatables'))->json('data')));
         $this->assertSame('Submitted to AG', $this->label($case, $this->ag));
 
         // 9. AG returns it with comments -> to the DPP -> to the lawyer.

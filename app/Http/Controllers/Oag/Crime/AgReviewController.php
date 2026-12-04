@@ -41,14 +41,70 @@ class AgReviewController extends Controller
 
     public function index()
     {
-        return view('oag.crime.ag_reviews.index');
+        $user = auth()->user();
+        abort_unless($this->mayViewSubmissions($user), 403);
+
+        $rows = $this->visibleSubmissions();
+        $stageCounts = $rows->countBy('stage');
+
+        // What is waiting on this user, oldest first, as cards above the list.
+        if ($user->can('DecideAgReview:Case')) {
+            $queue = $rows->where('stage', AgReview::STATUS_PENDING_AG);
+            $queueTitle = 'Waiting for your decision';
+            $queueSince = 'forwarded_to_ag_at';
+        } elseif ($user->can('Review:Case')) {
+            $queue = $rows->whereIn('stage', [AgReview::STATUS_PENDING_DPP, AgReview::STATUS_RETURNED_BY_AG]);
+            $queueTitle = 'Waiting for your review';
+            $queueSince = 'submitted_at';
+        } elseif ($user->hasRole('user')) {
+            // A returned round is finished; the case waits for a new round
+            // unless one has already been submitted.
+            $active = $rows->whereIn('stage', AgReview::ACTIVE_STATUSES)->pluck('case_id')->all();
+            $queue = $rows->where('stage', AgReview::STATUS_RETURNED)->whereNotIn('case_id', $active)->unique('case_id');
+            $queueTitle = 'Returned to you for revision';
+            $queueSince = 'dpp_decided_at';
+        } else {
+            $queue = collect();
+            $queueTitle = null;
+            $queueSince = null;
+        }
+        $queue = $queue->sortBy(fn ($r) => $r->{$queueSince} ?? $r->submitted_at)->values();
+
+        return view('oag.crime.ag_reviews.index', compact('queue', 'queueTitle', 'queueSince', 'stageCounts'));
+    }
+
+    /** The criminal-division roles, or anyone given its permissions directly (e.g. a deputy allocator). */
+    private function mayViewSubmissions($user): bool
+    {
+        return $user->hasAnyRole(['dpp', 'ag', 'registrar', 'user', 'super_admin'])
+            || $user->canAny(['Allocate:Case', 'Reallocate:Case', 'Review:Case', 'DecideAgReview:Case', 'Create:Case', 'FileCourtCase:Case']);
+    }
+
+    /**
+     * Submissions the signed-in user may see: all of them for the DPP, AG,
+     * Registry and admin; for a lawyer only those on their own cases.
+     */
+    private function visibleSubmissions(string $search = '')
+    {
+        $user = auth()->user();
+        $rows = $this->agReviewRepository->getForDataTable($search);
+        if ($user->hasRole('user') && !$user->hasAnyRole(['dpp', 'ag', 'registrar', 'super_admin'])) {
+            $rows = $rows->filter(fn ($r) => (int) $r->lawyer_id === (int) $user->id || (int) $r->submitted_by === (int) $user->id)->values();
+        }
+
+        return $rows;
     }
 
     public function getDataTables(Request $request)
     {
-        $search = $request->input('search.value', '');
-        $query = $this->agReviewRepository->getForDataTable($search);
-        return DataTables::of($query)->make(true);
+        abort_unless($this->mayViewSubmissions(auth()->user()), 403);
+
+        $rows = $this->visibleSubmissions((string) $request->input('search.value', ''));
+        if (array_key_exists((string) $request->input('stage'), AgReview::STATUSES)) {
+            $rows = $rows->where('stage', $request->input('stage'))->values();
+        }
+
+        return DataTables::of($rows)->make(true);
     }
 
     /**
