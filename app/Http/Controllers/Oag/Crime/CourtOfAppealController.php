@@ -88,16 +88,22 @@ class CourtOfAppealController extends Controller
 
     public function show($id)
     {
-        $appeal = $this->courtOfAppealRepository->getByIdWithCaseName($id);
+        $appeal = $this->courtOfAppealRepository->getById($id);
         abort_if(!$appeal, 404);
+        $appeal->load(['case.accused', 'case.lawyer', 'creator', 'updater']);
+        // The earlier stages this record follows on from.
+        $priorAppeal = \App\Models\OAG\Crime\AppealDetail::where('case_id', $appeal->case_id)->orderByDesc('id')->first();
+        $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $appeal->case_id)
+            ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
 
-        return view('oag.crime.court_of_appeals.show', compact('appeal'));
+        return view('oag.crime.court_of_appeals.show', compact('appeal', 'priorAppeal', 'courtCase'));
     }
 
     public function edit($id)
     {
         $appeal = $this->courtOfAppealRepository->getById($id);
         abort_if(!$appeal, 404);
+        abort_unless($appeal->canBeEditedBy(auth()->user()), 403, 'Only the lawyer on this case (or the DPP) can edit its Court of Appeal record.');
         $cases = $this->criminalCaseRepository->pluck();
 
         return view('oag.crime.court_of_appeals.edit', compact('appeal', 'cases'));
@@ -111,7 +117,7 @@ class CourtOfAppealController extends Controller
 
         try {
             $this->courtOfAppealRepository->update($id, $validated);
-            return redirect()->route('crime.courtOfAppeal.index')->with('success', 'Court of Appeal record updated.');
+            return redirect()->route('crime.courtOfAppeal.show', $id)->with('success', 'Court of Appeal record updated.');
         } catch (\Exception $e) {
             Log::error('Error updating court of appeal: ' . $e->getMessage());
             return back()->with('error', 'Failed to update record.');
@@ -120,6 +126,10 @@ class CourtOfAppealController extends Controller
 
     public function destroy($id)
     {
+        $appeal = $this->courtOfAppealRepository->getById($id);
+        abort_if(!$appeal, 404);
+        abort_unless($appeal->canBeDeletedBy(auth()->user()), 403, 'Only the DPP can delete a Court of Appeal record.');
+
         try {
             $this->courtOfAppealRepository->deleteById($id);
             return response()->json(['message' => 'Record deleted successfully.']);

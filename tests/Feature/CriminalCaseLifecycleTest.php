@@ -212,6 +212,24 @@ class CriminalCaseLifecycleTest extends TestCase
         ])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseHas('court_of_appeals', ['case_id' => $case->id, 'filing_date_source' => 'defendant']);
 
+        // The record page reads in words, with Edit only for those allowed.
+        $coa = \App\Models\OAG\Crime\CourtOfAppeal::where('case_id', $case->id)->firstOrFail();
+        $this->actingAs($this->lawyer)->get(route('crime.courtOfAppeal.show', $coa->id))->assertOk()
+            ->assertSee('The accused (OAG responding)')
+            ->assertSee('Awaiting decision')
+            ->assertSee('How it got here')
+            ->assertSee(route('crime.courtOfAppeal.edit', $coa->id), false)
+            ->assertDontSee('Filing Date Source');
+        $this->actingAs($this->registrar)->get(route('crime.courtOfAppeal.show', $coa->id))->assertOk()
+            ->assertDontSee(route('crime.courtOfAppeal.edit', $coa->id), false);
+        $this->actingAs($this->registrar)->get(route('crime.courtOfAppeal.edit', $coa->id))->assertForbidden();
+
+        // Only the DPP can delete it.
+        foreach ([$this->registrar, $this->lawyer, $this->ag] as $user) {
+            $this->actingAs($user)->deleteJson(route('crime.courtOfAppeal.destroy', $coa->id))->assertForbidden();
+        }
+        $this->assertDatabaseHas('court_of_appeals', ['id' => $coa->id, 'deleted_at' => null]);
+
         // ...but not for a first appeal, which is against the court case's judgment.
         $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), [
             'case_id' => $case->id, 'filing_date_type' => 'defendant',

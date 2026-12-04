@@ -61,4 +61,38 @@ class CourtOfAppeal extends Model
     {
         return $this->belongsTo(User::class, 'updated_by');
     }
+
+    /** Who took the matter to the Court of Appeal (filing_date_source). */
+    public const PARTIES = [
+        'court' => 'The Republic (OAG appealing)',
+        'defendant' => 'The accused (OAG responding)',
+    ];
+
+    public const OUTCOMES = ['win' => 'Won', 'lose' => 'Lost'];
+
+    public function partyLabel(): ?string
+    {
+        return $this->filing_date_source ? (self::PARTIES[$this->filing_date_source] ?? ucfirst($this->filing_date_source)) : null;
+    }
+
+    public function outcomeLabel(): ?string
+    {
+        return $this->court_outcome ? (self::OUTCOMES[$this->court_outcome] ?? ucfirst($this->court_outcome)) : null;
+    }
+
+    /** The lawyer on the case records and corrects it (the DPP/administrator too). */
+    public function canBeEditedBy(\App\Models\User $user): bool
+    {
+        if ($user->hasAnyRole(['dpp', 'super_admin'])) {
+            return true;
+        }
+        $lawyerId = $this->case?->lawyer_id;
+
+        return $user->can('RecordCourtOfAppeal:Case') && ($lawyerId === null || (int) $lawyerId === (int) $user->id);
+    }
+
+    public function canBeDeletedBy(\App\Models\User $user): bool
+    {
+        return $user->can('Delete:Case');
+    }
 }
