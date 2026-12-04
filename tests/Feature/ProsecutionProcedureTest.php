@@ -443,6 +443,19 @@ class ProsecutionProcedureTest extends TestCase
             ->assertSee('The review was not saved.')
             ->assertSee('value="Assault occasioning harm"', false)
             ->assertSee('value="section 236 of the Penal Code"', false);
+
+        // The edit form keeps typed counts after a failed save too.
+        $review = DB::table('case_reviews')->insertGetId([
+            'case_id' => $case->id, 'evidence_status' => 'pending_review', 'review_date' => now(),
+            'created_by' => $this->lawyer->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($this->lawyer)->from(route('crime.CaseReview.edit', $review))->followingRedirects()
+            ->put(route('crime.CaseReview.update', $review), [
+                'case_id' => $case->id, 'evidence_status' => 'sufficient_evidence', 'review_date' => now()->format('Y-m-d\TH:i'),
+                'offences' => [['offence_name' => 'Burglary', 'category_id' => '', 'particulars' => 'Entered the store at night']],
+            ])
+            ->assertSee('value="Burglary"', false)
+            ->assertSee('Entered the store at night');
     }
 
     public function test_pages_render_for_each_role(): void

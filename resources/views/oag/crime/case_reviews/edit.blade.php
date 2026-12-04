@@ -132,24 +132,37 @@
         <div id="offenceGroupsSection" style="display: none;">
             <label>Offences Charged</label>
             <div id="offenceGroupsContainer">
-                @forelse($case->offences as $i => $offence)
+                @php
+                    // After a failed save, show what was typed; otherwise the saved counts.
+                    $offenceRows = old('offences') ?: $case->offences->map(fn ($o) => [
+                        'offence_name' => $o->offence_name,
+                        'category_id' => $o->pivot->category_id,
+                        'domestic_violence' => $o->pivot->is_domestic_violence,
+                        'statute_reference' => $o->pivot->statute_reference,
+                        'particulars' => $o->pivot->particulars,
+                    ])->all();
+                    $offenceRows = $offenceRows ?: [[]];
+                @endphp
+                @foreach (array_values($offenceRows) as $i => $row)
                     <div class="offence-group row mb-3">
                         <div class="form-group col-md-4">
-                            <input type="text" class="form-control" name="offences[{{ $i }}][offence_name]" value="{{ $offence->offence_name }}" placeholder="Offence">
+                            <input type="text" class="form-control @error("offences.$i.offence_name") is-invalid @enderror" name="offences[{{ $i }}][offence_name]" value="{{ $row['offence_name'] ?? '' }}" placeholder="Offence">
+                            @error("offences.$i.offence_name")<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
 
                         <div class="form-group col-md-4">
-                            <select class="form-control" name="offences[{{ $i }}][category_id]">
+                            <select class="form-control @error("offences.$i.category_id") is-invalid @enderror" name="offences[{{ $i }}][category_id]">
                                 <option value="">Select a category</option>
                                 @foreach($categories as $id => $name)
-                                    <option value="{{ $id }}" {{ $id == $offence->pivot->category_id ? 'selected' : '' }}>{{ $name }}</option>
+                                    <option value="{{ $id }}" {{ (string) ($row['category_id'] ?? '') === (string) $id ? 'selected' : '' }}>{{ $name }}</option>
                                 @endforeach
                             </select>
+                            @error("offences.$i.category_id")<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
 
                         <div class="form-group col-md-3 d-flex align-items-center">
                             <div class="form-check">
-                                <input type="checkbox" class="form-check-input" id="dv_{{ $i }}" name="offences[{{ $i }}][domestic_violence]" value="1" {{ $offence->pivot->is_domestic_violence ? 'checked' : '' }}>
+                                <input type="checkbox" class="form-check-input" id="dv_{{ $i }}" name="offences[{{ $i }}][domestic_violence]" value="1" {{ !empty($row['domestic_violence']) ? 'checked' : '' }}>
                                 <label class="form-check-label" for="dv_{{ $i }}">Domestic Violence</label>
                             </div>
                         </div>
@@ -160,51 +173,15 @@
 
                         <div class="form-group col-md-6">
                             <label class="small mb-1">Statute/Section Reference</label>
-                            <input type="text" class="form-control" name="offences[{{ $i }}][statute_reference]" value="{{ $offence->pivot->statute_reference }}" placeholder="e.g. section 135 (1) of the Penal Code, Cap 67">
+                            <input type="text" class="form-control" name="offences[{{ $i }}][statute_reference]" value="{{ $row['statute_reference'] ?? '' }}" placeholder="e.g. section 135 (1) of the Penal Code, Cap 67">
                         </div>
 
                         <div class="form-group col-md-6">
                             <label class="small mb-1">Particular of Offence</label>
-                            <textarea class="form-control" name="offences[{{ $i }}][particulars]" rows="2" placeholder="Who, when, where, how — the factual narrative for this count">{{ $offence->pivot->particulars }}</textarea>
+                            <textarea class="form-control" name="offences[{{ $i }}][particulars]" rows="2" placeholder="Who, when, where, how — the factual narrative for this count">{{ $row['particulars'] ?? '' }}</textarea>
                         </div>
                     </div>
-                @empty
-                    <div class="offence-group row mb-3">
-                        <div class="form-group col-md-4">
-                            <input type="text" class="form-control" name="offences[0][offence_name]" placeholder="Offence">
-                        </div>
-
-                        <div class="form-group col-md-4">
-                            <select class="form-control" name="offences[0][category_id]">
-                                <option value="">Select a category</option>
-                                @foreach($categories as $id => $name)
-                                    <option value="{{ $id }}">{{ $name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="form-group col-md-3 d-flex align-items-center">
-                            <div class="form-check">
-                                <input type="checkbox" class="form-check-input" id="dv_0" name="offences[0][domestic_violence]" value="1">
-                                <label class="form-check-label" for="dv_0">Domestic Violence</label>
-                            </div>
-                        </div>
-
-                        <div class="form-group col-md-1 d-flex align-items-end">
-                            <button type="button" class="btn btn-danger btn-sm remove-offence-group">&times;</button>
-                        </div>
-
-                        <div class="form-group col-md-6">
-                            <label class="small mb-1">Statute/Section Reference</label>
-                            <input type="text" class="form-control" name="offences[0][statute_reference]" placeholder="e.g. section 135 (1) of the Penal Code, Cap 67">
-                        </div>
-
-                        <div class="form-group col-md-6">
-                            <label class="small mb-1">Particular of Offence</label>
-                            <textarea class="form-control" name="offences[0][particulars]" rows="2" placeholder="Who, when, where, how — the factual narrative for this count"></textarea>
-                        </div>
-                    </div>
-                @endforelse
+                @endforeach
             </div>
 
             <div class="text-right mb-4">
@@ -293,7 +270,7 @@
         // omits itself from the request instead of shifting later rows out
         // of alignment the way a flat offence_id[]/category_id[] pair would.
         const offenceContainer = document.getElementById('offenceGroupsContainer');
-        let nextOffenceRowIndex = {{ max($case->offences->count(), 1) }};
+        let nextOffenceRowIndex = {{ count($offenceRows) }};
 
         document.getElementById('addOffenceGroup').addEventListener('click', function () {
             const original = offenceContainer.querySelector('.offence-group');
