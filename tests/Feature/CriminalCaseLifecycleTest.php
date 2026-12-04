@@ -278,7 +278,23 @@ class CriminalCaseLifecycleTest extends TestCase
             'date_of_birth' => '1990-01-01', 'island_id' => $islandId, 'add_another_accused' => '1',
         ])->assertRedirect(route('crime.criminalCase.createAccused', $newCase->id));
         $this->actingAs($this->registrar)->get(route('crime.criminalCase.createAccused', $newCase->id))->assertOk()
-            ->assertSee('Already added')->assertSee('Tom Teatao');
+            ->assertSee('Already added')->assertSee('Tom Teatao')->assertSee('Add another accused');
+
+        // Several accused at once: an incomplete one is named in the error
+        // and nothing is saved; complete, they are saved together.
+        $two = [
+            ['first_name' => 'Mere', 'last_name' => 'Tabo', 'gender' => 'Female', 'date_of_birth' => '1995-05-05', 'island_id' => $islandId],
+            ['first_name' => 'Ioane', 'last_name' => 'Kaure', 'gender' => 'Male', 'date_of_birth' => '', 'island_id' => $islandId],
+        ];
+        $this->actingAs($this->registrar)->post(route('crime.accused.store'), ['case_id' => $newCase->id, 'accused' => $two])
+            ->assertSessionHasErrors(['accused.1.date_of_birth' => 'The Accused 2 — date of birth field is required.']);
+        $this->assertSame(1, $newCase->accused()->count());
+        $two[1]['date_of_birth'] = '2009-03-03';
+        $this->actingAs($this->registrar)->post(route('crime.accused.store'), ['case_id' => $newCase->id, 'accused' => $two, 'continue_to_victim' => '1'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('crime.criminalCase.createVictim', $newCase->id))
+            ->assertSessionHas('success', '2 accused added: Mere Tabo, Ioane Kaure. Now add the victims.');
+        $this->assertSame(3, $newCase->accused()->count());
         $this->actingAs($this->registrar)->get(route('home'))->assertOk()->assertSee('Register a case');
     }
 

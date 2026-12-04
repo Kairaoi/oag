@@ -3,6 +3,9 @@
 @php
     $case = $case ?? null;
     $existingAccused = $existingAccused ?? collect();
+    // One block per accused; after a failed save, every block comes back.
+    $rows = old('accused') ?: [[]];
+    $defaultIsland = $case?->island_id;
 @endphp
 
 @push('styles')
@@ -23,6 +26,14 @@
     .nc-steps li.done .n { background: #198754; color: #fff; }
     .nc-steps li.current .n { background: #0a2463; color: #fff; }
     .ac-added { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .ac-person { border: 1px solid #e3e7ef; border-radius: 10px; padding: 1rem 1.1rem; margin-bottom: .9rem; background: #fcfdff; }
+    .ac-person-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+    .ac-person-head .num { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #0a2463; color: #fff; display: inline-flex;
+        align-items: center; justify-content: center; font-size: .78rem; font-weight: 700; }
+    .ac-person-head .title { font-weight: 600; color: #0a2463; }
+    .ac-person details summary { cursor: pointer; font-size: .85rem; color: #0a2463; margin-top: .75rem; }
+    .ac-add { border: 2px dashed #c3ccdf; border-radius: 10px; background: #fff; color: #0a2463; width: 100%; padding: .7rem; font-weight: 600; }
+    .ac-add:hover { border-color: #0a2463; background: #f4f6fa; }
     .ac-added .badge { font-weight: 500; font-size: .85rem; }
 </style>
 @endpush
@@ -73,7 +84,6 @@
         @csrf
 
         <div class="sec">
-            <div class="sec-title"><i class="fas fa-user me-1"></i> Who</div>
             @if ($case)
                 <input type="hidden" name="case_id" id="case_id" value="{{ $case->id }}" data-case-name="{{ $case->case_name }}">
             @else
@@ -87,71 +97,29 @@
                     </select>
                 </div>
             @endif
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label for="first_name" class="form-label">First name</label>
-                    <input type="text" id="first_name" name="first_name" maxlength="255" required
-                           class="form-control @error('first_name') is-invalid @enderror" value="{{ old('first_name') }}">
-                </div>
-                <div class="col-md-6">
-                    <label for="last_name" class="form-label">Last name</label>
-                    <input type="text" id="last_name" name="last_name" maxlength="255" required
-                           class="form-control @error('last_name') is-invalid @enderror" value="{{ old('last_name') }}">
-                </div>
-                <div class="col-12 ac-hint" id="name-hint" style="display:none;"><i class="fas fa-magic me-1"></i> Filled in from the case name; change it if needed.</div>
-                <div class="col-md-4">
-                    <label for="gender" class="form-label">Gender</label>
-                    <select id="gender" name="gender" required class="form-select @error('gender') is-invalid @enderror">
-                        <option value="">Choose…</option>
-                        @foreach (['Male', 'Female', 'Other'] as $g)
-                            <option value="{{ $g }}" @selected(old('gender') === $g)>{{ $g }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <label for="date_of_birth" class="form-label">Date of birth</label>
-                    <input type="date" id="date_of_birth" name="date_of_birth" required max="{{ now()->format('Y-m-d') }}"
-                           class="form-control @error('date_of_birth') is-invalid @enderror" value="{{ old('date_of_birth') }}">
-                    <div class="ac-hint" id="age-hint"></div>
-                </div>
-                <div class="col-md-4">
-                    <label for="island_id" class="form-label">Home island</label>
-                    <select id="island_id" name="island_id" required class="form-select @error('island_id') is-invalid @enderror">
-                        <option value="">Choose…</option>
-                        @foreach ($islands as $id => $name)
-                            <option value="{{ $id }}" @selected(old('island_id', $case?->island_id) == $id)>{{ $name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
-        </div>
 
-        <div class="sec">
-            <div class="sec-title"><i class="fas fa-address-card me-1"></i> Contact <span class="text-muted fw-normal small">(optional)</span></div>
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label for="phone" class="form-label">Phone</label>
-                    <input type="text" id="phone" name="phone" maxlength="20" class="form-control @error('phone') is-invalid @enderror" value="{{ old('phone') }}">
-                </div>
-                <div class="col-md-6">
-                    <label for="contact" class="form-label">Other contact</label>
-                    <input type="text" id="contact" name="contact" maxlength="255" placeholder="e.g. email, or a relative to contact"
-                           class="form-control @error('contact') is-invalid @enderror" value="{{ old('contact') }}">
-                </div>
-                <div class="col-12">
-                    <label for="address" class="form-label">Address</label>
-                    <textarea id="address" name="address" rows="2" class="form-control @error('address') is-invalid @enderror">{{ old('address') }}</textarea>
-                </div>
+            <div id="accused-list">
+                @foreach (array_values($rows) as $i => $row)
+                    @include('oag.accused._person', ['i' => $i, 'row' => $row, 'islands' => $islands, 'defaultIsland' => $defaultIsland])
+                @endforeach
             </div>
+
+            <button type="button" class="ac-add" id="add-accused"><i class="fas fa-user-plus me-1"></i> Add another accused</button>
+            <div class="ac-hint mt-2">Add everyone charged on this file here; they are all saved together.</div>
         </div>
 
         <div class="sec d-flex flex-wrap justify-content-end gap-2">
             @if ($case)
                 <a href="{{ route('crime.criminalCase.show', $case->id) }}" class="btn btn-outline-secondary me-auto">Finish later</a>
             @endif
-            <button type="submit" name="add_another_accused" value="1" class="btn btn-outline-primary"><i class="fas fa-user-plus me-1"></i> Save and add another accused</button>
+            <button type="submit" class="btn btn-outline-primary" id="save-only"><i class="fas fa-save me-1"></i> Save</button>
             <button type="submit" name="continue_to_victim" value="1" class="btn btn-primary"><i class="fas fa-arrow-right me-1"></i> Save and add victims</button>
         </div>
+
+        {{-- A blank block for "Add another accused" --}}
+        <template id="accused-template">
+            @include('oag.accused._person', ['i' => '__N__', 'row' => [], 'islands' => $islands, 'defaultIsland' => $defaultIsland])
+        </template>
     </form>
 </div>
 @endsection
@@ -159,17 +127,52 @@
 @push('scripts')
 <script>
     (function () {
+        const list = document.getElementById('accused-list');
+        const template = document.getElementById('accused-template').innerHTML;
         const caseInput = document.getElementById('case_id');
-        const first = document.getElementById('first_name');
-        const last = document.getElementById('last_name');
-        const nameHint = document.getElementById('name-hint');
+        let next = list.querySelectorAll('.ac-person').length;
 
-        // Case names follow "Republic vs <First> <Last>": suggest the accused's
-        // name from it, without overwriting anything already typed. Only for
-        // the first accused on the case.
+        function renumber() {
+            const blocks = list.querySelectorAll('.ac-person');
+            blocks.forEach(function (b, n) {
+                b.querySelector('.num').textContent = n + 1;
+                b.querySelector('.remove-person').classList.toggle('d-none', blocks.length === 1);
+            });
+        }
+
+        function showAge(block) {
+            const dob = block.querySelector('.dob'), hint = block.querySelector('.age-hint');
+            if (!dob.value) { hint.textContent = ''; return; }
+            const b = new Date(dob.value), t = new Date();
+            let age = t.getFullYear() - b.getFullYear();
+            if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) age--;
+            hint.textContent = age >= 0 ? 'Age ' + age + (age < 18 ? ' (a child)' : '') : '';
+        }
+
+        list.addEventListener('input', function (e) { if (e.target.classList.contains('dob')) showAge(e.target.closest('.ac-person')); });
+        list.addEventListener('click', function (e) {
+            const btn = e.target.closest('.remove-person');
+            if (!btn) return;
+            btn.closest('.ac-person').remove();
+            renumber();
+        });
+
+        document.getElementById('add-accused').addEventListener('click', function () {
+            list.insertAdjacentHTML('beforeend', template.replaceAll('__N__', next++));
+            renumber();
+            const added = list.lastElementChild;
+            added.querySelector('input').focus();
+            added.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+
+        // Suggest the first accused's name from "Republic vs <First> <Last>",
+        // only when nobody is on the case yet and nothing has been typed.
         const firstAccused = {{ $existingAccused->isEmpty() ? 'true' : 'false' }};
         function suggestName() {
-            if (!firstAccused || first.value.trim() || last.value.trim()) return;
+            const block = list.querySelector('.ac-person');
+            if (!firstAccused || !block) return;
+            const first = block.querySelector('.first-name'), last = block.querySelector('.last-name');
+            if (first.value.trim() || last.value.trim()) return;
             const name = caseInput.tagName === 'SELECT'
                 ? (caseInput.options[caseInput.selectedIndex]?.dataset.caseName || '')
                 : (caseInput.dataset.caseName || '');
@@ -179,23 +182,13 @@
             if (parts.length < 2) return;
             first.value = parts[0];
             last.value = parts.slice(1).join(' ');
-            nameHint.style.display = '';
+            block.querySelector('.name-hint').style.display = '';
         }
         if (caseInput.tagName === 'SELECT') caseInput.addEventListener('change', suggestName);
         suggestName();
 
-        // Show the age the system will record from the date of birth.
-        const dob = document.getElementById('date_of_birth');
-        const ageHint = document.getElementById('age-hint');
-        function showAge() {
-            if (!dob.value) { ageHint.textContent = ''; return; }
-            const b = new Date(dob.value), t = new Date();
-            let age = t.getFullYear() - b.getFullYear();
-            if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) age--;
-            ageHint.textContent = age >= 0 ? 'Age ' + age + (age < 18 ? ' (a child)' : '') : '';
-        }
-        dob.addEventListener('input', showAge);
-        showAge();
+        list.querySelectorAll('.ac-person').forEach(showAge);
+        renumber();
     })();
 </script>
 @endpush

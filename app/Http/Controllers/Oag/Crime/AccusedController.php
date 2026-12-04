@@ -93,55 +93,72 @@ public function store(Request $request)
     // gate as creating the case itself.
     abort_unless(auth()->user()->can('Create:Case'), 403);
 
-    \Log::info('Store method called');
-    \Log::info($request->all());
-
-    // Inject created_by before validation
-    $request->merge([
-        'created_by' => auth()->id(),
-        'updated_by' => null,
-    ]);
-
-    // Validate request data
-    $data = $request->validate([
-        'case_id'       => 'required|exists:cases,id',
+    $personRules = [
         'first_name'    => 'required|string|max:255',
         'last_name'     => 'required|string|max:255',
         'gender'        => 'required|in:Male,Female,Other',
-        'date_of_birth' => 'required|date',
+        'date_of_birth' => 'required|date|before_or_equal:today',
         'address'       => 'nullable|string',
         'contact'       => 'nullable|string|max:255',
         'phone'         => 'nullable|string|max:20',
         'island_id'     => 'required|exists:islands,id',
-        'created_by'    => 'required|exists:users,id',
-        'updated_by'    => 'nullable|exists:users,id',
-    ]);
+    ];
 
-    // Age is derived from date_of_birth rather than typed in — it changes
-    // every birthday, so a manually-entered value inevitably drifts out of
-    // sync with the actual date of birth.
-    $data['age'] = (string) \Carbon\Carbon::parse($data['date_of_birth'])->age;
-
-    \Log::info('Validated Data:', $data);
-
-    // Create accused
-    $accused = $this->accusedRepository->create($data);
-
-    \Log::info('Accused Created:', $accused->toArray());
-
-    // Redirect logic
-    if ($request->has('continue_to_victim') && $request->input('continue_to_victim') == 1) {
-        return redirect()->route('crime.criminalCase.createVictim', $data['case_id'])
-            ->with('success', 'Accused created successfully. Please add victim details now.');
+    // Several accused can be added at once (accused[0][first_name], ...);
+    // a single person in flat fields is still accepted.
+    if ($request->has('accused')) {
+        $rules = ['case_id' => 'required|exists:cases,id', 'accused' => 'required|array|min:1|max:30'];
+        foreach ($personRules as $field => $rule) {
+            $rules["accused.*.$field"] = $rule;
+        }
+        $data = $request->validate($rules, [], $this->accusedAttributeNames($request));
+        $people = array_values($data['accused']);
+    } else {
+        $data = $request->validate(['case_id' => 'required|exists:cases,id'] + $personRules);
+        $people = [array_intersect_key($data, $personRules)];
     }
 
-    if ($request->has('add_another_accused') && $request->input('add_another_accused') == 1) {
-        return redirect()->route('crime.criminalCase.createAccused', $data['case_id'])
-            ->with('success', 'Accused created successfully. Add another accused.');
+    $caseId = (int) $data['case_id'];
+    \Illuminate\Support\Facades\DB::transaction(function () use ($people, $caseId) {
+        foreach ($people as $person) {
+            // Age is derived from date_of_birth rather than typed in — it
+            // changes every birthday, so a typed value drifts out of sync.
+            $this->accusedRepository->create($person + [
+                'case_id' => $caseId,
+                'age' => (string) \Carbon\Carbon::parse($person['date_of_birth'])->age,
+                'created_by' => auth()->id(),
+                'updated_by' => null,
+            ]);
+        }
+    });
+
+    $names = collect($people)->map(fn ($p) => trim($p['first_name'] . ' ' . $p['last_name']))->implode(', ');
+    $saved = count($people) === 1 ? "Accused $names added." : count($people) . " accused added: $names.";
+
+    if ($request->input('continue_to_victim') == 1) {
+        return redirect()->route('crime.criminalCase.createVictim', $caseId)
+            ->with('success', "$saved Now add the victims.");
     }
 
-    return redirect()->route('crime.accused.index')
-        ->with('success', 'Accused created successfully.');
+    if ($request->input('add_another_accused') == 1) {
+        return redirect()->route('crime.criminalCase.createAccused', $caseId)
+            ->with('success', "$saved Add another accused.");
+    }
+
+    return redirect()->route('crime.criminalCase.show', $caseId)->with('success', $saved);
+}
+
+/** "Accused 2 — first name" instead of "accused.1.first_name" in messages. */
+private function accusedAttributeNames(Request $request): array
+{
+    $names = [];
+    foreach (array_keys((array) $request->input('accused', [])) as $n => $key) {
+        foreach (['first_name' => 'first name', 'last_name' => 'last name', 'gender' => 'gender', 'date_of_birth' => 'date of birth',
+                  'address' => 'address', 'contact' => 'contact', 'phone' => 'phone', 'island_id' => 'home island'] as $field => $label) {
+            $names["accused.$key.$field"] = 'Accused ' . ($n + 1) . ' — ' . $label;
+        }
+    }
+    return $names;
 }
 
 
