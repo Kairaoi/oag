@@ -374,6 +374,36 @@ class CriminalCaseLifecycleTest extends TestCase
             ->assertDontSee('Waiting on you');
     }
 
+    public function test_ages_are_fixed_at_the_case_date_and_shown_with_the_date_of_birth(): void
+    {
+        // makeCase(): received a year ago, no incident date.
+        $case = $this->makeCase();
+        $case->update(['status' => 'pending']);
+        $islandId = $case->island_id;
+        $dob = now()->subYears(40)->subMonths(6)->toDateString(); // 40 today, 39 a year ago
+
+        $this->actingAs($this->registrar)->post(route('crime.accused.store'), ['case_id' => $case->id, 'accused' => [
+            ['first_name' => 'Aroi', 'last_name' => 'Teiti', 'gender' => 'Male', 'date_of_birth' => $dob, 'island_id' => $islandId],
+        ]])->assertSessionHasNoErrors();
+        $this->actingAs($this->registrar)->post(route('crime.victim.store'), ['case_id' => $case->id, 'victims' => [
+            ['first_name' => 'Nei', 'last_name' => 'Tabo', 'gender' => 'Female', 'date_of_birth' => now()->subYears(14)->subMonths(6)->toDateString(), 'island_id' => $islandId],
+        ]])->assertSessionHasNoErrors();
+
+        // Counted to when the file was received, not today.
+        $this->assertSame('39', (string) $case->accused()->first()->age);
+        $victim = $case->victims()->first();
+        $this->assertSame('13', (string) $victim->age);
+        $this->assertSame('Under 15', $victim->age_group);
+
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.show', $case->id))->assertOk()
+            ->assertSee('born ' . \Carbon\Carbon::parse($dob)->format('j M Y'))
+            ->assertSee('39 when the file was received');
+
+        // With an incident date, ages count to the incident.
+        $case->update(['date_of_incident' => now()->subYears(3)->toDateString()]);
+        $this->assertSame(37, $case->fresh()->ageAtCase($dob));
+    }
+
     public function test_unused_case_statuses_are_rejected_by_the_database(): void
     {
         $case = $this->makeCase();

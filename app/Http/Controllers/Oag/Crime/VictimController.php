@@ -177,11 +177,12 @@ public function store(Request $request)
     }
 
     $caseId = (int) $data['case_id'];
-    \Illuminate\Support\Facades\DB::transaction(function () use ($people, $caseId) {
+    $case = \App\Models\OAG\Crime\CriminalCase::findOrFail($caseId);
+    \Illuminate\Support\Facades\DB::transaction(function () use ($people, $caseId, $case) {
         foreach ($people as $person) {
-            // Age and age group come from the date of birth: a typed age
-            // drifts out of date every birthday.
-            [$age, $ageGroup] = $this->deriveAgeFields($person['date_of_birth']);
+            // Age and age group at the time of the incident, fixed - not
+            // counted to today.
+            [$age, $ageGroup] = $this->deriveAgeFields($person['date_of_birth'], $case);
             $this->victimRepository->create($person + [
                 'case_id' => $caseId,
                 'age' => $age,
@@ -291,7 +292,9 @@ public function store(Request $request)
         ]);
 
         // Keep age/age_group in sync in case date_of_birth was changed.
-        [$data['age'], $data['age_group']] = $this->deriveAgeFields($data['date_of_birth']);
+        [$data['age'], $data['age_group']] = $this->deriveAgeFields(
+            $data['date_of_birth'], \App\Models\OAG\Crime\CriminalCase::findOrFail($data['case_id'])
+        );
 
         $data['updated_by'] = auth()->id();
 
@@ -314,9 +317,9 @@ public function store(Request $request)
      * @param string $dateOfBirth
      * @return array{0: string, 1: string}
      */
-    private function deriveAgeFields(string $dateOfBirth): array
+    private function deriveAgeFields(string $dateOfBirth, \App\Models\OAG\Crime\CriminalCase $case): array
     {
-        $age = \Carbon\Carbon::parse($dateOfBirth)->age;
+        $age = $case->ageAtCase($dateOfBirth);
 
         $ageGroup = match (true) {
             $age < 13 => 'Under 13',

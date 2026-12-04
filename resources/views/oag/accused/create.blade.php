@@ -79,7 +79,7 @@
         </div>
     @endif
 
-    <form action="{{ route('crime.accused.store') }}" method="POST" class="ac-card mb-4" id="accused-form">
+    <form action="{{ route('crime.accused.store') }}" method="POST" class="ac-card mb-4" id="accused-form" data-age-ref="{{ $case?->ageReferenceDate()->format('Y-m-d') }}" data-age-when="{{ $case?->date_of_incident ? 'at the incident' : 'when the file was received' }}">
         @csrf
 
         <div class="sec">
@@ -142,10 +142,13 @@
         function showAge(block) {
             const dob = block.querySelector('.dob'), hint = block.querySelector('.age-hint');
             if (!dob.value) { hint.textContent = ''; return; }
-            const b = new Date(dob.value), t = new Date();
+            const form = dob.closest('form');
+            // Counted to the case's incident date (as saved), not today.
+            const b = new Date(dob.value), t = form.dataset.ageRef ? new Date(form.dataset.ageRef) : new Date();
+            const when = form.dataset.ageRef ? ' ' + form.dataset.ageWhen : '';
             let age = t.getFullYear() - b.getFullYear();
             if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) age--;
-            hint.textContent = age >= 0 ? 'Age ' + age + (age < 18 ? ' (a child)' : '') : '';
+            hint.textContent = age >= 0 ? 'Age ' + age + when + (age < 18 ? ' (a child)' : '') : '';
         }
 
         list.addEventListener('input', function (e) { if (e.target.classList.contains('dob')) showAge(e.target.closest('.ac-person')); });

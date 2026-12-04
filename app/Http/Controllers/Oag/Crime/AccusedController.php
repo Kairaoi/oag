@@ -119,13 +119,14 @@ public function store(Request $request)
     }
 
     $caseId = (int) $data['case_id'];
-    \Illuminate\Support\Facades\DB::transaction(function () use ($people, $caseId) {
+    $case = \App\Models\OAG\Crime\CriminalCase::findOrFail($caseId);
+    \Illuminate\Support\Facades\DB::transaction(function () use ($people, $caseId, $case) {
         foreach ($people as $person) {
-            // Age is derived from date_of_birth rather than typed in — it
-            // changes every birthday, so a typed value drifts out of sync.
+            // Age at the time of the incident (or when the file was
+            // received), so it stays as recorded and does not count up.
             $this->accusedRepository->create($person + [
                 'case_id' => $caseId,
-                'age' => (string) \Carbon\Carbon::parse($person['date_of_birth'])->age,
+                'age' => (string) $case->ageAtCase($person['date_of_birth']),
                 'created_by' => auth()->id(),
                 'updated_by' => null,
             ]);
@@ -264,8 +265,9 @@ public function update(Request $request, $id)
     
     \Log::info('Validated update data:', $data);
 
-    // Keep age in sync in case date_of_birth was changed.
-    $data['age'] = (string) \Carbon\Carbon::parse($data['date_of_birth'])->age;
+    // Age at the case's incident date, recalculated only because the date
+    // of birth may have been corrected - not counted to today.
+    $data['age'] = (string) \App\Models\OAG\Crime\CriminalCase::findOrFail($data['case_id'])->ageAtCase($data['date_of_birth']);
 
     // Set updated_by to current user
     $data['updated_by'] = auth()->id();

@@ -11,6 +11,14 @@
     $canSeeRecords = auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']);
     $date = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : '—';
     $person = fn ($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
+    // Gender · born <date> · age at the incident (fixed when recorded) · island
+    $ageWhen = $case->date_of_incident ? 'at the incident' : 'when the file was received';
+    $personFacts = fn ($p) => collect([
+        $p->gender ?? null,
+        $p->date_of_birth ? 'born ' . \Carbon\Carbon::parse($p->date_of_birth)->format('j M Y') : null,
+        ($p->age ?? '') !== '' && $p->age !== null ? $p->age . ' ' . $ageWhen : null,
+        $p->island->island_name ?? null,
+    ])->filter()->implode(' · ');
 
     // After judgment the stage alone doesn't say who acts next (procedure
     // 15-16): work it out, with the action for the person who has it.
@@ -154,7 +162,7 @@
                             @forelse ($case->accused as $a)
                                 <div class="person-row">
                                     <span class="fw-semibold">{{ $person($a) ?: 'Unnamed' }}</span>
-                                    <span class="text-muted small text-end">{{ collect([$a->gender, $a->age ? $a->age . ' yrs' : null, $a->island->island_name ?? null])->filter()->implode(' · ') }}</span>
+                                    <span class="text-muted small text-end">{{ $personFacts($a) }}</span>
                                 </div>
                             @empty
                                 <p class="text-danger my-2">No accused added yet.</p>
@@ -169,7 +177,7 @@
                             @forelse ($case->victims as $v)
                                 <div class="person-row">
                                     <span class="fw-semibold">{{ $person($v) ?: 'Unnamed' }}</span>
-                                    <span class="text-muted small text-end">{{ collect([$v->gender ?? null, ($v->age ?? null) ? $v->age . ' yrs' : null, $v->island->island_name ?? null])->filter()->implode(' · ') }}</span>
+                                    <span class="text-muted small text-end">{{ $personFacts($v) }}</span>
                                 </div>
                             @empty
                                 <p class="text-muted my-2">No victims recorded.</p>

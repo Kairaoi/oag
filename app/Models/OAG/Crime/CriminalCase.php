@@ -205,4 +205,20 @@ class CriminalCase extends Model
     {
         return $user->can('Delete:Case');
     }
+
+    /**
+     * The date ages on this case are counted to: the incident, or when the
+     * file was received if the incident date is not known. Fixed, so an
+     * accused's or victim's age does not count up with later birthdays.
+     */
+    public function ageReferenceDate(): \Carbon\Carbon
+    {
+        return \Carbon\Carbon::parse($this->date_of_incident ?? $this->date_file_received ?? $this->created_at ?? now())->startOfDay();
+    }
+
+    /** Whole years from a date of birth to this case's reference date. */
+    public function ageAtCase(string $dateOfBirth): int
+    {
+        return max(0, (int) \Carbon\Carbon::parse($dateOfBirth)->diffInYears($this->ageReferenceDate()));
+    }
 }
