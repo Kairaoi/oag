@@ -7,7 +7,7 @@
     .cc-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; padding: 1rem 1.25rem; }
     #court-case-table { width: 100% !important; }
     #court-case-table thead th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #5d6779;
-        border-bottom: 1px solid #e3e7ef; background: #fff; }
+        border-bottom: 1px solid #e3e7ef; background-color: #fff; }
     #court-case-table tbody td { vertical-align: middle; border-top: 1px solid #f0f2f6; }
     #court-case-table tbody tr:hover { background: #fafbfd; }
     .cc-name { font-weight: 600; color: #1c2434; text-decoration: none; }

@@ -86,9 +86,11 @@
     .case-list-card { border: 1px solid #dfe3ea; border-radius: .75rem; overflow: visible; }
     #criminal-case-table { font-size: .9rem; }
     #criminal-case-table thead th {
-        background: #f4f6fa; color: #5d6779; font-size: .75rem; font-weight: 600;
+        /* background-color, not the background shorthand: the shorthand also
+           resets DataTables' sort arrow image settings, tiling the arrow. */
+        background-color: #f4f6fa; color: #5d6779; font-size: .75rem; font-weight: 600;
         text-transform: uppercase; letter-spacing: .03em; border-bottom: 1px solid #dfe3ea;
-        padding: .75rem 1rem; white-space: nowrap;
+        padding: .75rem 1.75rem .75rem 1rem; white-space: nowrap;
     }
     #criminal-case-table tbody td { padding: .8rem 1rem; border-color: #eef0f4; vertical-align: middle; }
     #criminal-case-table tbody tr:hover { background: #f8f9fc; }

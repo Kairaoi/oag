@@ -32,6 +32,14 @@
         .notif-item.unread .dot { background: #0d6efd; }
         .notif-item.unread .msg { font-weight: 600; }
         .notif-item .when { font-size: .75rem; color: #8a93a3; margin-top: .15rem; }
+        /* DataTables draws its sort arrow as a background image: keep it a
+           single arrow at the right of the header, whatever a page's own
+           header style sets. */
+        table.dataTable thead .sorting, table.dataTable thead .sorting_asc, table.dataTable thead .sorting_desc,
+        table.dataTable thead .sorting_asc_disabled, table.dataTable thead .sorting_desc_disabled {
+            background-repeat: no-repeat !important;
+            background-position: center right .4rem !important;
+        }
         .notif-empty { padding: 1.5rem 1rem; text-align: center; color: #8a93a3; font-size: .88rem; }
     </style>
 
