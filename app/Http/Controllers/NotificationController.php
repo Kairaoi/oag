@@ -21,6 +21,10 @@ class NotificationController extends Controller
                     'id' => $n->id,
                     'message' => $n->data['message'] ?? '',
                     'case_id' => $n->data['case_id'] ?? null,
+                    // Where the notification is about (the submission, the
+                    // appeal...), falling back to the case.
+                    'url' => $n->data['url']
+                        ?? (isset($n->data['case_id']) ? route('crime.criminalCase.show', $n->data['case_id']) : null),
                     'read' => $n->read_at !== null,
                     'created_at' => $n->created_at->diffForHumans(),
                 ];

@@ -106,6 +106,13 @@ class ProsecutionProcedureTest extends TestCase
         ])->assertRedirect();
         $round1 = $this->latest($case);
         $this->assertSame(AgReview::STATUS_PENDING_DPP, $round1->status);
+
+        // The DPP's notification opens the submission itself, not just the case.
+        $feed = $this->actingAs($this->dpp)->getJson(route('notifications.index'))->assertOk()->json();
+        $this->assertSame(1, $feed['unread_count']);
+        $this->assertSame(route('crime.ag-reviews.show', $round1->id), $feed['notifications'][0]['url']);
+        $this->actingAs($this->dpp)->get(route('home'))->assertOk()
+            ->assertSee('.navbar-utility { position: relative; z-index: 1030; }', false);
         $this->assertCount(2, $round1->documentsOf('charge'));
         $this->assertCount(2, $round1->documentsOf('brief'));
         $this->assertSame('With DPP', $this->label($case, $this->dpp));

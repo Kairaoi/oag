@@ -16,6 +16,25 @@
     <!-- Scripts -->
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
 
+    <style>
+        /* The module bar below is sticky (z-index 1020); lift the top bar
+           above it so its dropdowns (notifications, Case Management, the
+           user menu) open over the page instead of behind the bar. */
+        .navbar-utility { position: relative; z-index: 1030; }
+        .notif-menu { width: 380px; max-width: calc(100vw - 24px); padding: 0; overflow: hidden; }
+        .notif-menu .notif-head { display: flex; justify-content: space-between; align-items: center; padding: .65rem 1rem; border-bottom: 1px solid #eef1f6; }
+        .notif-menu .notif-list { max-height: 420px; overflow-y: auto; }
+        .notif-item { display: flex; gap: .6rem; padding: .7rem 1rem; white-space: normal; border-bottom: 1px solid #f3f4f7; color: #1c2434; font-size: .88rem; line-height: 1.35; }
+        .notif-item:last-child { border-bottom: 0; }
+        .notif-item:hover { background: #f4f6fa; color: #0a2463; }
+        .notif-item.unread { background: #f8faff; }
+        .notif-item .dot { width: .5rem; height: .5rem; border-radius: 50%; margin-top: .45rem; flex-shrink: 0; background: transparent; }
+        .notif-item.unread .dot { background: #0d6efd; }
+        .notif-item.unread .msg { font-weight: 600; }
+        .notif-item .when { font-size: .75rem; color: #8a93a3; margin-top: .15rem; }
+        .notif-empty { padding: 1.5rem 1rem; text-align: center; color: #8a93a3; font-size: .88rem; }
+    </style>
+
     {{-- Styles from @stack('styles') --}}
     @stack('styles')
 </head>
@@ -101,14 +120,13 @@
                                     <i class="fas fa-bell"></i>
                                     <span id="notification-badge" class="badge rounded-pill bg-danger position-absolute" style="top:0; right:0; font-size:0.6rem; display:none;">0</span>
                                 </a>
-                                <div class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="notificationDropdown" style="min-width:320px; max-height:400px; overflow-y:auto;">
-                                    <div class="d-flex justify-content-between align-items-center px-3 py-1">
-                                        <strong class="small">Notifications</strong>
-                                        <a href="#" id="notification-mark-all" class="small">Mark all read</a>
+                                <div class="dropdown-menu dropdown-menu-end shadow notif-menu" aria-labelledby="notificationDropdown">
+                                    <div class="notif-head">
+                                        <strong>Notifications</strong>
+                                        <a href="#" id="notification-mark-all" class="small" style="display:none;">Mark all read</a>
                                     </div>
-                                    <div class="dropdown-divider"></div>
-                                    <div id="notification-list">
-                                        <span class="dropdown-item-text text-muted small">Loading&hellip;</span>
+                                    <div id="notification-list" class="notif-list">
+                                        <div class="notif-empty">Loading&hellip;</div>
                                     </div>
                                 </div>
                             </li>
@@ -188,16 +206,18 @@
                     badge.style.display = 'none';
                 }
 
+                markAllLink.style.display = payload.unread_count > 0 ? '' : 'none';
+
                 if (!payload.notifications.length) {
-                    list.innerHTML = '<span class="dropdown-item-text text-muted small">No notifications yet.</span>';
+                    list.innerHTML = '<div class="notif-empty"><i class="far fa-bell d-block mb-1" style="font-size:1.4rem;"></i>No notifications yet.</div>';
                     return;
                 }
 
                 list.innerHTML = payload.notifications.map(function (n) {
-                    const caseUrl = n.case_id ? '{{ url("crime/criminalCase") }}/' + n.case_id : '#';
-                    return `<a href="${caseUrl}" class="dropdown-item small py-2 notification-item ${n.read ? '' : 'fw-bold bg-light'}" data-id="${n.id}">
-                        ${escapeHtml(n.message)}
-                        <div class="text-muted" style="font-size:0.75rem;">${n.created_at}</div>
+                    const url = n.url || '#';
+                    return `<a href="${escapeHtml(url)}" class="dropdown-item notif-item ${n.read ? '' : 'unread'}" data-id="${escapeHtml(n.id)}">
+                        <span class="dot"></span>
+                        <span><span class="msg d-block">${escapeHtml(n.message)}</span><span class="when d-block">${escapeHtml(n.created_at)}</span></span>
                     </a>`;
                 }).join('');
             }
@@ -214,10 +234,13 @@
                 if (!item) {
                     return;
                 }
+                // keepalive: the request still completes while the browser
+                // follows the link to the page the notification is about.
                 fetch('{{ url("notifications") }}/' + item.dataset.id + '/read', {
                     method: 'POST',
+                    keepalive: true,
                     headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                }).then(load);
+                }).then(load).catch(() => {});
             });
 
             markAllLink.addEventListener('click', function (e) {
