@@ -2,7 +2,6 @@
 
 @push('styles')
 <style>
-    .nc-page { max-width: 860px; }
     .nc-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
     .nc-card .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
     .nc-card .sec:first-child { border-top: 0; }

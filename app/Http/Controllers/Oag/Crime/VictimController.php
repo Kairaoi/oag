@@ -109,7 +109,11 @@ class VictimController extends Controller
             'councils' => $councils,
             'cases' => $cases,
             'selected_case_id' => $id,
-            'selected_lawyer_id' => $preSelectedLawyer
+            'selected_lawyer_id' => $preSelectedLawyer,
+            'case' => $criminalCase,
+            // Who is already on the case, so the steps show progress.
+            'existingVictims' => $criminalCase->victims()->orderBy('id')->get(),
+            'existingAccused' => $criminalCase->accused()->orderBy('id')->get(),
         ]);
     }
 
@@ -131,43 +135,63 @@ public function store(Request $request)
     // gate as creating the case itself.
     abort_unless(auth()->user()->can('Create:Case'), 403);
 
-    $data = $request->validate([
-        'case_id' => 'required|exists:cases,id',
+    $personRules = [
         'first_name' => 'required|string|max:255',
         'last_name' => 'required|string|max:255',
         'address' => 'nullable|string',
-        'contact' => 'nullable|string',
-        'phone' => 'nullable|string',
+        'contact' => 'nullable|string|max:255',
+        'phone' => 'nullable|string|max:20',
         'gender' => 'required|in:Male,Female,Other',
-        'date_of_birth' => 'required|date',
+        'date_of_birth' => 'required|date|before_or_equal:today',
         'island_id' => 'required|exists:islands,id',
-    ]);
+    ];
 
-
-    // Age and age_group are derived from date_of_birth rather than typed
-    // in — age changes every birthday, so a manually-entered value (and a
-    // manually-picked bracket) inevitably drifts out of sync with the
-    // actual date of birth.
-    [$data['age'], $data['age_group']] = $this->deriveAgeFields($data['date_of_birth']);
-
-    // Add additional fields
-    $data['created_by'] = auth()->id();
-    $data['updated_by'] = null;
-
-    // Create the victim
-    $victim = $this->victimRepository->create($data);
-
-    // Log for debugging
-    \Log::info('Victim created', ['id' => $victim->id, 'case_id' => $data['case_id']]);
-
-    // Redirect to victim index after successful creation
-    if ($victim) {
-        return redirect()->route('crime.criminalCase.index')
-            ->with('success', 'Victim created successfully.');
+    // Several victims can be added at once (victims[0][first_name], ...);
+    // a single person in flat fields is still accepted.
+    if ($request->has('victims')) {
+        $rules = ['case_id' => 'required|exists:cases,id', 'victims' => 'required|array|min:1|max:30'];
+        foreach ($personRules as $field => $rule) {
+            $rules["victims.*.$field"] = $rule;
+        }
+        $names = [];
+        foreach (array_keys((array) $request->input('victims', [])) as $n => $key) {
+            foreach (['first_name' => 'first name', 'last_name' => 'last name', 'gender' => 'gender', 'date_of_birth' => 'date of birth',
+                      'address' => 'address', 'contact' => 'contact', 'phone' => 'phone', 'island_id' => 'home island'] as $field => $label) {
+                $names["victims.$key.$field"] = 'Victim ' . ($n + 1) . ' — ' . $label;
+            }
+        }
+        $data = $request->validate($rules, [], $names);
+        $people = array_values($data['victims']);
     } else {
-        return redirect()->back()
-            ->with('error', 'Failed to create victim.');
+        $data = $request->validate(['case_id' => 'required|exists:cases,id'] + $personRules);
+        $people = [array_intersect_key($data, $personRules)];
     }
+
+    $caseId = (int) $data['case_id'];
+    \Illuminate\Support\Facades\DB::transaction(function () use ($people, $caseId) {
+        foreach ($people as $person) {
+            // Age and age group come from the date of birth: a typed age
+            // drifts out of date every birthday.
+            [$age, $ageGroup] = $this->deriveAgeFields($person['date_of_birth']);
+            $this->victimRepository->create($person + [
+                'case_id' => $caseId,
+                'age' => $age,
+                'age_group' => $ageGroup,
+                'created_by' => auth()->id(),
+                'updated_by' => null,
+            ]);
+        }
+    });
+
+    $list = collect($people)->map(fn ($p) => trim($p['first_name'] . ' ' . $p['last_name']))->implode(', ');
+    $saved = count($people) === 1 ? "Victim $list added." : count($people) . " victims added: $list.";
+
+    if ($request->input('add_another_victim') == 1) {
+        return redirect()->route('crime.criminalCase.createVictim', $caseId)->with('success', "$saved Add another victim.");
+    }
+
+    return redirect()->route('crime.criminalCase.show', $caseId)
+        ->with('success', "$saved Registration is complete; the DPP will allocate the case to a lawyer.");
 }
 
     /**

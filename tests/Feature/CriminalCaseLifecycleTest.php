@@ -295,6 +295,24 @@ class CriminalCaseLifecycleTest extends TestCase
             ->assertRedirect(route('crime.criminalCase.createVictim', $newCase->id))
             ->assertSessionHas('success', '2 accused added: Mere Tabo, Ioane Kaure. Now add the victims.');
         $this->assertSame(3, $newCase->accused()->count());
+
+        // Step 3: the victims, several at once; then registration is done.
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.createVictim', $newCase->id))->assertOk()
+            ->assertSee('Add the victims')->assertSee('Mere Tabo')
+            ->assertSee('Add another victim')->assertSee('Finish without victims');
+        $victims = [
+            ['first_name' => 'Tia', 'last_name' => 'Bwebwe', 'gender' => 'Female', 'date_of_birth' => now()->subYears(12)->toDateString(), 'island_id' => $islandId],
+            ['first_name' => 'Kam', 'last_name' => 'Rabwa', 'gender' => 'Male', 'date_of_birth' => '1980-01-01', 'island_id' => ''],
+        ];
+        $this->actingAs($this->registrar)->post(route('crime.victim.store'), ['case_id' => $newCase->id, 'victims' => $victims])
+            ->assertSessionHasErrors(['victims.1.island_id' => 'The Victim 2 — home island field is required.']);
+        $this->assertSame(0, $newCase->victims()->count());
+        $victims[1]['island_id'] = $islandId;
+        $this->actingAs($this->registrar)->post(route('crime.victim.store'), ['case_id' => $newCase->id, 'victims' => $victims])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('crime.criminalCase.show', $newCase->id))
+            ->assertSessionHas('success', '2 victims added: Tia Bwebwe, Kam Rabwa. Registration is complete; the DPP will allocate the case to a lawyer.');
+        $this->assertSame(['Under 13', 'Above 18'], $newCase->victims()->orderBy('id')->pluck('age_group')->all());
         $this->actingAs($this->registrar)->get(route('home'))->assertOk()->assertSee('Register a case');
     }
 

@@ -1,107 +1,170 @@
 @extends('layouts.app')
 
+@php
+    $case = $case ?? null;
+    $existingVictims = $existingVictims ?? collect();
+    $existingAccused = $existingAccused ?? collect();
+    // One block per victim; after a failed save, every block comes back.
+    $rows = old('victims') ?: [[]];
+    $defaultIsland = $case?->island_id;
+    $nameOf = fn ($p) => trim($p->first_name.' '.$p->last_name);
+@endphp
+
+@push('styles')
+<style>
+    .vc-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
+    .vc-card .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
+    .vc-card .sec:first-child { border-top: 0; }
+    .vc-hint { font-size: .8rem; color: #6b7280; }
+    .nc-steps { display: flex; list-style: none; padding: 0; margin: 0 0 1.25rem; gap: .5rem; flex-wrap: wrap; }
+    .nc-steps li { flex: 1 1 140px; display: flex; align-items: center; gap: .5rem; padding: .55rem .75rem; border-radius: 10px;
+        background: #fff; border: 1px solid #e3e7ef; font-size: .85rem; color: #6b7280; }
+    .nc-steps li.done { color: #198754; }
+    .nc-steps li.current { border-color: #0a2463; color: #0a2463; font-weight: 600; box-shadow: 0 0 0 1px #0a2463; }
+    .nc-steps .n { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #e8edf7; color: #0a2463; display: inline-flex;
+        align-items: center; justify-content: center; font-size: .75rem; font-weight: 700; flex-shrink: 0; }
+    .nc-steps li.done .n { background: #198754; color: #fff; }
+    .nc-steps li.current .n { background: #0a2463; color: #fff; }
+    .vc-person { border: 1px solid #e3e7ef; border-radius: 10px; padding: 1rem 1.1rem; margin-bottom: .9rem; background: #fcfdff; }
+    .vc-person-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+    .vc-person-head .num { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #0a2463; color: #fff; display: inline-flex;
+        align-items: center; justify-content: center; font-size: .78rem; font-weight: 700; }
+    .vc-person-head .title { font-weight: 600; color: #0a2463; }
+    .vc-person details summary { cursor: pointer; font-size: .85rem; color: #0a2463; margin-top: .75rem; }
+    .vc-add { border: 2px dashed #c3ccdf; border-radius: 10px; background: #fff; color: #0a2463; width: 100%; padding: .7rem; font-weight: 600; }
+    .vc-add:hover { border-color: #0a2463; background: #f4f6fa; }
+</style>
+@endpush
+
 @section('content')
-@include('partials.crime-page-theme')
-<div class="container mt-5">
-    <!-- Breadcrumbs -->
+<div class="container my-4">
     <nav aria-label="breadcrumb">
-    {{ Breadcrumbs::render() }}
+        {{ Breadcrumbs::render() }}
     </nav>
 
-    <h1 class="page-heading mb-4">Create New Victim</h1>
+    <h1 class="h3 mb-1">Add the victims</h1>
+    <div class="text-muted mb-3">
+        @if ($case)
+            <strong class="text-dark">{{ $case->case_name }}</strong>@if ($case->case_file_number) &middot; {{ $case->case_file_number }}@endif
+            @if ($existingAccused->isNotEmpty()) &middot; Accused: {{ $existingAccused->map($nameOf)->implode(', ') }}@endif
+        @else
+            Add a victim to a registered case.
+        @endif
+    </div>
 
-    <form action="{{ route('crime.victim.store') }}" method="POST" class="p-4 shadow-lg rounded page-card">
+    @if ($case)
+        <ol class="nc-steps">
+            <li class="done"><span class="n"><i class="fas fa-check"></i></span> File details</li>
+            <li class="{{ $existingAccused->isNotEmpty() ? 'done' : '' }}"><span class="n">{!! $existingAccused->isNotEmpty() ? '<i class="fas fa-check"></i>' : '2' !!}</span> Accused</li>
+            <li class="current"><span class="n">3</span> Victims</li>
+            <li><span class="n"><i class="fas fa-user-tie"></i></span> DPP allocates</li>
+        </ol>
+    @endif
+
+    @if ($existingVictims->isNotEmpty())
+        <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2">
+            <span class="small text-muted me-1"><i class="fas fa-users me-1"></i> Already added:</span>
+            @foreach ($existingVictims as $v)
+                <span class="badge bg-light text-dark border fw-normal">{{ $nameOf($v) }}@if ($v->age_group) <span class="text-muted">({{ $v->age_group }})</span>@endif</span>
+            @endforeach
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <strong>The victims were not saved.</strong>
+            <ul class="mb-0 mt-1">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        </div>
+    @endif
+
+    <form action="{{ route('crime.victim.store') }}" method="POST" class="vc-card mb-4" id="victim-form">
         @csrf
 
-        @if(isset($selected_case_id))
-        <input type="hidden" name="from_case" value="1">
-        @endif
+        <div class="sec">
+            @if ($case)
+                <input type="hidden" name="case_id" value="{{ $case->id }}">
+            @else
+                <div class="mb-3">
+                    <label for="case_id" class="form-label">Case</label>
+                    <select class="form-select @error('case_id') is-invalid @enderror" id="case_id" name="case_id" required>
+                        <option value="">Choose the case…</option>
+                        @foreach ($cases as $id => $name)
+                            <option value="{{ $id }}" @selected(old('case_id', $selected_case_id ?? '') == $id)>{{ $name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
 
-        <!-- Case Selection -->
-        <div class="form-group">
-            <label for="case_id">Case</label>
-            <select class="form-control @error('case_id') is-invalid @enderror" id="case_id" name="case_id" required>
-                <option value="">Select a case</option>
-                @foreach($cases as $id => $name)
-                    <option value="{{ $id }}" {{ old('case_id', $selected_case_id ?? '') == $id ? 'selected' : '' }}>{{ $name }}</option>
+            <div id="victim-list">
+                @foreach (array_values($rows) as $i => $row)
+                    @include('oag.victim._person', ['i' => $i, 'row' => $row, 'islands' => $islands, 'defaultIsland' => $defaultIsland])
                 @endforeach
-            </select>
-            @error('case_id') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
+            </div>
+
+            <button type="button" class="vc-add" id="add-victim"><i class="fas fa-user-plus me-1"></i> Add another victim</button>
+            <div class="vc-hint mt-2">Add every victim on this file here; they are all saved together. Age and age group are worked out from the date of birth.</div>
         </div>
 
-      
-
-        <!-- Island -->
-        <div class="form-group">
-            <label for="island_id">Island</label>
-            <select class="form-control @error('island_id') is-invalid @enderror" id="island_id" name="island_id" required>
-                <option value="">Select an island</option>
-                @foreach($islands as $id => $name)
-                    <option value="{{ $id }}" {{ old('island_id') == $id ? 'selected' : '' }}>{{ $name }}</option>
-                @endforeach
-            </select>
-            @error('island_id') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
+        <div class="sec d-flex flex-wrap align-items-center justify-content-end gap-2">
+            @if ($case)
+                <a href="{{ route('crime.criminalCase.show', $case->id) }}" class="btn btn-outline-secondary me-auto"
+                   title="For a case with no victims, or to finish later">{{ $existingVictims->isEmpty() ? 'Finish without victims' : 'Done' }}</a>
+            @endif
+            <button type="submit" class="btn btn-primary" id="victim-submit"><i class="fas fa-check me-1"></i> Save and finish registration</button>
         </div>
 
-        <!-- First Name -->
-        <div class="form-group">
-            <label for="first_name">First Name</label>
-            <input type="text" class="form-control @error('first_name') is-invalid @enderror" id="first_name" name="first_name" value="{{ old('first_name') }}" required>
-            @error('first_name') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
-        </div>
-
-        <!-- Last Name -->
-        <div class="form-group">
-            <label for="last_name">Last Name</label>
-            <input type="text" class="form-control @error('last_name') is-invalid @enderror" id="last_name" name="last_name" value="{{ old('last_name') }}" required>
-            @error('last_name') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
-        </div>
-
-        <!-- Address -->
-        <div class="form-group">
-            <label for="address">Address</label>
-            <textarea class="form-control @error('address') is-invalid @enderror" id="address" name="address">{{ old('address') }}</textarea>
-            @error('address') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
-        </div>
-
-        <!-- Contact -->
-        <div class="form-group">
-            <label for="contact">Contact</label>
-            <input type="text" class="form-control @error('contact') is-invalid @enderror" id="contact" name="contact" value="{{ old('contact') }}">
-            @error('contact') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
-        </div>
-
-        <!-- Phone -->
-        <div class="form-group">
-            <label for="phone">Phone</label>
-            <input type="text" class="form-control @error('phone') is-invalid @enderror" id="phone" name="phone" value="{{ old('phone') }}">
-            @error('phone') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
-        </div>
-
-        <!-- Gender -->
-        <div class="form-group">
-            <label for="gender">Gender</label>
-            <select class="form-control @error('gender') is-invalid @enderror" id="gender" name="gender" required>
-                <option value="">Select gender</option>
-                <option value="Male" {{ old('gender') == 'Male' ? 'selected' : '' }}>Male</option>
-                <option value="Female" {{ old('gender') == 'Female' ? 'selected' : '' }}>Female</option>
-                <option value="Other" {{ old('gender') == 'Other' ? 'selected' : '' }}>Other</option>
-            </select>
-            @error('gender') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
-        </div>
-
-        <!-- DOB -->
-        <div class="form-group">
-            <label for="date_of_birth">Date of Birth</label>
-            <input type="date" class="form-control @error('date_of_birth') is-invalid @enderror" id="date_of_birth" name="date_of_birth" value="{{ old('date_of_birth') }}" required>
-            <small class="text-muted">Age and age group are calculated automatically from this.</small>
-            @error('date_of_birth') <span class="invalid-feedback"><strong>{{ $message }}</strong></span> @enderror
-        </div>
-
-        <!-- Submit -->
-        <div class="form-group mt-4 text-center">
-            <button type="submit" class="btn btn-action px-5">Create Victim</button>
-        </div>
+        {{-- A blank block for "Add another victim" --}}
+        <template id="victim-template">
+            @include('oag.victim._person', ['i' => '__N__', 'row' => [], 'islands' => $islands, 'defaultIsland' => $defaultIsland])
+        </template>
     </form>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const list = document.getElementById('victim-list');
+        const template = document.getElementById('victim-template').innerHTML;
+        let next = list.querySelectorAll('.vc-person').length;
+
+        function renumber() {
+            const blocks = list.querySelectorAll('.vc-person');
+            blocks.forEach(function (b, n) {
+                b.querySelector('.num').textContent = n + 1;
+                b.querySelector('.remove-person').classList.toggle('d-none', blocks.length === 1);
+            });
+        }
+
+        // The age and age group the system will record (same brackets as the server).
+        function showAge(block) {
+            const dob = block.querySelector('.dob'), hint = block.querySelector('.age-hint');
+            if (!dob.value) { hint.textContent = ''; return; }
+            const b = new Date(dob.value), t = new Date();
+            let age = t.getFullYear() - b.getFullYear();
+            if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) age--;
+            if (age < 0) { hint.textContent = ''; return; }
+            const group = age < 13 ? 'Under 13' : age < 15 ? 'Under 15' : age < 18 ? 'Under 18' : 'Above 18';
+            hint.textContent = 'Age ' + age + ' · ' + group;
+        }
+
+        list.addEventListener('input', function (e) { if (e.target.classList.contains('dob')) showAge(e.target.closest('.vc-person')); });
+        list.addEventListener('click', function (e) {
+            const btn = e.target.closest('.remove-person');
+            if (!btn) return;
+            btn.closest('.vc-person').remove();
+            renumber();
+        });
+        document.getElementById('add-victim').addEventListener('click', function () {
+            list.insertAdjacentHTML('beforeend', template.replaceAll('__N__', next++));
+            renumber();
+            const added = list.lastElementChild;
+            added.querySelector('input').focus();
+            added.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+
+        list.querySelectorAll('.vc-person').forEach(showAge);
+        renumber();
+    })();
+</script>
+@endpush

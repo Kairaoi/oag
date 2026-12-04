@@ -10,7 +10,6 @@
 
 @push('styles')
 <style>
-    .ac-page { max-width: 860px; }
     .ac-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
     .ac-card .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
     .ac-card .sec:first-child { border-top: 0; }
