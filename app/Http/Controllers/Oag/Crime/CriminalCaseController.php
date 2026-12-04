@@ -1021,10 +1021,24 @@ public function showAllocationForm($id)
             ->with('error', 'Criminal Case not found');
     }
     
-    // Get all lawyers
-    $lawyers = $this->userRepository->pluck();
-    
-    // Return view with case and lawyers data
+    $criminalCase->loadMissing(['accused', 'victims', 'offences', 'island']);
+
+    // Only lawyers can be allocated (CriminalCaseAllocateRequest), shown
+    // with how many cases each already holds, lightest load first.
+    $active = \App\Models\OAG\Crime\CriminalCase::whereIn('status', ['allocated', 'reallocated', 'accepted'])
+        ->whereNotNull('lawyer_id')
+        ->selectRaw('lawyer_id, status, COUNT(*) as n')
+        ->groupBy('lawyer_id', 'status')
+        ->get()
+        ->groupBy('lawyer_id');
+    $lawyers = \App\Models\User::role('user')->orderBy('name')->get()->map(function ($lawyer) use ($active) {
+        $rows = $active->get($lawyer->id, collect());
+        $lawyer->awaiting_acceptance = (int) $rows->whereIn('status', ['allocated', 'reallocated'])->sum('n');
+        $lawyer->in_hand = (int) $rows->where('status', 'accepted')->sum('n');
+        $lawyer->load_total = $lawyer->awaiting_acceptance + $lawyer->in_hand;
+        return $lawyer;
+    })->sortBy([['load_total', 'asc'], ['name', 'asc']])->values();
+
     return view('oag.crime.allocate_lawyer', compact('criminalCase', 'lawyers'));
 }
 

@@ -51,11 +51,22 @@ class CaseAllocatorRoleTest extends TestCase
     {
         $case = $this->makeCase();
 
-        $this->actingAs($this->allocator)->get(route('crime.criminalCase.allocateForm', $case->id))->assertOk();
+        // Only lawyers are offered, each with their workload.
+        $busy = $this->makeCase(['status' => 'accepted', 'lawyer_id' => $this->lawyer->id]);
+        $nonLawyer = \App\Models\User::factory()->create(['name' => 'Not A Lawyer'])->assignRole('ag');
+        $this->actingAs($this->allocator)->get(route('crime.criminalCase.allocateForm', $case->id))->assertOk()
+            ->assertSee('Allocate a lawyer')
+            ->assertSee($this->lawyer->name)->assertSee('1 in hand')
+            ->assertDontSee('Not A Lawyer')
+            ->assertSee('Lightest workload first');
+        $this->actingAs($this->allocator)->post(route('crime.criminalCase.allocateLawyer', $case->id), [
+            'to_lawyer_id' => $this->lawyer->id, 'reallocation_date' => now()->addDay()->toDateString(),
+        ])->assertSessionHasErrors('reallocation_date');
         $this->actingAs($this->allocator)->post(route('crime.criminalCase.allocateLawyer', $case->id), [
             'to_lawyer_id' => $this->lawyer->id,
             'reallocation_date' => now()->toDateString(),
         ])->assertRedirect();
+        $busy->delete();
 
         $case->refresh();
         $this->assertSame('allocated', $case->status);
