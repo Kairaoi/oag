@@ -137,9 +137,14 @@ class RegistryDispatchController extends Controller
         $dispatch = $this->registryDispatchRepository->getById($id);
         abort_if(!$dispatch, 404);
 
-        $dispatch->load('case.lawyer');
+        $dispatch->load(['case.lawyer', 'case.accused', 'dispatchedBy']);
+        $agReview = $this->agReviewRepository->getLatestForCase($dispatch->case_id);
+        $agReview?->loadMissing('signedBy');
+        // What has happened since: notices from the court and the court case.
+        $notices = \App\Models\OAG\Crime\CourtNotice::where('case_id', $dispatch->case_id)->orderByDesc('received_at')->get();
+        $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $dispatch->case_id)->orderByDesc('id')->first();
 
-        return view('oag.crime.registry_dispatches.show', compact('dispatch'));
+        return view('oag.crime.registry_dispatches.show', compact('dispatch', 'agReview', 'notices', 'courtCase'));
     }
 
     /**

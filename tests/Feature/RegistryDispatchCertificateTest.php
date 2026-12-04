@@ -172,6 +172,18 @@ class RegistryDispatchCertificateTest extends TestCase
         $this->actingAs($dpp)->get(route('crime.registry-dispatches.certificate', $dispatch->id))
             ->assertOk()->assertSee('Criminal Case No. HCCrC 31/2026');
 
+        // The dispatch page: where the charge is, and the Registry's next step.
+        $this->actingAs($lawClerk)->get(route('crime.registry-dispatches.show', $dispatch->id))->assertOk()
+            ->assertSee('Filed in court')->assertSee('Signed copy back')
+            ->assertSee("Waiting for the court's signed copy", false)
+            ->assertSee('HCCrC 31/2026')
+            ->assertSee('Log a court notice');
+        $this->actingAs($dpp)->get(route('crime.registry-dispatches.show', $dispatch->id))->assertOk()
+            ->assertDontSee("Waiting for the court's signed copy", false)->assertDontSee('Log a court notice');
+        $this->actingAs($lawClerk)->post(route('crime.registry-dispatches.copyReceived', $dispatch->id))->assertRedirect();
+        $this->actingAs($lawClerk)->get(route('crime.registry-dispatches.show', $dispatch->id))->assertOk()
+            ->assertDontSee("Waiting for the court's signed copy", false);
+
         // The public link shows the same document on its own.
         $public = \Illuminate\Support\Facades\URL::temporarySignedRoute('crime.registry-dispatches.public-certificate', now()->addDay(), ['id' => $dispatch->id]);
         $this->get($public)->assertOk()->assertSee('IN THE HIGH COURT OF KIRIBATI')->assertSee('Criminal Case No. HCCrC 31/2026')
