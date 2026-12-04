@@ -4,6 +4,7 @@
     Expects: $case (with accused, lawyer, offences[.pivot] loaded)
     Optional: $courtHeading (e.g. "IN THE HIGH COURT OF KIRIBATI") — omit
               while the filing court isn't decided yet (DPP review stage).
+    Optional: $courtCaseNumber — printed under the heading once known.
     Optional: $dateIssued (Carbon), $agName — only used when $showFooter.
     Optional: $showFooter (bool, default true) — the dated line, AG
               signature block, and "Charged by" line only make sense once
@@ -26,6 +27,9 @@
 <div class="charge-doc {{ $class ?? '' }}">
     @isset($courtHeading)
         <div class="charge-doc-heading">{{ $courtHeading }}</div>
+        @if (!empty($courtCaseNumber))
+            <div class="charge-doc-casenumber">Criminal Case No. {{ $courtCaseNumber }}</div>
+        @endif
     @endisset
     <div class="charge-doc-caption">The Republic v {{ $accusedNames ?: 'N/A' }}</div>
 

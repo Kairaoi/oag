@@ -201,7 +201,7 @@ class RegistryDispatchController extends Controller
 
         $dispatch->load(['case.island', 'case.lawyer', 'case.accused', 'case.offences', 'dispatchedBy']);
         $agReview = $this->agReviewRepository->getLatestForCase($dispatch->case_id);
-        $agReview?->loadMissing('updatedBy');
+        $agReview?->loadMissing(['updatedBy', 'signedBy']);
 
         $shareUrlExpiresAt = now()->addDays(30);
         $shareUrl = URL::temporarySignedRoute(
@@ -227,7 +227,7 @@ class RegistryDispatchController extends Controller
 
         $dispatch->load(['case.island', 'case.lawyer', 'case.accused', 'case.offences', 'dispatchedBy']);
         $agReview = $this->agReviewRepository->getLatestForCase($dispatch->case_id);
-        $agReview?->loadMissing('updatedBy');
+        $agReview?->loadMissing(['updatedBy', 'signedBy']);
 
         return view('oag.crime.registry_dispatches.certificate_public', compact('dispatch', 'agReview'));
     }

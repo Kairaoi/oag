@@ -134,7 +134,7 @@ class RegistryDispatchCertificateTest extends TestCase
         $this->actingAs($lawClerk)->post(route('crime.registry-dispatches.store'), [
             'case_id' => $case->id,
             'date_dispatched' => now()->toDateString(),
-            'dispatched_to' => 'High Court',
+            'dispatched_to' => 'High Court Registry', // the form's default
         ])->assertRedirect();
 
         $dispatch = \App\Models\OAG\Crime\RegistryDispatch::where('case_id', $case->id)->firstOrFail();
@@ -155,5 +155,26 @@ class RegistryDispatchCertificateTest extends TestCase
         $response->assertSee('Charged by: Terenga Rimon');
         $response->assertSee(self::SIGNATURE, false);
         $response->assertSee('Signed electronically');
+        // "High Court Registry" is where it is taken, not the court's name.
+        $response->assertDontSee('HIGH COURT REGISTRY OF KIRIBATI');
+        // Side panel: dispatch, signature, the court's copy and the share link.
+        $response->assertSee('Filing certificate');
+        $response->assertSee('Signed copy from the court');
+        $response->assertDontSee('Record signed copy received'); // the DPP can't; the Registry can
+        $this->actingAs($lawClerk)->get(route('crime.registry-dispatches.certificate', $dispatch->id))
+            ->assertOk()->assertSee('Record signed copy received');
+        $response->assertSee('Share with the High Court');
+
+        // Once the court case number is known, it prints under the heading.
+        \App\Models\OAG\Crime\CourtCase::create([
+            'case_id' => $case->id, 'charge_file_dated' => now(), 'high_court_case_number' => 'HCCrC 31/2026', 'created_by' => $lawClerk->id,
+        ]);
+        $this->actingAs($dpp)->get(route('crime.registry-dispatches.certificate', $dispatch->id))
+            ->assertOk()->assertSee('Criminal Case No. HCCrC 31/2026');
+
+        // The public link shows the same document on its own.
+        $public = \Illuminate\Support\Facades\URL::temporarySignedRoute('crime.registry-dispatches.public-certificate', now()->addDay(), ['id' => $dispatch->id]);
+        $this->get($public)->assertOk()->assertSee('IN THE HIGH COURT OF KIRIBATI')->assertSee('Criminal Case No. HCCrC 31/2026')
+            ->assertDontSee('Share with the High Court');
     }
 }
