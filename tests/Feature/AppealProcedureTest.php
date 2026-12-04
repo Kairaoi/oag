@@ -201,8 +201,21 @@ class AppealProcedureTest extends TestCase
         $this->assertDatabaseHas('case_reallocations', ['case_id' => $case->id, 'from_lawyer_id' => $this->lawyer->id, 'to_lawyer_id' => $this->otherLawyer->id]);
         $this->assertSame('Appeal Allocated', $this->row($case, $this->otherLawyer)->case_status);
 
-        // Now the allocated lawyer can record the defence appeal.
-        $this->actingAs($this->otherLawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionDoesntHaveErrors('filing_date_type');
+        // The form shows who can be recorded as appealing: the accused is
+        // ready (allocated), the Republic is not (no AG advice).
+        $courtCase->update(['high_court_case_number' => 'HCCrC 9/2026']);
+        $this->actingAs($this->otherLawyer)->get(route('crime.appeal.create', $case->id))->assertOk()
+            ->assertSee('Who is appealing?')
+            ->assertSee('Ready: the appeal was recorded by the Registry and allocated to you.')
+            ->assertSee('Not yet: the AG must advise an appeal')
+            ->assertSee('value="HCCrC 9/2026"', false)
+            ->assertDontSee('linear-gradient', false);
+
+        // Now the allocated lawyer can record the defence appeal - without an
+        // outcome, which is not known when the appeal is first recorded.
+        unset($appeal['court_outcome']);
+        $this->actingAs($this->otherLawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('appeal_details', ['case_id' => $case->id, 'court_outcome' => null, 'filing_date_source' => 'defendant']);
     }
 
     public function test_ag_can_send_the_appeal_to_the_dpp_for_allocation(): void

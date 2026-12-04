@@ -76,7 +76,8 @@ class AppealDetailStoreRequest extends FormRequest
             ],
             'filing_date_type' => 'required|in:court,defendant',
             'filing_date_value' => 'required|date',
-            'court_outcome' => 'required|string',
+            // Usually not known when the appeal is first recorded.
+            'court_outcome' => 'nullable|in:win,lose',
             'judgment_delivered_date' => 'nullable|date',
             'appeal_status' => 'required|in:pending,appealed,dismissed,withdrawn',
             'decision_principle_established' => 'nullable|string',
