@@ -17,7 +17,13 @@ class WelcomePageTest extends TestCase
             ->assertSee('Sign in to continue')
             ->assertSee('No account? Ask the system administrator.')
             ->assertSee('How a criminal file moves');
-        $this->assertStringNotContainsString('href="' . route('register') . '"', $page->getContent());
+        $this->assertStringNotContainsString('/register', $page->getContent());
+
+        // Self-registration is switched off.
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', ['name' => 'X', 'email' => 'x@example.com', 'password' => 'Password123!', 'password_confirmation' => 'Password123!'])
+            ->assertNotFound();
+        $this->assertDatabaseMissing('users', ['email' => 'x@example.com']);
     }
 
     public function test_signed_in_users_go_to_their_dashboard(): void
