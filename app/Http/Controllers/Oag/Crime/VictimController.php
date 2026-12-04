@@ -146,6 +146,15 @@ public function store(Request $request)
         'island_id' => 'required|exists:islands,id',
     ];
 
+    // Some files have no victim (e.g. a drug or public-order offence): the
+    // Registry finishes registration without adding anyone.
+    if ($request->boolean('no_victims')) {
+        $caseId = (int) $request->validate(['case_id' => 'required|exists:cases,id'])['case_id'];
+
+        return redirect()->route('crime.criminalCase.show', $caseId)
+            ->with('success', 'Registration is complete, with no victims recorded; the DPP will allocate the case to a lawyer.');
+    }
+
     // Several victims can be added at once (victims[0][first_name], ...);
     // a single person in flat fields is still accepted.
     if ($request->has('victims')) {

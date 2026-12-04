@@ -299,7 +299,15 @@ class CriminalCaseLifecycleTest extends TestCase
         // Step 3: the victims, several at once; then registration is done.
         $this->actingAs($this->registrar)->get(route('crime.criminalCase.createVictim', $newCase->id))->assertOk()
             ->assertSee('Add the victims')->assertSee('Mere Tabo')
-            ->assertSee('Add another victim')->assertSee('Finish without victims');
+            ->assertSee('Add another victim')
+            ->assertSee('This case has victims')->assertSee('No victims on this file');
+
+        // A file with no victim finishes registration without anyone added.
+        $this->actingAs($this->registrar)->post(route('crime.victim.store'), ['case_id' => $newCase->id, 'no_victims' => '1'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('crime.criminalCase.show', $newCase->id))
+            ->assertSessionHas('success', 'Registration is complete, with no victims recorded; the DPP will allocate the case to a lawyer.');
+        $this->assertSame(0, $newCase->victims()->count());
         $victims = [
             ['first_name' => 'Tia', 'last_name' => 'Bwebwe', 'gender' => 'Female', 'date_of_birth' => now()->subYears(12)->toDateString(), 'island_id' => $islandId],
             ['first_name' => 'Kam', 'last_name' => 'Rabwa', 'gender' => 'Male', 'date_of_birth' => '1980-01-01', 'island_id' => ''],

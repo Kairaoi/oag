@@ -8,6 +8,9 @@
     $rows = old('victims') ?: [[]];
     $defaultIsland = $case?->island_id;
     $nameOf = fn ($p) => trim($p->first_name.' '.$p->last_name);
+    // Not every file has a victim: the Registry says which, rather than
+    // being made to fill in a blank victim. Re-shown after a failed save.
+    $choice = old('no_victims') ? 'no' : (old('victims') ? 'yes' : '');
 @endphp
 
 @push('styles')
@@ -33,6 +36,12 @@
     .vc-person details summary { cursor: pointer; font-size: .85rem; color: #0a2463; margin-top: .75rem; }
     .vc-add { border: 2px dashed #c3ccdf; border-radius: 10px; background: #fff; color: #0a2463; width: 100%; padding: .7rem; font-weight: 600; }
     .vc-add:hover { border-color: #0a2463; background: #f4f6fa; }
+    .vc-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+    .vc-choice label { display: flex; gap: .7rem; align-items: flex-start; border: 1px solid #e3e7ef; border-radius: 10px; padding: .8rem 1rem; cursor: pointer; background: #fff; }
+    .vc-choice label:hover { border-color: #c3ccdf; background: #fafbfd; }
+    .vc-choice label:has(input:checked) { border-color: #0a2463; background: #f4f6fa; box-shadow: 0 0 0 1px #0a2463; }
+    .vc-choice .t { font-weight: 600; color: #1c2434; }
+    .vc-choice .s { font-size: .82rem; color: #6b7280; }
 </style>
 @endpush
 
@@ -95,6 +104,23 @@
                 </div>
             @endif
 
+            @if ($case)
+                <div class="vc-choice" role="radiogroup" aria-label="Victims on this file">
+                    <label for="choice_yes">
+                        <input class="form-check-input mt-1" type="radio" name="victim_choice" id="choice_yes" value="yes" @checked($choice === 'yes')>
+                        <span><span class="t d-block">{{ $existingVictims->isEmpty() ? 'This case has victims' : 'Add more victims' }}</span>
+                            <span class="s d-block">Record each victim below.</span></span>
+                    </label>
+                    <label for="choice_no">
+                        <input class="form-check-input mt-1" type="radio" name="victim_choice" id="choice_no" value="no" @checked($choice === 'no')>
+                        <span><span class="t d-block">{{ $existingVictims->isEmpty() ? 'No victims on this file' : 'No more victims' }}</span>
+                            <span class="s d-block">{{ $existingVictims->isEmpty() ? 'For example a drug or public-order offence. Registration finishes without a victim.' : 'Finish registration with the victims already added.' }}</span></span>
+                    </label>
+                </div>
+                <input type="hidden" name="no_victims" id="no_victims" value="{{ $choice === 'no' ? '1' : '' }}">
+            @endif
+
+            <div id="victim-entry" @if ($case && $choice !== 'yes') style="display:none;" @endif>
             <div id="victim-list">
                 @foreach (array_values($rows) as $i => $row)
                     @include('oag.victim._person', ['i' => $i, 'row' => $row, 'islands' => $islands, 'defaultIsland' => $defaultIsland])
@@ -103,14 +129,16 @@
 
             <button type="button" class="vc-add" id="add-victim"><i class="fas fa-user-plus me-1"></i> Add another victim</button>
             <div class="vc-hint mt-2">Add every victim on this file here; they are all saved together. Age and age group are worked out from the date of birth.</div>
+            </div>
         </div>
 
         <div class="sec d-flex flex-wrap align-items-center justify-content-end gap-2">
             @if ($case)
-                <a href="{{ route('crime.criminalCase.show', $case->id) }}" class="btn btn-outline-secondary me-auto"
-                   title="For a case with no victims, or to finish later">{{ $existingVictims->isEmpty() ? 'Finish without victims' : 'Done' }}</a>
+                <a href="{{ route('crime.criminalCase.show', $case->id) }}" class="btn btn-outline-secondary me-auto">Finish later</a>
             @endif
-            <button type="submit" class="btn btn-primary" id="victim-submit"><i class="fas fa-check me-1"></i> Save and finish registration</button>
+            <button type="submit" class="btn btn-primary" id="victim-submit" @if ($case && $choice === '') disabled @endif>
+                <i class="fas fa-check me-1"></i> <span id="victim-submit-text">{{ $choice === 'no' ? 'Finish registration (no victims)' : ($case && $choice === '' ? 'Choose an option above' : 'Save and finish registration') }}</span>
+            </button>
         </div>
 
         {{-- A blank block for "Add another victim" --}}
@@ -165,6 +193,26 @@
 
         list.querySelectorAll('.vc-person').forEach(showAge);
         renumber();
+
+        // Victims or none: with none, the victim fields are hidden and
+        // disabled (so they are neither required nor sent).
+        const entry = document.getElementById('victim-entry');
+        const noVictims = document.getElementById('no_victims');
+        const submit = document.getElementById('victim-submit');
+        const submitText = document.getElementById('victim-submit-text');
+        function applyChoice() {
+            const picked = (document.querySelector('input[name="victim_choice"]:checked') || {}).value;
+            if (!noVictims || !picked) return;
+            const none = picked === 'no';
+            entry.style.display = none ? 'none' : '';
+            entry.querySelectorAll('#victim-list input, #victim-list select, #victim-list textarea').forEach((el) => { el.disabled = none; });
+            noVictims.value = none ? '1' : '';
+            submit.disabled = false;
+            submitText.textContent = none ? 'Finish registration (no victims)' : 'Save and finish registration';
+            if (!none) { const first = entry.querySelector('#victim-list input'); if (first) first.focus(); }
+        }
+        document.querySelectorAll('input[name="victim_choice"]').forEach((r) => r.addEventListener('change', applyChoice));
+        applyChoice();
     })();
 </script>
 @endpush
