@@ -76,6 +76,7 @@ class CaseReviewController extends Controller
             return redirect()->route('crime.CaseReview.edit', $existingReview->id);
         }
 
+        $case->loadMissing(['accused', 'victims', 'island']);
         $reasonsForClosure = $this->reasonsForClosureRepository->pluck();
         $councils = $this->userRepository->pluck();
         $offences = $this->offenceRepository->pluck2();

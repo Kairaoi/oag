@@ -6,7 +6,9 @@
     $currentRecommendation = old('recommendation', $current ?? null);
 @endphp
 <div class="form-group mb-3" id="recommendation_container">
-    <label class="form-label fw-semibold d-block mb-1">Recommendation</label>
+    @if ($showLabel ?? true)
+        <label class="form-label fw-semibold d-block mb-1">Recommendation</label>
+    @endif
     <div class="small text-muted mb-2">What you recommend for this finding. It goes to the DPP and AG with your brief.</div>
     @foreach (\App\Models\OAG\Crime\AgReview::RECOMMENDATIONS as $value => $label)
         @php $fits = collect($byEvidence)->filter(fn ($opts) => in_array($value, $opts, true))->keys()->implode(' '); @endphp
@@ -24,13 +26,20 @@
 @push('scripts')
 <script>
     (function () {
-        const evidence = document.getElementById('evidence_status');
         const box = document.getElementById('recommendation_container');
-        if (!evidence || !box) return;
+        // The finding is a dropdown (edit form) or option cards (create form).
+        const inputs = document.querySelectorAll('[name="evidence_status"]');
+        if (!inputs.length || !box) return;
+        const finding = () => {
+            const checked = document.querySelector('input[name="evidence_status"]:checked');
+            if (checked) return checked.value;
+            const select = document.querySelector('select[name="evidence_status"]');
+            return select ? select.value : '';
+        };
         const sync = () => {
             let any = false;
             box.querySelectorAll('.recommendation-option').forEach(opt => {
-                const fits = opt.dataset.evidence.split(' ').includes(evidence.value);
+                const fits = opt.dataset.evidence.split(' ').includes(finding());
                 opt.style.display = fits ? '' : 'none';
                 const input = opt.querySelector('input');
                 input.disabled = !fits;
@@ -39,7 +48,7 @@
             });
             box.style.display = any ? '' : 'none';
         };
-        evidence.addEventListener('change', sync);
+        inputs.forEach(el => el.addEventListener('change', sync));
         sync();
     })();
 </script>

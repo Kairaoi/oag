@@ -431,6 +431,18 @@ class ProsecutionProcedureTest extends TestCase
         }
         $this->assertStringNotContainsString('form-check-label text-white', $page->getContent());
         $this->assertStringNotContainsString('for="closure_decision" class="text-white"', $page->getContent());
+        $page->assertSee('Your finding on the evidence')->assertSee('Still reviewing')->assertSee('Counts to charge');
+
+        // A count typed on a save that fails comes back, not blank.
+        $this->actingAs($this->lawyer)->from(route('crime.CaseReview.create', $case->id))->followingRedirects()
+            ->post(route('crime.CaseReview.store'), [
+                'case_id' => $case->id, 'evidence_status' => 'sufficient_evidence', 'review_date' => now()->format('Y-m-d\TH:i'),
+                'recommendation' => 'prosecute',
+                'offences' => [['offence_name' => 'Assault occasioning harm', 'category_id' => '', 'statute_reference' => 'section 236 of the Penal Code']],
+            ])
+            ->assertSee('The review was not saved.')
+            ->assertSee('value="Assault occasioning harm"', false)
+            ->assertSee('value="section 236 of the Penal Code"', false);
     }
 
     public function test_pages_render_for_each_role(): void
