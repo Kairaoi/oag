@@ -130,14 +130,24 @@ class RegistryDispatchCertificateTest extends TestCase
         $this->actingAs($dpp)->get(route('crime.ag-reviews.show', $agReview->id))
             ->assertOk()->assertSee('Signed by the AG')->assertSee(self::SIGNATURE, false);
 
-        // 5. The Registrar (law clerk) files the charge — dispatched.
+        // 5. The Registrar (law clerk) files the charge — dispatched. The
+        // form shows the approved, signed charge before filing.
+        $this->actingAs($lawClerk)->get(route('crime.RegistryDispatch.create', $case->id))->assertOk()
+            ->assertSee('File the charge in court')
+            ->assertSee('Signed electronically by')
+            ->assertSee('Information by the Attorney-General')
+            ->assertSee(self::SIGNATURE, false);
         $this->actingAs($lawClerk)->post(route('crime.registry-dispatches.store'), [
+            'case_id' => $case->id, 'date_dispatched' => now()->addDay()->toDateString(), 'dispatched_to' => 'High Court Registry',
+        ])->assertSessionHasErrors('date_dispatched');
+        $response = $this->actingAs($lawClerk)->post(route('crime.registry-dispatches.store'), [
             'case_id' => $case->id,
             'date_dispatched' => now()->toDateString(),
             'dispatched_to' => 'High Court Registry', // the form's default
-        ])->assertRedirect();
+        ]);
 
         $dispatch = \App\Models\OAG\Crime\RegistryDispatch::where('case_id', $case->id)->firstOrFail();
+        $response->assertRedirect(route('crime.registry-dispatches.show', $dispatch->id));
 
         // 6. The certificate is the actual charge document.
         $response = $this->actingAs($dpp)->get(route('crime.registry-dispatches.certificate', $dispatch->id));

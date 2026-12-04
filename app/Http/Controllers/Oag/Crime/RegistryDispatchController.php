@@ -76,7 +76,12 @@ class RegistryDispatchController extends Controller
         $this->assertCaseIsActionable($case);
         $this->assertReadyForDispatch($case);
 
-        return view('oag.crime.registry_dispatches.create', compact('case'));
+        // The approved charge, for the Registry to check before filing it.
+        $case->loadMissing(['accused', 'offences', 'lawyer']);
+        $agReview = $this->agReviewRepository->getLatestForCase($case->id);
+        $agReview?->loadMissing(['signedBy', 'documents']);
+
+        return view('oag.crime.registry_dispatches.create', compact('case', 'agReview'));
     }
 
     public function store(\App\Http\Requests\Oag\Crime\RegistryDispatchStoreRequest $request)
@@ -94,8 +99,8 @@ class RegistryDispatchController extends Controller
 
         $this->notifyChargeFiledInCourt($case, $dispatch);
 
-        return redirect()->route('crime.criminalCase.index')
-            ->with('success', 'Charge filed in Court.');
+        return redirect()->route('crime.registry-dispatches.show', $dispatch->id)
+            ->with('success', 'Charge filed in court. Print the filing certificate or share it with the High Court Registry.');
     }
 
     /**
