@@ -65,6 +65,25 @@
                 <input type="search" name="q" value="{{ $q }}" class="form-control" placeholder="Case number, case name, accused or victim" aria-label="Quick search">
             </div>
             <button type="submit" class="btn btn-primary">Search</button>
+            @can('Create:Case')
+                <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-success text-nowrap"><i class="fas fa-plus-circle me-1"></i>Register case</a>
+            @endcan
+            {{-- Lists the top menu does not have, in one place --}}
+            <div class="dropdown">
+                <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
+                <ul class="dropdown-menu dropdown-menu-end shadow">
+                    <li><a class="dropdown-item" href="{{ route('crime.criminalCase.index') }}"><i class="fas fa-briefcase me-2 text-muted"></i>All cases</a></li>
+                    <li><a class="dropdown-item" href="{{ route('crime.accused.index') }}"><i class="fas fa-user-shield me-2 text-muted"></i>Accused</a></li>
+                    <li><a class="dropdown-item" href="{{ route('crime.victim.index') }}"><i class="fas fa-user-injured me-2 text-muted"></i>Victims</a></li>
+                    <li><a class="dropdown-item" href="{{ route('crime.reports.index') }}"><i class="fas fa-chart-bar me-2 text-muted"></i>Reports</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><h6 class="dropdown-header">Reference lists</h6></li>
+                    <li><a class="dropdown-item" href="{{ route('crime.offence.index') }}">Offences</a></li>
+                    <li><a class="dropdown-item" href="{{ route('crime.category.index') }}">Offence categories</a></li>
+                    <li><a class="dropdown-item" href="{{ route('crime.reason.index') }}">Reasons for closure</a></li>
+                    <li><a class="dropdown-item" href="{{ route('crime.island.index') }}">Islands</a></li>
+                </ul>
+            </div>
         </form>
     </div>
 
@@ -144,20 +163,6 @@
         @endforeach
     </div>
 
-    <!-- Section links -->
-    <ul class="nav nav-pills small mb-4 gap-1">
-        <li class="nav-item"><a class="nav-link" href="{{ route('crime.criminalCase.index') }}"><i class="fas fa-briefcase me-1"></i>All Cases</a></li>
-        <li class="nav-item"><a class="nav-link" href="{{ route('crime.accused.index') }}"><i class="fas fa-user-shield me-1"></i>Accused</a></li>
-        <li class="nav-item"><a class="nav-link" href="{{ route('crime.victim.index') }}"><i class="fas fa-user-injured me-1"></i>Victims</a></li>
-        <li class="nav-item"><a class="nav-link" href="{{ route('crime.reports.index') }}"><i class="fas fa-chart-bar me-1"></i>Reports</a></li>
-        <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-book me-1"></i>References</a>
-            <ul class="dropdown-menu shadow">
-                <li><a class="dropdown-item" href="{{ route('crime.offence.index') }}">Offences</a></li>
-                <li><a class="dropdown-item" href="{{ route('crime.reason.index') }}">Reasons for Closure</a></li>
-                <li><a class="dropdown-item" href="{{ route('crime.category.index') }}">Categories</a></li>
-                <li><a class="dropdown-item" href="{{ route('crime.island.index') }}">Islands</a></li>
-            </ul>
         </li>
     </ul>
 
@@ -177,17 +182,15 @@
                             Recent cases
                         @endif
                     </span>
-                    <span class="d-flex gap-2">
-                        <a href="{{ route('crime.boards.index', $activeOutcome === 'won' ? [] : ['outcome' => 'won']) }}"
-                           class="btn btn-sm {{ $activeOutcome === 'won' ? 'btn-success' : 'btn-outline-success' }}">
-                            <i class="fas fa-trophy me-1"></i>Won <span class="badge bg-light text-dark ms-1">{{ $outcomeCounts['won'] }}</span>
-                        </a>
-                        <a href="{{ route('crime.boards.index', $activeOutcome === 'lost' ? [] : ['outcome' => 'lost']) }}"
-                           class="btn btn-sm {{ $activeOutcome === 'lost' ? 'btn-danger' : 'btn-outline-danger' }}">
-                            Lost <span class="badge bg-light text-dark ms-1">{{ $outcomeCounts['lost'] }}</span>
-                        </a>
+                    <span class="d-flex gap-2 align-items-center small">
                         @if ($activeStage || $activeOutcome)
-                            <a href="{{ route('crime.boards.index') }}" class="btn btn-sm btn-outline-secondary">Show all</a>
+                            <a href="{{ route('crime.boards.index') }}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-times me-1"></i>Clear filter</a>
+                        @else
+                            {{-- Judgment outcomes, for a view of results --}}
+                            <span class="text-muted">Judgments:</span>
+                            <a href="{{ route('crime.boards.index', ['outcome' => 'won']) }}" class="text-success text-decoration-none">Won {{ $outcomeCounts['won'] }}</a>
+                            <span class="text-muted">&middot;</span>
+                            <a href="{{ route('crime.boards.index', ['outcome' => 'lost']) }}" class="text-danger text-decoration-none">Lost {{ $outcomeCounts['lost'] }}</a>
                         @endif
                     </span>
                 </div>
@@ -261,71 +264,6 @@
                 </div>
             </div>
 
-            <!-- Quick actions -->
-            <div class="card">
-                <div class="card-header">Quick actions</div>
-                <div class="card-body">
-                    <div class="row g-2">
-                        @hasanyrole('registrar')
-                            <div class="col-6">
-                                <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-plus-circle"></i>Register case</a>
-                            </div>
-                        @endhasanyrole
-                        @hasanyrole('ag|dpp|super_admin')
-                            <div class="col-6">
-                                <a href="{{ route('crime.ag-reviews.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-stamp"></i>DPP &amp; AG submissions</a>
-                            </div>
-                        @endhasanyrole
-                        @role('registrar')
-                            <div class="col-6">
-                                <a href="{{ route('crime.registry-dispatches.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-paper-plane"></i>Dispatches</a>
-                            </div>
-                        @endrole
-                        @hasanyrole('registrar|ag|dpp|super_admin')
-                            <div class="col-6">
-                                <a href="{{ route('crime.police-returns.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-undo-alt"></i>Returned to Police</a>
-                            </div>
-                            <div class="col-6">
-                                <a href="{{ route('crime.appeal-notices.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-file-import"></i>Appeals by accused</a>
-                            </div>
-                        @endhasanyrole
-                        @hasanyrole('user|dpp|super_admin')
-                            <div class="col-6">
-                                <a href="{{ route('crime.court-hearings.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-calendar-alt"></i>Court hearings</a>
-                            </div>
-                        @endhasanyrole
-                        <div class="col-6">
-                            <a href="{{ route('crime.reports.index') }}" class="btn btn-outline-primary w-100 quick-btn"><i class="fas fa-chart-bar"></i>Reports</a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Stage distribution -->
-            @if ($totalCount > 0)
-                <div class="card">
-                    <div class="card-header">Cases by stage</div>
-                    <div class="card-body">
-                        <div class="progress mb-3" style="height: 12px;" role="img" aria-label="Cases by workflow stage">
-                            @foreach ($stages as $key => $stage)
-                                @if ($stageCounts[$key] > 0)
-                                    <div class="progress-bar stage-{{ $stage['color'] }}" style="width: {{ $stageCounts[$key] / $totalCount * 100 }}%; background: var(--stage);"
-                                         title="{{ $stage['label'] }}: {{ $stageCounts[$key] }}"></div>
-                                @endif
-                            @endforeach
-                        </div>
-                        <ul class="list-unstyled small mb-0">
-                            @foreach ($stages as $key => $stage)
-                                @continue($stageCounts[$key] === 0)
-                                <li class="d-flex justify-content-between mb-1 stage-{{ $stage['color'] }}">
-                                    <span><span class="d-inline-block rounded-circle me-2" style="width: 9px; height: 9px; background: var(--stage);"></span>{{ $stage['label'] }}</span>
-                                    <span class="fw-semibold">{{ $stageCounts[$key] }}</span>
-                                </li>
-                            @endforeach
-                        </ul>
-                    </div>
-                </div>
-            @endif
         </div>
     </div>
 </div>
