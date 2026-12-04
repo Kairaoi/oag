@@ -12,6 +12,13 @@
         $first = $case->date_file_received ? \Carbon\Carbon::parse($case->date_file_received) : $dated->min();
         $latest = collect($events)->last();
         $daysOpen = $first ? (int) $first->diffInDays(now()) : null;
+        $issuerPosition = match (true) {
+            auth()->user()->hasRole('ag') => 'Attorney General',
+            auth()->user()->hasRole('dpp') => 'Director of Public Prosecutions',
+            auth()->user()->hasRole('registrar') => 'Registrar',
+            auth()->user()->hasRole('user') => 'Crown Counsel',
+            default => null,
+        };
         $dotColor = fn ($c) => in_array($c, ['primary', 'success', 'danger', 'warning', 'info', 'secondary'], true) ? $c : 'secondary';
     @endphp
 
@@ -43,7 +50,10 @@
         .tl-date { color: #6b7280; font-size: .82rem; white-space: nowrap; }
         .tl-summary { color: #4b5563; font-size: .9rem; margin-top: .15rem; white-space: pre-line; }
 
+        .tl-check { display: inline-block; margin-left: .35rem; font-size: .7rem; padding: 0 .35rem; border-radius: .25rem;
+            background: #fff3cd; color: #7a5a00; font-family: Arial, sans-serif; }
         @media print {
+            .tl-check { display: none !important; }
             .tl-screen { display: none !important; }
             #proof-pane { display: block !important; opacity: 1 !important; }
         }
@@ -84,6 +94,13 @@
 
         <div class="tab-content">
             <div class="tab-pane fade show active tl-screen" id="timeline-pane" role="tabpanel">
+                @php $suspect = collect($events)->where('date_out_of_order', true)->count(); @endphp
+                @if ($suspect)
+                    <div class="alert alert-warning d-flex gap-2 align-items-start">
+                        <i class="fas fa-exclamation-triangle mt-1"></i>
+                        <div>{{ $suspect }} {{ \Illuminate\Support\Str::plural('date', $suspect) }} {{ $suspect === 1 ? 'is' : 'are' }} earlier than a step that came before {{ $suspect === 1 ? 'it' : 'them' }}, which usually means a typing error. Please check and correct {{ $suspect === 1 ? 'it' : 'them' }} before printing the certified record.</div>
+                    </div>
+                @endif
                 <div class="tl-card">
                     @if (count($events) === 0)
                         <p class="text-muted mb-0">No recorded milestones for this case yet.</p>
@@ -101,7 +118,12 @@
                                 <div class="tl-body">
                                     <div class="d-flex flex-wrap justify-content-between gap-2">
                                         <span class="tl-title">{{ $event['stage'] }}@if ($loop->last) <span class="badge bg-primary ms-1">Latest</span>@endif</span>
-                                        <span class="tl-date">{{ $event['date'] ? \Carbon\Carbon::parse($event['date'])->format('j M Y') : 'Date not recorded' }}</span>
+                                        <span class="tl-date">
+                                            {{ $event['date'] ? \Carbon\Carbon::parse($event['date'])->format('j M Y') : 'Date not recorded' }}
+                                            @if (!empty($event['date_out_of_order']))
+                                                <span class="badge bg-warning text-dark ms-1" title="Earlier than a previous step">Check date</span>
+                                            @endif
+                                        </span>
                                     </div>
                                     @if ($event['summary'])
                                         <div class="tl-summary">{{ $event['summary'] }}</div>
@@ -121,6 +143,9 @@
         :doc-ref="$docRef"
         secondary-label="Police Case File Number"
         :secondary-value="$case->case_file_number"
+        :issuer-name="auth()->user()->name"
+        :issuer-position="$issuerPosition"
+        :issued-on="now()->format('d F Y')"
     >
         <!-- 1. Particulars of the Case -->
         <div class="doc-section">
@@ -351,7 +376,12 @@
                         @foreach($events as $i => $event)
                             <tr>
                                 <td class="text-center">{{ $i + 1 }}</td>
-                                <td>{{ $event['date'] ? \Carbon\Carbon::parse($event['date'])->format('d M Y') : 'N/A' }}</td>
+                                <td>
+                                    {{ $event['date'] ? \Carbon\Carbon::parse($event['date'])->format('d M Y') : 'N/A' }}
+                                    @if (!empty($event['date_out_of_order']))
+                                        <span class="tl-check" title="Earlier than a previous step - check this date in the record">check date</span>
+                                    @endif
+                                </td>
                                 <td>{{ $event['stage'] }}</td>
                                 <td>{{ $event['summary'] ?: '—' }}</td>
                             </tr>

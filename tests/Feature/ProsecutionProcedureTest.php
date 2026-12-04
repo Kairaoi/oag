@@ -358,7 +358,7 @@ class ProsecutionProcedureTest extends TestCase
         \App\Models\OAG\Crime\CourtCase::create([
             'case_id' => $case->id,
             'high_court_case_number' => 'HCCrC 12/2026',
-            'charge_file_dated' => now()->subMonth(),
+            'charge_file_dated' => now(),
             'created_by' => $this->lawyer->id,
         ]);
 
@@ -376,7 +376,27 @@ class ProsecutionProcedureTest extends TestCase
             ->assertSeeInOrder(['Case review', 'Case Reviewed', 'DPP and AG', 'Submitted to DPP', 'Court', 'Court Case Filed'])
             ->assertSee('Latest')
             ->assertSee('Certified Record of Case Proceedings')
-            ->assertSee('Register of Proceedings');
+            ->assertSee('Register of Proceedings')
+            // The certification is pre-filled with who issued it and when.
+            ->assertSee($this->dpp->name . ', Director of Public Prosecutions')
+            ->assertSee(now()->format('d F Y'))
+            ->assertDontSee('Check date');
+
+        // A judgment typed with a date years before the filing is flagged;
+        // verdict and outcome read as words; court notices are on the record.
+        \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id)->update([
+            'judgment_delivered_date' => '1990-02-12', 'verdict' => 'not_guilty', 'court_outcome' => 'lose',
+        ]);
+        \App\Models\OAG\Crime\CourtNotice::create([
+            'case_id' => $case->id, 'notice_type' => 'PTC', 'notice_details' => 'PTC on 10 January',
+            'received_at' => now(), 'received_by' => $this->registrar->id, 'created_by' => $this->registrar->id,
+        ]);
+        $this->actingAs($this->dpp)->get(route('crime.caseTimeline', $case->id))->assertOk()
+            ->assertSee('Check date')
+            ->assertSee('1 date is earlier than a step that came before it')
+            ->assertSee('Verdict: Not guilty. Outcome: Lost.')
+            ->assertSee('Court Notice Received')
+            ->assertSee('PTC: PTC on 10 January.');
     }
 
     public function test_pages_render_for_each_role(): void

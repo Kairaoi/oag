@@ -638,6 +638,11 @@ public function showCaseTimeline($id)
         'Appeal Filed' => 10,
         'Court of Appeal Filed' => 11,
         'Court of Appeal Judgment' => 12,
+        'Signed Copy Received' => 8,
+        'Court Notice Received' => 8,
+        'Appeal Advised by AG' => 10,
+        'OAG Appeal Outcome' => 10,
+        'Case Closed' => 13,
     ];
 
     $events = [];
@@ -771,6 +776,63 @@ public function showCaseTimeline($id)
         ];
     }
 
+    // The court's signed copy of the charge back at the Registry, and the
+    // notices collected from the court's pigeon hole (PTC, hearings).
+    foreach ($this->registryDispatchRepository->getByCaseId($id) as $dispatch) {
+        if ($dispatch->copy_returned_at) {
+            $events[] = [
+                'date' => $dispatch->copy_returned_at,
+                'stage' => 'Signed Copy Received',
+                'icon' => 'fa-reply',
+                'color' => 'primary',
+                'summary' => 'Signed copy of the charge received from the court'
+                    . ($dispatch->given_to_lawyer_at && $case->lawyer ? ' and given to ' . $case->lawyer->name : '') . '.',
+            ];
+        }
+    }
+    foreach (\App\Models\OAG\Crime\CourtNotice::where('case_id', $id)->orderBy('received_at')->get() as $notice) {
+        $events[] = [
+            'date' => $notice->received_at,
+            'stage' => 'Court Notice Received',
+            'icon' => 'fa-envelope-open-text',
+            'color' => 'secondary',
+            'summary' => trim($notice->notice_type . ($notice->notice_details ? ': ' . \Illuminate\Support\Str::limit($notice->notice_details, 160) : '') . '.'
+                . ($notice->given_to_lawyer_at ? ' Given to the lawyer.' : '')),
+        ];
+    }
+
+    // Procedure 16: the AG advises an OAG appeal on a lost case, and its outcome.
+    foreach (\App\Models\OAG\Crime\AppealAssessment::where('case_id', $id)->whereNotNull('ag_decided_at')->orderBy('ag_decided_at')->get() as $assessment) {
+        $events[] = [
+            'date' => $assessment->ag_decided_at,
+            'stage' => 'Appeal Advised by AG',
+            'icon' => 'fa-balance-scale',
+            'color' => 'warning',
+            'summary' => trim('The Attorney General advised an appeal.' . ($assessment->ag_comments ? ' ' . $assessment->ag_comments : '')),
+        ];
+        if ($assessment->appeal_outcome) {
+            $events[] = [
+                'date' => $assessment->appeal_outcome_date,
+                'stage' => 'OAG Appeal Outcome',
+                'icon' => 'fa-gavel',
+                'color' => $assessment->appeal_outcome === 'dismissed' ? 'danger' : 'success',
+                'summary' => (\App\Models\OAG\Crime\AppealAssessment::OUTCOMES[$assessment->appeal_outcome] ?? ucfirst($assessment->appeal_outcome)) . '.'
+                    . ($assessment->appeal_outcome_notes ? ' ' . $assessment->appeal_outcome_notes : ''),
+            ];
+        }
+    }
+
+    if ($case->status === 'closed' && $case->closed_at) {
+        $closedBy = $case->closed_by ? \App\Models\User::find($case->closed_by) : null;
+        $events[] = [
+            'date' => $case->closed_at,
+            'stage' => 'Case Closed',
+            'icon' => 'fa-lock',
+            'color' => 'success',
+            'summary' => trim('Case closed' . ($closedBy ? ' by ' . $closedBy->name : '') . '.' . ($case->closure_notes ? ' ' . $case->closure_notes : '')),
+        ];
+    }
+
     // Procedure 15(2)-(3): judgment copies recorded; appeal by the accused.
     foreach (\App\Models\OAG\Crime\CourtCase::where('case_id', $id)->whereNotNull('judgment_copies_distributed_at')->get() as $judged) {
         $events[] = [
@@ -829,8 +891,8 @@ public function showCaseTimeline($id)
                 'stage' => 'Court Case Judgment',
                 'icon' => 'fa-gavel',
                 'color' => 'warning',
-                'summary' => trim(($courtCase->verdict ? 'Verdict: ' . ucfirst(str_replace('_', ' ', $courtCase->verdict)) . '. ' : '')
-                    . ($courtCase->court_outcome ? 'Outcome: ' . ucfirst($courtCase->court_outcome) . '.' : '')) ?: null,
+                'summary' => trim(($courtCase->verdict ? 'Verdict: ' . (\App\Models\OAG\Crime\CourtCase::VERDICTS[$courtCase->verdict] ?? ucfirst(str_replace('_', ' ', $courtCase->verdict))) . '. ' : '')
+                    . ($courtCase->court_outcome ? 'Outcome: ' . (\App\Models\OAG\Crime\CourtCase::OUTCOMES[$courtCase->court_outcome] ?? ucfirst($courtCase->court_outcome)) . '.' : '')) ?: null,
             ];
         }
     }
@@ -898,7 +960,19 @@ public function showCaseTimeline($id)
         8 => 'Court', 9 => 'Court',
         10 => 'Appeal',
         11 => 'Court of Appeal', 12 => 'Court of Appeal',
+        13 => 'Closed',
     ];
+    // A date earlier than an earlier step's is almost always a typing error
+    // (e.g. a judgment dated years before the charge was filed): flag it.
+    $latestSoFar = null;
+    foreach ($events as &$event) {
+        $d = $event['date'] ? \Carbon\Carbon::parse($event['date'])->startOfDay() : null;
+        $event['date_out_of_order'] = $d && $latestSoFar && $d->lt($latestSoFar);
+        if ($d && (!$latestSoFar || $d->gt($latestSoFar))) {
+            $latestSoFar = $d;
+        }
+    }
+    unset($event);
     foreach ($events as &$event) {
         $event['phase'] = $phaseByRank[$stageRank[$event['stage']] ?? 99] ?? 'Other';
     }
