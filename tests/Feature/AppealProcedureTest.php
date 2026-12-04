@@ -151,10 +151,16 @@ class AppealProcedureTest extends TestCase
         // Acquitted: nothing for the accused to appeal, and the list does not offer it.
         [$acquitted, $acquittal] = $this->judgedCase('not_guilty');
         $this->assertEquals(0, $this->row($acquitted, $this->registrar)->appealable_by_accused_count);
-        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $acquitted->id))->assertForbidden();
+        // Back to the case with a plain explanation, not an error page.
+        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $acquitted->id))
+            ->assertRedirect(route('crime.criminalCase.show', $acquitted->id))
+            ->assertSessionHas('warning', fn ($m) => str_contains($m, 'nothing for the accused to appeal') && str_contains($m, 'the AG advises it'));
         $this->actingAs($this->registrar)->post(route('crime.appeal-notices.store'), [
             'case_id' => $acquitted->id, 'court_case_id' => $acquittal->id, 'received_date' => now()->toDateString(),
-        ])->assertForbidden();
+        ])->assertRedirect(route('crime.criminalCase.show', $acquitted->id));
+        $this->assertSame(0, AppealNotice::where('case_id', $acquitted->id)->count());
+        $this->followingRedirects()->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $acquitted->id))
+            ->assertOk()->assertSee('There is nothing for the accused to appeal');
     }
 
     public function test_ag_allocates_an_appeal_by_the_accused_directly(): void
@@ -178,7 +184,9 @@ class AppealProcedureTest extends TestCase
         $this->assertSame('with_ag', $notice->status);
         $this->assertSame('Appeal Lodged by Accused', $this->row($case, $this->ag)->case_status);
         // Only one open at a time.
-        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $case->id))->assertForbidden();
+        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $case->id))
+            ->assertRedirect(route('crime.criminalCase.show', $case->id))
+            ->assertSessionHas('warning', fn ($m) => str_contains($m, 'already being handled'));
 
         // The DPP can't allocate it while it is with the AG.
         $this->actingAs($this->dpp)->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->otherLawyer->id])->assertForbidden();
