@@ -68,9 +68,24 @@ class AppealAssessmentWorkflowTest extends TestCase
         $this->actingAs($this->ag)->get(route('crime.court-cases.show', $courtCase->id))
             ->assertOk()->assertSee('Advise appeal');
 
+        // A real upload whose type is read from its bytes, as on the server.
+        $real = function (string $name, string $bytes) {
+            $path = tempnam(sys_get_temp_dir(), 'up');
+            file_put_contents($path, $bytes);
+            return new UploadedFile($path, $name, null, null, true);
+        };
+        // Not a document: rejected with a message naming the file.
+        $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $courtCase->id), [
+            'grounds' => ['Judge misdirected on the law of self-defence'],
+            'judgment_file' => $real('judgment.txt', 'plain text'),
+        ])->assertSessionHasErrors(['judgment_file' => 'judgment.txt is not a PDF, Word document or image (pdf, doc, docx, jpg, png).']);
+        $this->assertSame(0, AppealAssessment::where('court_case_id', $courtCase->id)->count());
+
+        // A Word judgment the server can only read as binary data is accepted.
         $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $courtCase->id), [
             'grounds' => ['Judge misdirected on the law of self-defence', '', 'Verdict unsupported by the evidence'],
-        ])->assertRedirect();
+            'judgment_file' => $real('judgment.docx', random_bytes(2048)),
+        ])->assertSessionHasNoErrors()->assertRedirect();
 
         $assessment = AppealAssessment::where('court_case_id', $courtCase->id)->firstOrFail();
         $this->assertSame(AppealAssessment::STATUS_ADVISED, $assessment->status);

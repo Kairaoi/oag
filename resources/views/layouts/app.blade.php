@@ -259,6 +259,68 @@
     </script>
     @endauth
 
+    {{-- Upload size guard for every form with file inputs. The server
+         (Laravel rules) allows 20 MB per document; the whole submission must
+         also fit the web server's request limit (nginx client_max_body_size,
+         set to 50M), so stop oversized uploads here with a clear message
+         instead of the server's bare "413 Request Entity Too Large" page. --}}
+    <script>
+        (function () {
+            const PER_FILE_MB = 20, TOTAL_MB = 45, MB = 1024 * 1024;
+            const fmt = (b) => (b / MB).toFixed(1) + ' MB';
+
+            function message(input, text) {
+                let el = input.parentElement.querySelector(':scope > .upload-size-msg');
+                if (!text) { if (el) el.remove(); input.classList.remove('is-invalid'); return; }
+                if (!el) {
+                    el = document.createElement('div');
+                    el.className = 'upload-size-msg small text-danger mt-1';
+                    input.insertAdjacentElement('afterend', el);
+                }
+                el.textContent = text;
+                input.classList.add('is-invalid');
+            }
+
+            function checkInput(input) {
+                const big = Array.from(input.files || []).filter((f) => f.size > PER_FILE_MB * MB);
+                message(input, big.length
+                    ? big.map((f) => `${f.name} is ${fmt(f.size)}; files can be up to ${PER_FILE_MB} MB.`).join(' ')
+                        + ' Save it as a smaller PDF (or scan at a lower resolution) and attach it again.'
+                    : '');
+                return !big.length;
+            }
+
+            document.addEventListener('change', function (e) {
+                if (e.target.matches && e.target.matches('input[type=file]')) checkInput(e.target);
+            });
+
+            // Capture phase: runs before a form's own submit handlers (e.g. a
+            // "Submitting..." spinner), so a blocked form stays usable.
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                const inputs = Array.from(form.querySelectorAll('input[type=file]'));
+                if (!inputs.length) return;
+                const ok = inputs.map(checkInput).every(Boolean);
+                const total = inputs.reduce((sum, i) => sum + Array.from(i.files || []).reduce((s, f) => s + f.size, 0), 0);
+
+                let banner = form.querySelector(':scope > .upload-size-banner');
+                if (ok && total <= TOTAL_MB * MB) { if (banner) banner.remove(); return; }
+
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.className = 'upload-size-banner alert alert-danger';
+                    form.insertAdjacentElement('afterbegin', banner);
+                }
+                banner.textContent = !ok
+                    ? `One or more files are larger than ${PER_FILE_MB} MB. Nothing was sent; replace them with smaller copies and try again.`
+                    : `These files add up to ${fmt(total)}; one submission can carry up to ${TOTAL_MB} MB. Attach fewer or smaller files and try again.`;
+                banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, true);
+        })();
+    </script>
+
     {{-- Scripts from @stack('scripts') --}}
     @stack('scripts')
 </body>

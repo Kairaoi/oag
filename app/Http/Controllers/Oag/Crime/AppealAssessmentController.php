@@ -70,8 +70,10 @@ class AppealAssessmentController extends Controller
             'ag_comments' => 'nullable|string|max:5000',
             // The judgment (the transcript may be part of it) is what the
             // appeal is argued from; both optional.
-            'judgment_file' => 'nullable|file|mimes:pdf,doc,docx|max:20480',
-            'transcript_file' => 'nullable|file|mimes:pdf,doc,docx|max:20480',
+            // PDF, Word (including files only recognisable by their name)
+            // or a scanned image - see App\Rules\CaseDocument.
+            'judgment_file' => ['nullable', 'file', 'max:20480', new \App\Rules\CaseDocument],
+            'transcript_file' => ['nullable', 'file', 'max:20480', new \App\Rules\CaseDocument],
         ]);
         $grounds = array_values(array_filter(array_map('trim', $data['grounds']), 'strlen'));
         if (!$grounds) {

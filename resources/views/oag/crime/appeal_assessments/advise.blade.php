@@ -41,12 +41,14 @@
             {{-- The appeal is argued from the judgment, not the case file; the transcript may be part of it. --}}
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label for="judgment_file" class="form-label fw-semibold">Judgment <span class="text-muted fw-normal">(optional, PDF or Word)</span></label>
-                    <input type="file" name="judgment_file" id="judgment_file" class="form-control" accept=".pdf,.doc,.docx">
+                    <label for="judgment_file" class="form-label fw-semibold">Judgment <span class="text-muted fw-normal">(optional; PDF, Word or image, up to 20 MB)</span></label>
+                    <input type="file" name="judgment_file" id="judgment_file" class="form-control @error('judgment_file') is-invalid @enderror" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                    @error('judgment_file')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-6">
-                    <label for="transcript_file" class="form-label fw-semibold">Transcript <span class="text-muted fw-normal">(optional, if not part of the judgment)</span></label>
-                    <input type="file" name="transcript_file" id="transcript_file" class="form-control" accept=".pdf,.doc,.docx">
+                    <label for="transcript_file" class="form-label fw-semibold">Transcript <span class="text-muted fw-normal">(optional, if not part of the judgment; up to 20 MB)</span></label>
+                    <input type="file" name="transcript_file" id="transcript_file" class="form-control @error('transcript_file') is-invalid @enderror" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                    @error('transcript_file')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
             </div>
         </div>
