@@ -110,4 +110,55 @@ class CourtCase extends Model
     {
         return $this->hasOne(AppealAssessment::class, 'court_case_id');
     }
+
+    /** Values the court case form accepts (CourtCaseUpdateRequest). */
+    public const VERDICTS = [
+        'guilty' => 'Guilty',
+        'not_guilty' => 'Not guilty',
+        'dismissed' => 'Dismissed',
+        'withdrawn' => 'Withdrawn',
+        'other' => 'Other',
+    ];
+
+    public const OUTCOMES = [
+        'win' => 'Won',
+        'lose' => 'Lost',
+    ];
+
+    /** The outcome a verdict implies for the prosecution, if any. */
+    public const OUTCOME_FOR_VERDICT = [
+        'guilty' => 'win',
+        'not_guilty' => 'lose',
+        'dismissed' => 'lose',
+    ];
+
+    public function verdictLabel(): ?string
+    {
+        return $this->verdict ? (self::VERDICTS[$this->verdict] ?? ucfirst(str_replace('_', ' ', $this->verdict))) : null;
+    }
+
+    public function outcomeLabel(): ?string
+    {
+        return $this->court_outcome ? (self::OUTCOMES[$this->court_outcome] ?? ucfirst($this->court_outcome)) : null;
+    }
+
+    /**
+     * The lawyer on the case records and corrects the court case; the DPP
+     * and the administrator can too.
+     */
+    public function canBeEditedBy(User $user): bool
+    {
+        if ($user->hasAnyRole(['dpp', 'super_admin'])) {
+            return true;
+        }
+
+        $lawyerId = $this->case?->lawyer_id;
+
+        return $user->can('RecordCourtCase:Case') && ($lawyerId === null || (int) $lawyerId === (int) $user->id);
+    }
+
+    public function canBeDeletedBy(User $user): bool
+    {
+        return $user->can('Delete:Case');
+    }
 }

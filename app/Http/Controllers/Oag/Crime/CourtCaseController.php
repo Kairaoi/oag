@@ -8,6 +8,7 @@ use App\Repositories\Oag\Crime\CourtCaseRepository;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
 use App\Repositories\Oag\Crime\RegistryDispatchRepository;
 use App\Repositories\Oag\Crime\UserRepository;
+use App\Models\OAG\Crime\CourtCase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use DataTables;
@@ -33,16 +34,60 @@ class CourtCaseController extends Controller
         $this->registryDispatchRepository = $registryDispatchRepository;
     }
 
+    /** Roles that see court cases; a lawyer sees only their own. */
+    private const VIEWER_ROLES = ['registrar', 'dpp', 'ag', 'user', 'super_admin'];
+
     public function index()
     {
-        return view('oag.court_cases.index');
+        abort_unless(auth()->user()->hasAnyRole(self::VIEWER_ROLES), 403);
+
+        return view('oag.court_cases.index', [
+            'ownOnly' => $this->seesOwnOnly(auth()->user()),
+        ]);
     }
 
     public function getDataTables(Request $request)
     {
+        $user = auth()->user();
+        abort_unless($user->hasAnyRole(self::VIEWER_ROLES), 403);
+
         $search = $request->input('search.value', '');
-        $query = $this->courtCaseRepository->getForDataTable($search);
-        return DataTables::of($query)->make(true);
+        $rows = $this->courtCaseRepository->getForDataTable($search);
+        if ($this->seesOwnOnly($user)) {
+            $rows = $rows->filter(fn ($r) => (int) $r->lawyer_id === (int) $user->id)->values();
+        }
+
+        $canDelete = $user->can('Delete:Case');
+        $canEditAny = $user->hasAnyRole(['dpp', 'super_admin']);
+        $rows = $rows->map(function ($r) use ($user, $canDelete, $canEditAny) {
+            $r->verdict_label = $r->verdict ? (CourtCase::VERDICTS[$r->verdict] ?? $r->verdict) : null;
+            $r->outcome_label = $r->court_outcome ? (CourtCase::OUTCOMES[$r->court_outcome] ?? $r->court_outcome) : null;
+            $r->can_edit = $canEditAny || ($user->can('RecordCourtCase:Case') && ($r->lawyer_id === null || (int) $r->lawyer_id === (int) $user->id));
+            $r->can_delete = $canDelete;
+            return $r;
+        });
+
+        return DataTables::of($rows)->make(true);
+    }
+
+    /** A lawyer (without DPP/admin oversight) works only on their own cases. */
+    private function seesOwnOnly($user): bool
+    {
+        return $user->hasRole('user') && !$user->hasAnyRole(['dpp', 'ag', 'registrar', 'super_admin']);
+    }
+
+    private function findViewable($id): CourtCase
+    {
+        $user = auth()->user();
+        abort_unless($user->hasAnyRole(self::VIEWER_ROLES), 403);
+        $courtCase = $this->courtCaseRepository->getById($id);
+        abort_if(!$courtCase, 404, 'Court case not found.');
+        if ($this->seesOwnOnly($user)) {
+            $lawyerId = $courtCase->case?->lawyer_id;
+            abort_unless($lawyerId === null || (int) $lawyerId === (int) $user->id, 403, 'This court case belongs to another lawyer\'s case.');
+        }
+
+        return $courtCase;
     }
 
     public function create($id)
@@ -88,57 +133,46 @@ class CourtCaseController extends Controller
     }
 
     public function show($id)
-{
-    // Fetch the court case by its ID
-    $courtCase = $this->courtCaseRepository->getById($id);
+    {
+        $courtCase = $this->findViewable($id);
+        $courtCase->load(['case.lawyer', 'case.accused', 'case.island', 'createdBy', 'updatedBy', 'appealAssessment']);
 
-    // Check if the court case exists
-    if (!$courtCase) {
-        return redirect()->route('crime.court-cases.index')
-            ->with('error', 'Court case not found.');
+        return view('oag.court_cases.show', compact('courtCase'));
     }
-
-    // Return the 'show' view with the court case data
-    return view('oag.court_cases.show', compact('courtCase'));
-}
-
 
     public function edit($id)
     {
-        $courtCase = $this->courtCaseRepository->getById($id);
+        $courtCase = $this->findViewable($id);
+        abort_unless($courtCase->canBeEditedBy(auth()->user()), 403, 'Only the lawyer on this case (or the DPP) can edit its court record.');
+        $courtCase->load('case');
 
-        if (!$courtCase) {
-            return redirect()->route('crime.court-cases.index')
-                ->with('error', 'Court case not found.');
-        }
-
-        $cases = $this->criminalCaseRepository->pluck();
-
-        return view('oag.court_cases.edit', compact('courtCase', 'cases'));
+        return view('oag.court_cases.edit', compact('courtCase'));
     }
 
     public function update(\App\Http\Requests\Oag\Crime\CourtCaseUpdateRequest $request, $id)
     {
-        $data = $request->validated();
+        $courtCase = $this->findViewable($id);
+        abort_unless($courtCase->canBeEditedBy(auth()->user()), 403, 'Only the lawyer on this case (or the DPP) can edit its court record.');
 
+        $data = $request->validated();
+        // A court case stays with the criminal case it was recorded for.
+        $data['case_id'] = $courtCase->case_id;
         $data['updated_by'] = auth()->id();
 
         $this->courtCaseRepository->update($id, $data);
 
-        return redirect()->route('crime.court-cases.index')
-            ->with('success', 'Court case updated successfully.');
+        return redirect()->route('crime.court-cases.show', $id)
+            ->with('success', 'Court case updated.');
     }
 
     public function destroy($id)
     {
-        $deleted = $this->courtCaseRepository->deleteById($id);
+        $courtCase = $this->findViewable($id);
+        abort_unless($courtCase->canBeDeletedBy(auth()->user()), 403, 'Only the DPP can delete a court case.');
 
-        if (!$deleted) {
-            return redirect()->route('crime.court-cases.index')
-                ->with('error', 'Court case not found or could not be deleted.');
-        }
+        $this->courtCaseRepository->deleteById($id);
 
         return redirect()->route('crime.court-cases.index')
-            ->with('success', 'Court case deleted successfully.');
+            ->with('success', 'Court case deleted.');
     }
 }

@@ -1,135 +1,136 @@
 @extends('layouts.app')
 
-@section('content')
-<div class="container">
-    <h2>Edit Court Case</h2>
+@php
+    use App\Models\OAG\Crime\CourtCase;
+    $case = $courtCase->case;
+    $dateVal = fn ($v) => $v ? \Carbon\Carbon::parse($v)->format('Y-m-d') : '';
+    $appealed = old('is_appealed', $courtCase->is_appealed === null ? '' : ($courtCase->is_appealed ? '1' : '0'));
+@endphp
 
-    <form action="{{ route('crime.court-cases.update', $courtCase->id) }}" method="POST">
+@push('styles')
+<style>
+    .cc-page { max-width: 860px; }
+    .cc-form { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
+    .cc-form .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
+    .cc-form .sec:first-child { border-top: 0; }
+    .cc-form .sec-title { font-weight: 600; color: #0a2463; margin-bottom: .75rem; }
+    .cc-form .form-label { font-weight: 500; }
+    .cc-form .hint { font-size: .8rem; color: #6b7280; }
+</style>
+@endpush
+
+@section('content')
+<div class="container cc-page my-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
+            <li class="breadcrumb-item"><a href="{{ route('crime.court-cases.index') }}">Court Cases</a></li>
+            <li class="breadcrumb-item"><a href="{{ route('crime.court-cases.show', $courtCase->id) }}">{{ $case?->case_name ?? 'Court case' }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Edit</li>
+        </ol>
+    </nav>
+
+    <h1 class="h3 mb-1">Edit court case</h1>
+    <div class="text-muted mb-3">{{ $case?->case_name }}@if ($case?->case_file_number) &middot; {{ $case->case_file_number }}@endif</div>
+
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <strong>The court case was not saved.</strong>
+            <ul class="mb-0 mt-1">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        </div>
+    @endif
+
+    <form action="{{ route('crime.court-cases.update', $courtCase->id) }}" method="POST" class="cc-form mb-4">
         @csrf
         @method('PUT')
 
-        @php
-            $isAppealed = old('is_appealed', $courtCase->is_appealed === null ? '' : ($courtCase->is_appealed ? '1' : '0'));
-        @endphp
-
-        <!-- Case Selection -->
-        <div class="mb-3">
-            <label for="case_id" class="form-label">Case</label>
-            <select name="case_id" id="case_id" class="form-control" required>
-                <option value="">Select Case</option>
-                @foreach($cases as $id => $case)
-                    <option value="{{ $id }}" {{ $courtCase->case_id == $id ? 'selected' : '' }}>{{ $case }}</option>
-                @endforeach
-            </select>
-        </div>
-
-        <!-- Charge File Date -->
-        <div class="mb-3">
-            <label for="charge_file_dated" class="form-label">Charge File Dated</label>
-            <input type="date" name="charge_file_dated" id="charge_file_dated" class="form-control" value="{{ $courtCase->charge_file_dated }}" required>
-        </div>
-
-        <!-- High Court Case Number -->
-        <div class="mb-3">
-            <label for="high_court_case_number" class="form-label">High Court Case Number</label>
-            <input type="text" name="high_court_case_number" id="high_court_case_number" class="form-control" value="{{ $courtCase->high_court_case_number }}">
-        </div>
-
-        <!-- Magistrate Court Case Number -->
-        <div class="mb-3">
-            <label for="magistrate_court_case_number" class="form-label">Magistrate Court Case Number</label>
-            <input type="text" name="magistrate_court_case_number" id="magistrate_court_case_number" class="form-control" value="{{ $courtCase->magistrate_court_case_number }}">
-        </div>
-
-        <!-- Court Outcome -->
-        <div class="mb-3">
-            <label for="court_outcome" class="form-label">Court Outcome</label>
-            <select name="court_outcome" id="court_outcome" class="form-control">
-                <option value="">Select Outcome</option>
-                @foreach(['guilty', 'not_guilty', 'dismissed', 'withdrawn', 'other'] as $outcome)
-                    <option value="{{ $outcome }}" {{ $courtCase->court_outcome == $outcome ? 'selected' : '' }}>{{ ucfirst(str_replace('_', ' ', $outcome)) }}</option>
-                @endforeach
-            </select>
-        </div>
-
-        <!-- Court Outcome Details -->
-        <div class="mb-3">
-            <label for="court_outcome_details" class="form-label">Court Outcome Details</label>
-            <textarea name="court_outcome_details" id="court_outcome_details" class="form-control">{{ $courtCase->court_outcome_details }}</textarea>
-        </div>
-
-        <!-- Court Outcome Date -->
-        <div class="mb-3">
-            <label for="court_outcome_date" class="form-label">Court Outcome Date</label>
-            <input type="date" name="court_outcome_date" id="court_outcome_date" class="form-control" value="{{ $courtCase->court_outcome_date }}">
-        </div>
-
-        <!-- Judgment Delivered Date -->
-        <div class="mb-3">
-            <label for="judgment_delivered_date" class="form-label">Judgment Delivered Date</label>
-            <input type="date" name="judgment_delivered_date" id="judgment_delivered_date" class="form-control" value="{{ $courtCase->judgment_delivered_date }}">
-        </div>
-
-        <!-- Verdict -->
-        <div class="mb-3">
-            <label for="verdict" class="form-label">Verdict</label>
-            <select name="verdict" id="verdict" class="form-control">
-                <option value="">Select Verdict</option>
-                <option value="win" {{ $courtCase->verdict == 'win' ? 'selected' : '' }}>Win</option>
-                <option value="lose" {{ $courtCase->verdict == 'lose' ? 'selected' : '' }}>Lose</option>
-            </select>
-        </div>
-
-        <!-- Decision Principle Established -->
-        <div class="mb-3">
-            <label for="decision_principle_established" class="form-label">Decision Principle Established</label>
-            <textarea name="decision_principle_established" id="decision_principle_established" class="form-control">{{ $courtCase->decision_principle_established }}</textarea>
-        </div>
-
-        <!-- Appeal Status -->
-        <div class="mb-3">
-            <label class="form-label d-block">Appeal Status</label>
-            <div class="form-check form-check-inline">
-                <input type="checkbox" class="form-check-input" id="appealed_checkbox" {{ $isAppealed === '1' ? 'checked' : '' }}>
-                <label class="form-check-label" for="appealed_checkbox">Appealed</label>
+        <div class="sec">
+            <div class="sec-title"><i class="fas fa-file-signature me-1"></i> Filing</div>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="charge_file_dated" class="form-label">Charge filed</label>
+                    <input type="date" name="charge_file_dated" id="charge_file_dated" required
+                           class="form-control @error('charge_file_dated') is-invalid @enderror"
+                           value="{{ old('charge_file_dated', $dateVal($courtCase->charge_file_dated)) }}">
+                </div>
+                <div class="col-md-4">
+                    <label for="high_court_case_number" class="form-label">High Court case no.</label>
+                    <input type="text" name="high_court_case_number" id="high_court_case_number" maxlength="255"
+                           class="form-control @error('high_court_case_number') is-invalid @enderror"
+                           value="{{ old('high_court_case_number', $courtCase->high_court_case_number) }}">
+                </div>
+                <div class="col-md-4">
+                    <label for="magistrate_court_case_number" class="form-label">Magistrate's Court case no.</label>
+                    <input type="text" name="magistrate_court_case_number" id="magistrate_court_case_number" maxlength="255"
+                           class="form-control @error('magistrate_court_case_number') is-invalid @enderror"
+                           value="{{ old('magistrate_court_case_number', $courtCase->magistrate_court_case_number) }}">
+                    <div class="hint">If it was heard there instead.</div>
+                </div>
             </div>
-            <div class="form-check form-check-inline">
-                <input type="checkbox" class="form-check-input" id="not_appealed_checkbox" {{ $isAppealed === '0' ? 'checked' : '' }}>
-                <label class="form-check-label" for="not_appealed_checkbox">Not Appealed</label>
-            </div>
-            <input type="hidden" name="is_appealed" id="is_appealed" value="{{ $isAppealed }}">
         </div>
 
-        <!-- Updated By (hidden) -->
-        <input type="hidden" name="updated_by" value="{{ auth()->id() }}">
+        <div class="sec">
+            <div class="sec-title"><i class="fas fa-gavel me-1"></i> Judgment</div>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="judgment_delivered_date" class="form-label">Judgment delivered</label>
+                    <input type="date" name="judgment_delivered_date" id="judgment_delivered_date"
+                           class="form-control @error('judgment_delivered_date') is-invalid @enderror"
+                           value="{{ old('judgment_delivered_date', $dateVal($courtCase->judgment_delivered_date)) }}">
+                </div>
+                <div class="col-md-4">
+                    <label for="verdict" class="form-label">Verdict</label>
+                    <select name="verdict" id="verdict" class="form-select @error('verdict') is-invalid @enderror">
+                        <option value="">Pending</option>
+                        @foreach (CourtCase::VERDICTS as $value => $label)
+                            <option value="{{ $value }}" @selected(old('verdict', $courtCase->verdict) === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="court_outcome" class="form-label">Outcome for the prosecution</label>
+                    <select name="court_outcome" id="court_outcome" class="form-select @error('court_outcome') is-invalid @enderror">
+                        <option value="">Pending</option>
+                        @foreach (CourtCase::OUTCOMES as $value => $label)
+                            <option value="{{ $value }}" @selected(old('court_outcome', $courtCase->court_outcome) === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <div class="hint">Filled in from the verdict; change it if needed.</div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label d-block">Appeal</label>
+                    @foreach (['' => 'Not recorded', '1' => 'Appealed', '0' => 'Not appealed'] as $value => $label)
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="is_appealed" id="appeal_{{ $value === '' ? 'none' : $value }}" value="{{ $value }}" @checked((string) $appealed === (string) $value)>
+                            <label class="form-check-label" for="appeal_{{ $value === '' ? 'none' : $value }}">{{ $label }}</label>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="col-12">
+                    <label for="decision_principle_established" class="form-label">Decision principle established <span class="text-muted fw-normal">(optional)</span></label>
+                    <textarea name="decision_principle_established" id="decision_principle_established" rows="3"
+                              class="form-control @error('decision_principle_established') is-invalid @enderror">{{ old('decision_principle_established', $courtCase->decision_principle_established) }}</textarea>
+                </div>
+            </div>
+        </div>
 
-        <button type="submit" class="btn btn-primary">Update</button>
+        <div class="sec d-flex justify-content-end gap-2">
+            <a href="{{ route('crime.court-cases.show', $courtCase->id) }}" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i> Save</button>
+        </div>
     </form>
 </div>
 
+@push('scripts')
 <script>
     (function () {
-        const appealedCheckbox = document.getElementById('appealed_checkbox');
-        const notAppealedCheckbox = document.getElementById('not_appealed_checkbox');
-        const isAppealedInput = document.getElementById('is_appealed');
-
-        appealedCheckbox.addEventListener('change', function () {
-            if (this.checked) {
-                notAppealedCheckbox.checked = false;
-                isAppealedInput.value = '1';
-            } else {
-                isAppealedInput.value = '';
-            }
-        });
-
-        notAppealedCheckbox.addEventListener('change', function () {
-            if (this.checked) {
-                appealedCheckbox.checked = false;
-                isAppealedInput.value = '0';
-            } else {
-                isAppealedInput.value = '';
-            }
+        const map = @json(CourtCase::OUTCOME_FOR_VERDICT);
+        const verdict = document.getElementById('verdict');
+        const outcome = document.getElementById('court_outcome');
+        verdict.addEventListener('change', function () {
+            if (map[verdict.value]) outcome.value = map[verdict.value];
         });
     })();
 </script>
+@endpush
 @endsection

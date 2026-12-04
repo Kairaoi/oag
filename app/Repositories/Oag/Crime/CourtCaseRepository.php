@@ -88,6 +88,9 @@ class CourtCaseRepository extends CustomBaseRepository
                 'court_cases.verdict',
                 'court_cases.decision_principle_established',
                 'cases.case_name',
+                'cases.case_file_number',
+                'cases.lawyer_id',
+                'court_cases.case_id',
                 'creator.name as created_by_name',
                 'updater.name as updated_by_name',
                 'court_cases.deleted_at'

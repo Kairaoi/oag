@@ -1,166 +1,107 @@
 @extends('layouts.app')
 
+@push('styles')
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
+<style>
+    .cc-page { max-width: 1180px; }
+    .cc-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; padding: 1rem 1.25rem; }
+    #court-case-table { width: 100% !important; }
+    #court-case-table thead th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #5d6779;
+        border-bottom: 1px solid #e3e7ef; background: #fff; }
+    #court-case-table tbody td { vertical-align: middle; border-top: 1px solid #f0f2f6; }
+    #court-case-table tbody tr:hover { background: #fafbfd; }
+    .cc-name { font-weight: 600; color: #1c2434; text-decoration: none; }
+    .cc-name:hover { color: #0a2463; text-decoration: underline; }
+    .cc-sub { font-size: .78rem; color: #8a93a3; }
+    .cc-muted { color: #b6bdc9; }
+    .dataTables_wrapper .dataTables_filter input { border: 1px solid #ced4da; border-radius: .4rem; padding: .3rem .6rem; margin-left: .4rem; }
+    .dataTables_wrapper .dataTables_length select { border: 1px solid #ced4da; border-radius: .4rem; padding: .2rem .4rem; }
+</style>
+@endpush
+
 @section('content')
-@include('partials.crime-page-theme')
-<div class="container mt-5">
-    <!-- Breadcrumbs -->
+<div class="container cc-page my-4">
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('crime.court-cases.index') }}">Court Hearings</a></li>
-            <li class="breadcrumb-item active" aria-current="page">DataTable</li>
+            <li class="breadcrumb-item active" aria-current="page">Court Cases</li>
         </ol>
     </nav>
 
-    <!-- Heading -->
-    <h2 class="page-heading mb-4">
-        Court Cases
-    </h2>
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+        <div>
+            <h1 class="h3 mb-1">Court cases</h1>
+            <div class="text-muted">
+                {{ $ownOnly ? 'Court cases on files allocated to you.' : 'Every criminal case filed in court, with its verdict and outcome.' }}
+                A court case is recorded from its criminal case once the charge has been filed.
+            </div>
+        </div>
+    </div>
 
-    <!-- Court Cases are always created in the context of a specific,
-         charge-filed criminal case — via that case's Workflow dropdown on
-         the Criminal Cases list — not from an unscoped entry point here. -->
-
-    <!-- DataTables Table -->
-    <div class="table-responsive shadow-lg rounded-3 page-card">
-        <table class="table table-striped table-hover" id="court-hearing-table">
-            <thead class="thead-dark">
+    <div class="cc-card">
+        <table class="table mb-0" id="court-case-table">
+            <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Case Name</th>
-                    <th>Court Outcome</th>
+                    <th>Case</th>
+                    <th>High Court no.</th>
+                    <th>Charge filed</th>
+                    <th>Judgment</th>
                     <th>Verdict</th>
-                    <th>Outcome Date</th>
-                    <th>Actions</th>
+                    <th>Outcome</th>
+                    <th class="text-end">Actions</th>
                 </tr>
             </thead>
-            <tbody>
-                <!-- Data will be inserted here by DataTables -->
-            </tbody>
         </table>
     </div>
 </div>
 
 @push('scripts')
-<!-- jQuery -->
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<!-- DataTables JS -->
 <script src="https://cdn.datatables.net/1.10.25/js/jquery.dataTables.min.js"></script>
-<!-- DataTables Buttons JS -->
-<script src="https://cdn.datatables.net/buttons/1.7.1/js/dataTables.buttons.min.js"></script>
-<!-- JSZip for CSV export -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.2.2/jszip.min.js"></script>
-<!-- DataTables Buttons HTML5 JS -->
-<script src="https://cdn.datatables.net/buttons/1.7.1/js/buttons.html5.min.js"></script>
-<!-- PDFMake for PDF export -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/vfs_fonts.js"></script>
-
-<!-- DataTables CSS -->
-<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
-<!-- DataTables Buttons CSS -->
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/1.7.1/css/buttons.dataTables.min.css">
-
 <script>
-$(document).ready(function() {
-    if ($.fn.DataTable.isDataTable('#court-hearing-table')) {
-        $('#court-hearing-table').DataTable().clear().destroy();
-    }
+$(function () {
+    const showUrl = @json(route('crime.court-cases.show', ':id'));
+    const editUrl = @json(route('crime.court-cases.edit', ':id'));
+    const deleteUrl = @json(route('crime.court-cases.destroy', ':id'));
+    const csrf = @json(csrf_token());
 
-    // The table sits inside a scrollable, overflow-clipped .table-responsive
-    // container, which cuts off the Actions dropdown-menu whenever Bootstrap
-    // positions it with the default "absolute" Popper strategy. Rendering it
-    // with "fixed" strategy instead positions it relative to the viewport,
-    // so it floats freely above the table regardless of the container's
-    // overflow/scroll clipping.
-    function initDropdowns() {
-        document.querySelectorAll('#court-hearing-table [data-bs-toggle="dropdown"]').forEach(function (toggleEl) {
-            const existing = bootstrap.Dropdown.getInstance(toggleEl);
-            if (existing) {
-                existing.dispose();
-            }
+    const esc = (v) => $('<div>').text(v == null ? '' : String(v)).html();
+    const date = (v) => v ? new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '<span class="cc-muted">—</span>';
+    const verdictClass = { guilty: 'bg-success', not_guilty: 'bg-danger', dismissed: 'bg-danger', withdrawn: 'bg-secondary', other: 'bg-secondary' };
+    const outcomeClass = { win: 'bg-success', lose: 'bg-danger' };
 
-            new bootstrap.Dropdown(toggleEl, {
-                popperConfig: (defaultBsPopperConfig) => ({
-                    ...defaultBsPopperConfig,
-                    strategy: 'fixed',
-                }),
-            });
-        });
-    }
-
-    $('#court-hearing-table').DataTable({
+    $('#court-case-table').DataTable({
         processing: true,
         serverSide: true,
-        ajax: {
-            url: '{{ route('crime.court-cases.datatables') }}',
-            dataSrc: 'data', // The key where the table data is located in the response
-        },
+        ajax: { url: @json(route('crime.court-cases.datatables')), dataSrc: 'data' },
+        order: [],
+        language: { emptyTable: 'No court cases recorded yet.', search: 'Search:' },
         columns: [
-            { data: 'id', name: 'id' },
-            { data: 'case_name', name: 'case_name' },
-            { data: 'court_outcome', name: 'court_outcome' },
-            { data: 'verdict', name: 'verdict' },
-            { data: 'court_outcome_date', name: 'court_outcome_date', render: function(data) {
-                return data ? new Date(data).toLocaleDateString() : 'N/A';
-            }},
-            {
-                data: null,
-                title: 'Actions',
-                render: function(data, type, row) {
-                    return `
-                        <div class="dropdown">
-                            <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton${row.id}" data-bs-toggle="dropdown" aria-expanded="false">
-                                Actions
-                            </button>
-                            <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton${row.id}">
-                                <li>
-                                    <a class="dropdown-item" href="${"{{ route('crime.court-cases.edit', ':id') }}".replace(':id', row.id)}">Edit</a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item" href="${"{{ route('crime.court-cases.show', ':id') }}".replace(':id', row.id)}">Show</a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); if(confirm('Are you sure you want to delete this item?')) document.getElementById('delete-form-${row.id}').submit();">Delete</a>
-                                    <form id="delete-form-${row.id}" action="${"{{ route('crime.court-cases.destroy', ':id') }}".replace(':id', row.id)}" method="POST" class="d-none">
-                                        @csrf
-                                        @method('DELETE')
-                                    </form>
-                                </li>
-                            </ul>
-                        </div>
-                    `;
+            { data: 'case_name', render: (d, t, r) =>
+                `<a class="cc-name" href="${showUrl.replace(':id', r.id)}">${esc(d)}</a>` +
+                (r.case_file_number ? `<div class="cc-sub">${esc(r.case_file_number)}</div>` : '') },
+            { data: 'high_court_case_number', render: (d) => d ? esc(d) : '<span class="cc-muted">—</span>' },
+            { data: 'charge_file_dated', render: (d) => date(d) },
+            { data: 'judgment_delivered_date', render: (d) => d ? date(d) : '<span class="cc-muted">Pending</span>' },
+            { data: 'verdict', render: (d, t, r) => d
+                ? `<span class="badge ${verdictClass[d] || 'bg-secondary'}">${esc(r.verdict_label)}</span>`
+                : '<span class="cc-muted">Pending</span>' },
+            { data: 'court_outcome', render: (d, t, r) => d
+                ? `<span class="badge ${outcomeClass[d] || 'bg-secondary'}">${esc(r.outcome_label)}</span>`
+                : '<span class="cc-muted">—</span>' },
+            { data: null, orderable: false, searchable: false, className: 'text-end text-nowrap', render: (d, t, r) => {
+                let html = `<a class="btn btn-sm btn-outline-primary" href="${showUrl.replace(':id', r.id)}">View</a>`;
+                if (r.can_edit) {
+                    html += ` <a class="btn btn-sm btn-light border" href="${editUrl.replace(':id', r.id)}"><i class="fas fa-edit"></i><span class="visually-hidden">Edit</span></a>`;
                 }
-            }
+                if (r.can_delete) {
+                    html += ` <form method="POST" action="${deleteUrl.replace(':id', r.id)}" class="d-inline" onsubmit="return confirm('Delete this court case? This cannot be undone.');">
+                        <input type="hidden" name="_token" value="${csrf}"><input type="hidden" name="_method" value="DELETE">
+                        <button class="btn btn-sm btn-light border text-danger" title="Delete"><i class="fas fa-trash-alt"></i></button></form>`;
+                }
+                return html;
+            } },
         ],
-        dom: 'lBfrtip',
-        buttons: [
-            'copy',
-            {
-                extend: 'csv',
-                text: '{{ __("Export to CSV") }}',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4]
-                }
-            },
-            {
-                extend: 'excel',
-                text: '{{ __("Export to Excel") }}',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4]
-                }
-            },
-            {
-                extend: 'pdf',
-                text: '{{ __("Export to PDF") }}',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4]
-                }
-            }
-        ],
-        drawCallback: function() {
-            initDropdowns();
-        }
     });
 });
 </script>
