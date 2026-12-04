@@ -247,6 +247,7 @@ class CriminalCaseController extends Controller
         $islands = $this->islandRepository->pluck();
         $lawyers = $this->userRepository->pluck();
         $reasons = $this->reasonsForClosureRepository->pluck();
+        $criminalCase->load(['accused', 'victims', 'lawyer', 'allocatedBy']);
     
         return view('oag.crime.edit')
             ->with('criminalCase', $criminalCase)
@@ -305,12 +306,30 @@ class CriminalCaseController extends Controller
         // which also keep the reallocation history.
         unset($data['lawyer_id'], $data['status']);
 
-        // Update the criminal case with the validated data
-        // Ensure the status is updated correctly here
+        $before = $criminalCase->ageReferenceDate()->toDateString();
         $this->criminalCaseRepository->update($id, $data);
-    
-        return redirect()->route('crime.criminalCase.index')
-            ->with('success', 'Case updated successfully.');
+
+        // Ages are counted to the incident (or received) date; if that date
+        // was corrected, recount everyone's age to the corrected date.
+        $case = $criminalCase->fresh();
+        if ($case->ageReferenceDate()->toDateString() !== $before) {
+            foreach ($case->accused as $person) {
+                if ($person->date_of_birth) {
+                    $person->update(['age' => (string) $case->ageAtCase($person->date_of_birth)]);
+                }
+            }
+            foreach ($case->victims as $person) {
+                if ($person->date_of_birth) {
+                    $age = $case->ageAtCase($person->date_of_birth);
+                    $person->update(['age' => (string) $age, 'age_group' => match (true) {
+                        $age < 13 => 'Under 13', $age < 15 => 'Under 15', $age < 18 => 'Under 18', default => 'Above 18',
+                    }]);
+                }
+            }
+        }
+
+        return redirect()->route('crime.criminalCase.show', $id)
+            ->with('success', 'Case details updated.');
     }
     
 

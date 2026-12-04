@@ -399,9 +399,23 @@ class CriminalCaseLifecycleTest extends TestCase
             ->assertSee('born ' . \Carbon\Carbon::parse($dob)->format('j M Y'))
             ->assertSee('39 when the file was received');
 
-        // With an incident date, ages count to the incident.
-        $case->update(['date_of_incident' => now()->subYears(3)->toDateString()]);
-        $this->assertSame(37, $case->fresh()->ageAtCase($dob));
+        // The edit form has the incident date; setting it recounts the ages
+        // to the incident, and saving returns to the case.
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.edit', $case->id))->assertOk()
+            ->assertSee('Edit case details')->assertSee('Date of incident')
+            ->assertSee('Add accused')->assertSee('Add victims')->assertSee('Aroi Teiti')
+            ->assertDontSee('linear-gradient', false);
+        $this->actingAs($this->registrar)->put(route('crime.criminalCase.update', $case->id), [
+            'case_file_number' => $case->case_file_number, 'case_name' => $case->case_name, 'island_id' => $islandId,
+            'date_file_received' => $case->date_file_received->toDateString(), 'date_of_incident' => now()->addDay()->toDateString(),
+        ])->assertSessionHasErrors('date_of_incident');
+        $this->actingAs($this->registrar)->put(route('crime.criminalCase.update', $case->id), [
+            'case_file_number' => $case->case_file_number, 'case_name' => $case->case_name, 'island_id' => $islandId,
+            'date_file_received' => $case->date_file_received->toDateString(), 'date_of_incident' => now()->subYears(3)->toDateString(),
+        ])->assertSessionHasNoErrors()->assertRedirect(route('crime.criminalCase.show', $case->id));
+        $this->assertSame('37', (string) $case->accused()->first()->age);
+        $this->assertSame('11', (string) $case->victims()->first()->age);
+        $this->assertSame('Under 13', $case->victims()->first()->age_group);
     }
 
     public function test_unused_case_statuses_are_rejected_by_the_database(): void
