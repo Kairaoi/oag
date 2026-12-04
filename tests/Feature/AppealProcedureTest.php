@@ -138,6 +138,25 @@ class AppealProcedureTest extends TestCase
 
     // --- 15(3) Appeal by the accused -----------------------------------------
 
+    public function test_the_accused_can_only_appeal_a_judgment_against_them(): void
+    {
+        // Convicted: the form offers the judgment with a readable verdict.
+        [$convicted, $court] = $this->judgedCase('guilty');
+        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $convicted->id))->assertOk()
+            ->assertSee('Verdict: Guilty')
+            ->assertSee('What happens next')
+            ->assertDontSee('linear-gradient', false);
+        $this->assertEquals(1, $this->row($convicted, $this->registrar)->appealable_by_accused_count);
+
+        // Acquitted: nothing for the accused to appeal, and the list does not offer it.
+        [$acquitted, $acquittal] = $this->judgedCase('not_guilty');
+        $this->assertEquals(0, $this->row($acquitted, $this->registrar)->appealable_by_accused_count);
+        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $acquitted->id))->assertForbidden();
+        $this->actingAs($this->registrar)->post(route('crime.appeal-notices.store'), [
+            'case_id' => $acquitted->id, 'court_case_id' => $acquittal->id, 'received_date' => now()->toDateString(),
+        ])->assertForbidden();
+    }
+
     public function test_ag_allocates_an_appeal_by_the_accused_directly(): void
     {
         [$case, $courtCase] = $this->judgedCase('guilty');

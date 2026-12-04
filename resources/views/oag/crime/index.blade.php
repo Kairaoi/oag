@@ -335,7 +335,7 @@ $(document).ready(function () {
                     // Procedure 15(3): the law clerk records an appeal by the
                     // accused; the AG allocates or sends it to the DPP.
                     const canRecordAppealNoticeNow = userRoles.canDispatch && row.status === 'accepted'
-                        && row.judged_court_case_count > 0 && !row.open_appeal_notice_count && !row.police_return_count;
+                        && row.appealable_by_accused_count > 0 && !row.open_appeal_notice_count && !row.police_return_count;
                     const canAllocateAppealNow = (userRoles.canAgDecide && row.latest_appeal_notice_status === 'with_ag')
                         || (userRoles.canDppReview && row.latest_appeal_notice_status === 'with_dpp');
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow

@@ -120,6 +120,9 @@ class CourtCase extends Model
         'other' => 'Other',
     ];
 
+    /** Verdicts the accused has nothing to appeal against. */
+    public const NOT_AGAINST_ACCUSED = ['not_guilty', 'dismissed', 'withdrawn'];
+
     public const OUTCOMES = [
         'win' => 'Won',
         'lose' => 'Lost',

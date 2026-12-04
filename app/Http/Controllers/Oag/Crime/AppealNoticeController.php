@@ -187,6 +187,10 @@ class AppealNoticeController extends Controller
         $courtCases = CourtCase::where('case_id', $case->id)->whereNotNull('judgment_delivered_date')->orderByDesc('judgment_delivered_date')->get();
         abort_if($courtCases->isEmpty(), 403, 'An appeal can only follow a delivered judgment.');
 
+        // The accused appeals a judgment against them, not an acquittal.
+        $courtCases = $courtCases->reject(fn ($cc) => in_array($cc->verdict, CourtCase::NOT_AGAINST_ACCUSED, true))->values();
+        abort_if($courtCases->isEmpty(), 403, 'The accused can only appeal a judgment against them; this case has none on record (the verdict was not guilty, dismissed or withdrawn).');
+
         return $courtCases;
     }
 }
