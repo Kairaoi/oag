@@ -6,13 +6,14 @@
     $currentRecommendation = old('recommendation', $current ?? null);
 @endphp
 <div class="form-group mb-3" id="recommendation_container">
-    <label class="text-white d-block">Recommendation</label>
+    <label class="form-label fw-semibold d-block mb-1">Recommendation</label>
+    <div class="small text-muted mb-2">What you recommend for this finding. It goes to the DPP and AG with your brief.</div>
     @foreach (\App\Models\OAG\Crime\AgReview::RECOMMENDATIONS as $value => $label)
         @php $fits = collect($byEvidence)->filter(fn ($opts) => in_array($value, $opts, true))->keys()->implode(' '); @endphp
-        <div class="form-check recommendation-option" data-evidence="{{ $fits }}">
+        <div class="form-check recommendation-option border rounded px-3 py-2 mb-2" data-evidence="{{ $fits }}" style="padding-left: 2.25rem !important;">
             <input class="form-check-input @error('recommendation') is-invalid @enderror" type="radio" name="recommendation"
                    id="rec_{{ $value }}" value="{{ $value }}" {{ $currentRecommendation === $value ? 'checked' : '' }}>
-            <label class="form-check-label text-white" for="rec_{{ $value }}">{{ $label }}</label>
+            <label class="form-check-label w-100" for="rec_{{ $value }}" style="cursor: pointer;">{{ $label }}</label>
         </div>
     @endforeach
     @error('recommendation')

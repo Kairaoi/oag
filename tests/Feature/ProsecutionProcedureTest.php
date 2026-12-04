@@ -406,6 +406,20 @@ class ProsecutionProcedureTest extends TestCase
             ->assertSee('PTC: PTC on 10 January.');
     }
 
+    public function test_case_review_form_labels_its_recommendations(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+        DB::table('case_reviews')->where('case_id', $case->id)->delete();
+
+        $page = $this->actingAs($this->lawyer)->get(route('crime.CaseReview.create', $case->id))->assertOk();
+        // Each option is labelled in normal text, not white-on-white.
+        foreach (AgReview::RECOMMENDATIONS as $value => $label) {
+            $page->assertSee('for="rec_' . $value . '"', false)->assertSee($label);
+        }
+        $this->assertStringNotContainsString('form-check-label text-white', $page->getContent());
+        $this->assertStringNotContainsString('for="closure_decision" class="text-white"', $page->getContent());
+    }
+
     public function test_pages_render_for_each_role(): void
     {
         $case = $this->reviewedCase('sufficient_evidence');
