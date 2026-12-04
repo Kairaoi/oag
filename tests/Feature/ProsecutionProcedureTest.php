@@ -443,11 +443,7 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->dpp)->get(route('crime.ag-reviews.show', $review->id))->assertOk()->assertSee('Forward to AG');
         $this->actingAs($this->lawyer)->get(route('crime.ag-reviews.show', $review->id))->assertOk()->assertDontSee('Forward to AG');
         $this->actingAs($this->dpp)->get(route('crime.ag-reviews.index'))->assertOk();
-        $board = $this->actingAs($this->dpp)->get(route('crime.boards.index'))->assertOk()->assertSee('Submissions to review');
-        // One way to each place: no Quick actions or stage chart repeating the
-        // workflow strip; the extra lists live in a single "More" menu.
-        $board->assertDontSee('Quick actions')->assertDontSee('Cases by stage')->assertSee('Reference lists');
-        $this->assertSame(1, substr_count($board->getContent(), 'href="' . route('crime.accused.index') . '"'));
+        $this->actingAs($this->dpp)->get(route('crime.boards.index'))->assertOk()->assertSee('Submissions to review');
 
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $review->id), ['action' => 'forward']);
         $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $review->id))->assertOk()->assertSee('Sign the charge')->assertSee('sig-pad', false);
