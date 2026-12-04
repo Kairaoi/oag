@@ -111,6 +111,18 @@ class RegistryPigeonHoleTest extends TestCase
         $this->assertSame($this->lawClerk->id, $notice->received_by);
         $this->assertNull($notice->given_to_lawyer_at);
 
+        // The notice page: what it is, whether it reached the lawyer, and the
+        // Registry's next step; the lawyer sees it but not the button.
+        $this->actingAs($this->lawClerk)->get(route('crime.court-notices.show', $notice->id))->assertOk()
+            ->assertSee('PTC (Pre-Trial Conference)')
+            ->assertSee('PTC set for 12 September 2026, 9:00am.')
+            ->assertSee('Not yet given to ' . $this->lawyer->name)
+            ->assertSee(route('crime.court-notices.givenToLawyer', $notice->id), false);
+        $this->actingAs($this->lawyer)->get(route('crime.court-notices.show', $notice->id))->assertOk()
+            ->assertDontSee(route('crime.court-notices.givenToLawyer', $notice->id), false);
+        $otherLawyer = User::factory()->create()->assignRole('user');
+        $this->actingAs($otherLawyer)->get(route('crime.court-notices.show', $notice->id))->assertForbidden();
+
         // Hand it to the lawyer.
         $this->actingAs($this->lawClerk)
             ->post(route('crime.court-notices.givenToLawyer', $notice->id))
@@ -121,6 +133,9 @@ class RegistryPigeonHoleTest extends TestCase
         $this->assertSame($this->lawClerk->id, $notice->given_to_lawyer_by);
 
         Notification::assertSentTo($this->lawyer, CourtNoticeGivenToLawyer::class);
+        $this->actingAs($this->lawClerk)->get(route('crime.court-notices.show', $notice->id))->assertOk()
+            ->assertSee('Given to ' . $this->lawyer->name)
+            ->assertDontSee(route('crime.court-notices.givenToLawyer', $notice->id), false);
 
         // Doing it again should 403 — already handed over.
         $this->actingAs($this->lawClerk)

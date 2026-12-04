@@ -82,12 +82,26 @@ class CourtNoticeController extends Controller
 
     public function show($id)
     {
+        $user = auth()->user();
+        abort_unless($user->hasAnyRole(['registrar', 'dpp', 'ag', 'user', 'super_admin']), 403);
+
         $notice = $this->courtNoticeRepository->getById($id);
         abort_if(!$notice, 404);
 
-        $notice->load(['case', 'receivedBy', 'givenToLawyerBy']);
+        $notice->load(['case.lawyer', 'case.accused', 'receivedBy', 'givenToLawyerBy']);
 
-        return view('oag.crime.court_notices.show', compact('notice'));
+        // A lawyer (without oversight) sees notices on their own cases only.
+        if ($user->hasRole('user') && !$user->hasAnyRole(['registrar', 'dpp', 'ag', 'super_admin'])) {
+            $lawyerId = $notice->case?->lawyer_id;
+            abort_unless($lawyerId === null || (int) $lawyerId === (int) $user->id, 403);
+        }
+
+        // The rest of the case's notices, and where it stands in court.
+        $otherNotices = \App\Models\OAG\Crime\CourtNotice::where('case_id', $notice->case_id)
+            ->whereKeyNot($notice->id)->orderByDesc('received_at')->get();
+        $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $notice->case_id)->orderByDesc('id')->first();
+
+        return view('oag.crime.court_notices.show', compact('notice', 'otherNotices', 'courtCase'));
     }
 
     public function givenToLawyer($id)
