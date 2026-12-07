@@ -195,7 +195,7 @@ class EndToEndWorkflowTest extends TestCase
         $this->assertSame($reason, PoliceReturn::where('case_id', $case->id)->value('reason'));
         $this->assertSame('closed', $case->fresh()->status);
         $this->assertSame('Returned to Police', $this->caseStatus($case));
-        $this->actingAs($this->ag)->get(route('crime.police-returns.datatables'))->assertOk()->assertSee($case->case_name);
+        $this->actingAs($this->ag)->get(route('crime.police-returns.index'))->assertOk()->assertSee($case->case_name);
     }
 
     private function courtCase(CriminalCase $case, string $verdict): CourtCase

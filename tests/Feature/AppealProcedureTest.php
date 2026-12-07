@@ -491,11 +491,80 @@ class AppealProcedureTest extends TestCase
         $page($this->lawyer)->assertSee('with the Lawyer')->assertSee('Lodge the appeal');
     }
 
+    public function test_appeal_and_return_lists_are_for_the_criminal_division(): void
+    {
+        [$case, $courtCase] = $this->judgedCase();
+        $case->update(['case_name' => 'Republic vs Listed']);
+        $today = now('Pacific/Tarawa')->toDateString();
+        $this->actingAs($this->registrar)->post(route('crime.appeal-notices.store'), [
+            'case_id' => $case->id, 'court_case_id' => $courtCase->id, 'received_date' => $today,
+        ])->assertSessionHasNoErrors();
+        $notice = AppealNotice::firstOrFail();
+        $return = PoliceReturn::create([
+            'case_id' => $case->id, 'reason' => 'further_investigation', 'date_returned' => $today,
+            'returned_by' => $this->registrar->id, 'created_by' => $this->registrar->id,
+        ]);
+        $lists = [route('crime.appeal-notices.index'), route('crime.police-returns.index')];
+        $pages = [route('crime.appeal-notices.show', $notice->id), route('crime.police-returns.show', $return->id)];
+
+        foreach ([User::factory()->create(), User::factory()->create()->assignRole('staff')] as $outsider) {
+            foreach ([...$lists, ...$pages] as $url) {
+                $this->actingAs($outsider)->get($url)->assertForbidden();
+            }
+        }
+        $deputy = User::factory()->create()->assignRole('user')->givePermissionTo('Allocate:Case');
+        foreach ([$this->registrar, $this->dpp, $this->ag, $this->lawyer, $deputy] as $user) {
+            foreach ($lists as $url) {
+                $this->actingAs($user)->get($url)->assertOk()->assertSee('Republic vs Listed');
+            }
+            foreach ($pages as $url) {
+                $this->get($url)->assertOk();
+            }
+        }
+        foreach ($lists as $url) {
+            $this->actingAs($this->otherLawyer)->get($url)->assertOk()->assertDontSee('Republic vs Listed');
+        }
+        foreach ($pages as $url) {
+            $this->get($url)->assertForbidden();
+        }
+    }
+
+    public function test_appeal_list_shows_who_acts_next_and_for_how_long(): void
+    {
+        [$case, $courtCase] = $this->judgedCase();
+        $this->actingAs($this->registrar)->post(route('crime.appeal-notices.store'), [
+            'case_id' => $case->id, 'court_case_id' => $courtCase->id, 'received_date' => now('Pacific/Tarawa')->toDateString(),
+        ]);
+        $notice = AppealNotice::firstOrFail();
+        $list = fn (User $user) => $this->actingAs($user)->get(route('crime.appeal-notices.index'))->assertOk();
+
+        $list($this->registrar)->assertSee('Since today')->assertDontSee('Waiting on you');
+        $this->travel(3)->days();
+        $list($this->ag)->assertSee('Waiting on you')->assertSeeInOrder(['Allocate it, or send it to the DPP', '3 days']);
+
+        // The count starts again for whoever it goes to.
+        $this->post(route('crime.appeal-notices.send-to-dpp', $notice->id));
+        $list($this->ag)->assertDontSee('Waiting on you');
+        $this->travel(1)->days();
+        $list($this->dpp)->assertSee('Waiting on you')->assertSeeInOrder(['Allocate it to a lawyer', '1 day']);
+
+        $this->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->otherLawyer->id]);
+        $this->travel(2)->days();
+        $list($this->otherLawyer)->assertSee('Waiting on you')->assertSeeInOrder(['Record the appeal', '2 days']);
+
+        $appeal = \App\Models\OAG\Crime\AppealDetail::forceCreate([
+            'case_id' => $case->id, 'appeal_case_number' => 'A1', 'appeal_filing_date' => now()->toDateString(),
+            'filing_date_source' => 'defendant', 'appeal_status' => 'pending', 'created_by' => $this->otherLawyer->id,
+        ]);
+        $list($this->otherLawyer)->assertSee('Handle the appeal in court')->assertDontSee('Waiting on you');
+        $appeal->forceFill(['judgment_delivered_date' => now()->toDateString()])->save();
+        $list($this->registrar)->assertSee('Appeal decided');
+    }
+
     public function test_appeal_pages_render(): void
     {
         [$case] = $this->judgedCase();
         $this->actingAs($this->ag)->get(route('crime.appeal-notices.index'))->assertOk();
-        $this->actingAs($this->ag)->get(route('crime.appeal-notices.datatables'))->assertOk();
         $this->actingAs($this->registrar)->get(route('crime.boards.index'))->assertOk()->assertSee('Won cases to return to the Police');
         $this->actingAs($this->registrar)->get(route('crime.criminalCase.show', $case->id))->assertOk();
     }

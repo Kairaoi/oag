@@ -175,7 +175,6 @@ Route::post('ag-reviews/{id}/documents/{document}/comments', [AgReviewController
 Route::delete('ag-reviews/{id}/documents/{document}/comments/{comment}', [AgReviewController::class, 'destroyComment'])->name('ag-reviews.document-comments.destroy');
 
 // Registry record of files returned to the Police (procedure 11-12)
-Route::match(['get', 'post'], 'police-returns/datatables', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'getDataTables'])->name('police-returns.datatables');
 Route::get('PoliceReturn/{id}/create', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'create'])->name('PoliceReturn.create');
 Route::post('police-returns/{id}/received-by', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'receivedBy'])->name('police-returns.received-by');
 Route::post('police-returns/{id}/receive-back', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'receiveBack'])->name('police-returns.receive-back');
@@ -185,7 +184,6 @@ Route::resource('police-returns', \App\Http\Controllers\Oag\Crime\PoliceReturnCo
 Route::post('court-cases/{id}/judgment-copies', [\App\Http\Controllers\Oag\Crime\JudgmentCopyController::class, 'store'])->name('court-cases.judgment-copies');
 
 // Procedure 15(3): appeals lodged by the accused, allocated by the AG or DPP
-Route::match(['get', 'post'], 'appeal-notices/datatables', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'getDataTables'])->name('appeal-notices.datatables');
 Route::get('AppealNotice/{id}/create', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'create'])->name('AppealNotice.create');
 Route::post('appeal-notices/{id}/cancel', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'cancel'])->name('appeal-notices.cancel');
 Route::post('appeal-notices/{id}/send-to-dpp', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'sendToDpp'])->name('appeal-notices.send-to-dpp');

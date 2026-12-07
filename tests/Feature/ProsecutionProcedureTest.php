@@ -268,7 +268,7 @@ class ProsecutionProcedureTest extends TestCase
 
         // Recorded once; listed in the Registry's record of returned files.
         $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
-        $this->actingAs($this->ag)->get(route('crime.police-returns.datatables'))->assertOk()->assertSee('Sgt. Teaote');
+        $this->actingAs($this->ag)->get(route('crime.police-returns.index'))->assertOk()->assertSee('Sgt. Teaote');
         $this->actingAs($this->ag)->get(route('crime.police-returns.show', $return->id))->assertOk()->assertSee('File closed');
     }
 
@@ -529,7 +529,7 @@ class ProsecutionProcedureTest extends TestCase
         $this->post($back, ['received_back_at' => $today(), 'received_back_notes' => 'New witness statement.'])->assertSessionHasNoErrors();
         $this->post($back, ['received_back_at' => $today()])->assertForbidden();
         $this->get(route('crime.police-returns.show', $record->id))->assertOk()->assertSee('New witness statement.');
-        $this->get(route('crime.police-returns.datatables'))->assertOk()->assertSee('(back 6 Jan 2027)');
+        $this->get(route('crime.police-returns.index'))->assertOk()->assertSeeInOrder(['File came back</span>', '6 Jan 2027'], false);
 
         // The lawyer must review again before a new submission.
         $this->assertSame('Under Review', $this->label($case, $this->lawyer));

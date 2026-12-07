@@ -11,7 +11,6 @@ use App\Models\OAG\Crime\PoliceReturn;
 use App\Repositories\Oag\Crime\AgReviewRepository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use DataTables;
 
 /**
  * Procedure steps 11-12: once the AG approves returning a file to the Police
@@ -30,34 +29,21 @@ class PoliceReturnController extends Controller
 
     public function index()
     {
-        return view('oag.crime.police_returns.index');
-    }
+        $user = auth()->user();
+        $rows = $this->visibleCaseRecords(PoliceReturn::with(['case', 'returnedBy']))
+            ->orderByDesc('date_returned')->orderByDesc('id')->get()
+            ->map(fn (PoliceReturn $return) => (object) [
+                'return' => $return,
+                'place' => match (true) {
+                    $return->isAwaitingPolice() => 'waiting',
+                    $return->received_back_at !== null => 'back',
+                    default => 'closed',
+                },
+                'days' => $return->isAwaitingPolice() ? $this->daysSince($return->date_returned) : null,
+                'can_add_officer' => ! $return->received_by && $return->canBeRecordedBy($user),
+            ]);
 
-    public function getDataTables(Request $request)
-    {
-        $query = PoliceReturn::query()
-            ->join('cases', 'police_returns.case_id', '=', 'cases.id')
-            ->join('users as registrar', 'police_returns.returned_by', '=', 'registrar.id')
-            ->select([
-                'police_returns.id',
-                'police_returns.case_id',
-                'police_returns.reason',
-                'police_returns.date_returned',
-                'police_returns.received_by',
-                'police_returns.received_back_at',
-                'cases.case_file_number',
-                'cases.case_name',
-                'registrar.name as returned_by_name',
-            ])
-            ->orderByDesc('police_returns.date_returned');
-
-        return DataTables::of($query)
-            ->addColumn('reason_label', fn ($row) => $row->reasonLabel() . match (true) {
-                $row->received_back_at !== null => ' (back ' . $row->received_back_at->format('j M Y') . ')',
-                $row->isAwaitingPolice() => ' (waiting for Police)',
-                default => '',
-            })
-            ->make(true);
+        return view('oag.crime.police_returns.index', compact('rows'));
     }
 
     public function create($caseId)
@@ -184,6 +170,7 @@ class PoliceReturnController extends Controller
     {
         $return = PoliceReturn::with(['case.lawyer', 'case.accused', 'case.island', 'agReview', 'courtCase', 'returnedBy', 'receivedBackBy'])->find($id);
         abort_if(!$return, 404);
+        $this->assertCanViewCaseRecord($return->case);
 
         // Once the file is back the review starts afresh, so its reason is no
         // longer the reason for this return.

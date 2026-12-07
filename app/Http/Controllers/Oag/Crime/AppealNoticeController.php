@@ -15,7 +15,6 @@ use App\Rules\UserHasRole;
 use App\Support\CaseResult;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use DataTables;
 
 /**
  * Procedure step 15(3): when the accused appeals, the law clerk brings the
@@ -28,27 +27,35 @@ class AppealNoticeController extends Controller
 
     public function index()
     {
-        return view('oag.crime.appeal_notices.index');
-    }
+        $user = auth()->user();
+        $rows = $this->visibleCaseRecords(AppealNotice::with(['case.lawyer', 'defenceAppeals']))
+            ->orderByDesc('received_date')->orderByDesc('id')->get()
+            ->map(function (AppealNotice $notice) use ($user) {
+                $appeal = $notice->recordedAppeal();
+                $toRecord = $notice->status === AppealNotice::STATUS_ALLOCATED && ! $appeal;
+                // Who acts next, what they do, and since when it has been theirs.
+                [$who, $what, $since] = match (true) {
+                    $notice->status === AppealNotice::STATUS_WITH_AG => ['AG', 'Allocate it, or send it to the DPP', $notice->received_date],
+                    $notice->status === AppealNotice::STATUS_WITH_DPP => ['DPP', 'Allocate it to a lawyer', $notice->ag_actioned_at?->copy()->setTimezone('Pacific/Tarawa')],
+                    $toRecord => ['Lawyer', 'Record the appeal', $notice->allocated_at?->copy()->setTimezone('Pacific/Tarawa')],
+                    $this->isDecided($appeal) => [null, 'Appeal decided', null],
+                    default => ['Lawyer', 'Handle the appeal in court', null],
+                };
 
-    public function getDataTables(Request $request)
-    {
-        $query = AppealNotice::query()
-            ->join('cases', 'appeal_notices.case_id', '=', 'cases.id')
-            ->leftJoin('users as lawyer', 'appeal_notices.allocated_lawyer_id', '=', 'lawyer.id')
-            ->select([
-                'appeal_notices.id',
-                'appeal_notices.received_date',
-                'appeal_notices.status',
-                'cases.case_file_number',
-                'cases.case_name',
-                'lawyer.name as allocated_lawyer_name',
-            ])
-            ->orderByDesc('appeal_notices.id');
+                return (object) [
+                    'notice' => $notice,
+                    'who' => $who,
+                    'what' => $what,
+                    'days' => $since ? $this->daysSince($since) : null,
+                    'todo' => match (true) {
+                        $notice->canAllocate($user) => 'Allocate',
+                        $toRecord && $user->hasRole('user') && (int) $notice->case->lawyer_id === (int) $user->id => 'Open',
+                        default => null,
+                    },
+                ];
+            })->sortByDesc(fn ($row) => $row->todo !== null)->values();
 
-        return DataTables::of($query)
-            ->addColumn('status_label', fn ($row) => AppealNotice::STATUSES[$row->status] ?? $row->status)
-            ->make(true);
+        return view('oag.crime.appeal_notices.index', compact('rows'));
     }
 
     public function create($caseId)
@@ -115,15 +122,19 @@ class AppealNoticeController extends Controller
         // Cancelled ones too: the AG's earlier notification still links here.
         $notice = AppealNotice::withTrashed()->with(['case.lawyer', 'case.accused', 'case.island', 'courtCase', 'registeredBy', 'ag', 'allocatedLawyer', 'allocatedBy'])->find($id);
         abort_if(!$notice, 404);
+        $this->assertCanViewCaseRecord($notice->case);
 
         $lawyers = User::role('user')->orderBy('name')->pluck('name', 'id');
 
-        // The appeal the lawyer recorded for this notice, not one from before it.
-        $appeal = AppealDetail::where('case_id', $notice->case_id)->where('filing_date_source', 'defendant')
-            ->where('created_at', '>=', $notice->created_at)->oldest('id')->first();
-        $appealDecided = $appeal && ($appeal->judgment_delivered_date || in_array($appeal->appeal_status, CaseResult::FAILED_APPEAL, true));
+        $appeal = $notice->recordedAppeal();
+        $appealDecided = $this->isDecided($appeal);
 
         return view('oag.crime.appeal_notices.show', compact('notice', 'lawyers', 'appeal', 'appealDecided'));
+    }
+
+    private function isDecided(?AppealDetail $appeal): bool
+    {
+        return $appeal && ($appeal->judgment_delivered_date || in_array($appeal->appeal_status, CaseResult::FAILED_APPEAL, true));
     }
 
     /**

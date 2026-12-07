@@ -82,15 +82,15 @@
                                     @can('RecordCourtNotice:Case')
                                         <a class="dropdown-item" href="{{ route('crime.court-notices.index') }}">Court Notices</a>
                                     @endcan
-                                    @canany(['RecordClosure:Case', 'ReturnMagistratesReferral:Case', 'RecordCourtCaseClosure:Case', 'Review:Case', 'DecideAgReview:Case'])
+                                    @if (auth()->user()->hasRole('user') || auth()->user()->canAny(['RecordClosure:Case', 'ReturnMagistratesReferral:Case', 'RecordCourtCaseClosure:Case', 'Review:Case', 'DecideAgReview:Case']))
                                         <a class="dropdown-item" href="{{ route('crime.police-returns.index') }}">Returned to Police</a>
-                                    @endcanany
+                                    @endif
                                     @if (auth()->user()->hasRole('user') || auth()->user()->canAny(['RecordCourtCase:Case', 'FileCourtCase:Case']))
                                         <a class="dropdown-item" href="{{ route('crime.court-hearings.index') }}">Court Hearings</a>
                                     @endif
-                                    @canany(['RecordCourtNotice:Case', 'DecideAppealGrounds:Case', 'AllocateAppeal:Case'])
+                                    @if (auth()->user()->hasRole('user') || auth()->user()->canAny(['RecordCourtNotice:Case', 'DecideAppealGrounds:Case', 'AllocateAppeal:Case', 'Allocate:Case']))
                                         <a class="dropdown-item" href="{{ route('crime.appeal-notices.index') }}">Appeals by the Accused</a>
-                                    @endcanany
+                                    @endif
                                     @if (auth()->user()->hasRole('user') || auth()->user()->canAny(['Allocate:Case', 'AllocateAppeal:Case']))
                                         <a class="dropdown-item" href="{{ route('crime.appeal.index') }}">Appeal Cases</a>
                                     @endif

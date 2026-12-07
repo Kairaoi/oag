@@ -26,6 +26,50 @@ trait AuthorizesCriminalCase
         }
     }
 
+    /** The DPP, AG, Registry and admin, and anyone given one of their case permissions. */
+    private function seesAllCriminalCases(User $user): bool
+    {
+        return $user->hasAnyRole(['dpp', 'ag', 'registrar', 'super_admin'])
+            || $user->canAny([
+                'Create:Case', 'Allocate:Case', 'Reallocate:Case', 'Review:Case', 'DecideAgReview:Case', 'FileCourtCase:Case',
+                'RecordClosure:Case', 'ReturnMagistratesReferral:Case', 'RecordCourtCaseClosure:Case',
+                'RecordCourtNotice:Case', 'DecideAppealGrounds:Case', 'AllocateAppeal:Case',
+            ]);
+    }
+
+    /**
+     * Limits records that belong to a case (through their "case" relation) to
+     * what the signed-in user may see: the Criminal Division sees all of them,
+     * a lawyer only those on their own cases, and nobody else any.
+     */
+    private function visibleCaseRecords(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        $user = auth()->user();
+        if ($this->seesAllCriminalCases($user)) {
+            return $query->whereHas('case');
+        }
+        abort_unless($user->hasRole('user'), 403);
+
+        return $query->whereHas('case', fn ($case) => $case->where('lawyer_id', $user->id));
+    }
+
+    /** The same rule for opening one record. */
+    private function assertCanViewCaseRecord(?CriminalCase $case): void
+    {
+        $user = auth()->user();
+        abort_unless(
+            $this->seesAllCriminalCases($user) || ($user->hasRole('user') && $case && (int) $case->lawyer_id === (int) $user->id),
+            403
+        );
+    }
+
+    /** Whole days from a date to today in Tarawa. */
+    private function daysSince(\Carbon\CarbonInterface $date): int
+    {
+        return max(0, (int) \Carbon\Carbon::parse($date->toDateString())
+            ->diffInDays(\Carbon\Carbon::parse(now('Pacific/Tarawa')->toDateString()), false));
+    }
+
     /**
      * Accused and victims are part of a case's registration details, so
      * adding, changing or removing them follows CriminalCase::canBeEditedBy().

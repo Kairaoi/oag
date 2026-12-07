@@ -1,60 +1,86 @@
 @extends('layouts.app')
 
+{{-- The Registry's record of every criminal file returned to the Police. Rows: PoliceReturnController::index(). --}}
+@php
+    $places = ['waiting' => 'Waiting for Police', 'back' => 'File came back', 'closed' => 'Closed at the OAG'];
+    $counts = $rows->countBy('place');
+@endphp
+
+@push('styles')
+@include('oag.crime._list_styles')
+@endpush
+
 @section('content')
-<div class="container mt-5">
+<div class="container my-4">
     <nav aria-label="breadcrumb">
         {{ Breadcrumbs::render() }}
     </nav>
 
-    <h2 class="text-center mb-2">Files Returned to Police</h2>
-    <p class="text-center text-muted mb-4">The Registry's record of every criminal case file returned to the Police after AG approval.</p>
+    <h1 class="h3 mb-1" style="color:#0a2463;">Files returned to Police</h1>
+    <div class="text-muted mb-3">Every criminal file the Registry has returned to the Police, and where it is now.</div>
 
-    <div class="table-responsive shadow-lg rounded-3">
-        <table class="table table-striped table-hover" id="police-return-table">
-            <thead class="thead-dark">
+    <div class="rv-filters mb-3">
+        <button type="button" class="active" data-filter="">All<span class="count">{{ $rows->count() }}</span></button>
+        @foreach ($places as $key => $label)
+            <button type="button" data-filter="{{ $key }}">{{ $label }}<span class="count">{{ $counts->get($key, 0) }}</span></button>
+        @endforeach
+    </div>
+
+    <div class="rv-card table-responsive">
+        <table class="table rv-table mb-0">
+            <thead>
                 <tr>
-                    <th>Date Returned</th>
-                    <th>File No.</th>
-                    <th>Case Name</th>
+                    <th>Case</th>
+                    <th>Returned</th>
                     <th>Reason</th>
-                    <th>Received By (Police)</th>
-                    <th>Recorded By</th>
-                    <th>Actions</th>
+                    <th>Received by (Police)</th>
+                    <th>Where it is now</th>
+                    <th>Recorded by</th>
+                    <th></th>
                 </tr>
             </thead>
-            <tbody></tbody>
+            <tbody>
+                @foreach ($rows as $row)
+                    @php($return = $row->return)
+                    <tr data-filter="{{ $row->place }}">
+                        <td>
+                            <a class="rv-name" href="{{ route('crime.police-returns.show', $return->id) }}">{{ $return->case->case_name }}</a>
+                            <div class="small text-muted">{{ $return->case->case_file_number }}</div>
+                        </td>
+                        <td class="text-nowrap" data-order="{{ $return->date_returned->format('Y-m-d') }}">{{ $return->date_returned->format('j M Y') }}</td>
+                        <td class="rv-why">{{ $return->reasonLabel() }}</td>
+                        <td>
+                            @if ($return->received_by)
+                                {{ $return->received_by }}
+                            @elseif ($row->can_add_officer)
+                                <a href="{{ route('crime.police-returns.show', $return->id) }}">Add the officer's name</a>
+                            @else
+                                <span class="text-muted">Not recorded</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($row->place === 'waiting')
+                                <span class="badge bg-warning text-dark">Waiting for Police</span>
+                                <div class="small text-muted">{{ $row->days === 0 ? 'Since today' : $row->days . ' ' . Str::plural('day', $row->days) }}</div>
+                            @elseif ($row->place === 'back')
+                                <span class="badge bg-success">File came back</span>
+                                <div class="small text-muted">{{ $return->received_back_at->format('j M Y') }}</div>
+                            @else
+                                <span class="badge bg-secondary">Closed at the OAG</span>
+                            @endif
+                        </td>
+                        <td>{{ $return->returnedBy->name ?? '—' }}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ route('crime.police-returns.show', $return->id) }}" class="btn btn-sm btn-outline-primary">View</a>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
         </table>
     </div>
 </div>
 @endsection
 
 @push('scripts')
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
-<script src="https://cdn.datatables.net/1.10.25/js/jquery.dataTables.min.js"></script>
-
-<script>
-$(document).ready(function () {
-    const showUrl = @json(route('crime.police-returns.show', ':id'));
-
-    $('#police-return-table').DataTable({
-        processing: true,
-        serverSide: true,
-        order: [[0, 'desc']],
-        ajax: '{{ route('crime.police-returns.datatables') }}',
-        columns: [
-            { data: 'date_returned', name: 'police_returns.date_returned', render: data => data ? new Date(data).toLocaleDateString() : '' },
-            { data: 'case_file_number', name: 'cases.case_file_number', defaultContent: '' },
-            { data: 'case_name', name: 'cases.case_name', defaultContent: '' },
-            { data: 'reason_label', orderable: false, searchable: false },
-            { data: 'received_by', name: 'police_returns.received_by', defaultContent: '' },
-            { data: 'returned_by_name', name: 'registrar.name', defaultContent: '' },
-            {
-                data: null, orderable: false, searchable: false,
-                render: row => `<a href="${showUrl.replace(':id', row.id)}" class="btn btn-sm btn-info">Show</a>`
-            }
-        ]
-    });
-});
-</script>
+@include('oag.crime._list_script', ['title' => 'Files returned to Police', 'search' => 'Search returned files', 'empty' => 'No files have been returned to the Police.'])
 @endpush

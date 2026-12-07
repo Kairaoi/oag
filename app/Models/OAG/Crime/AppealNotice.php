@@ -48,6 +48,18 @@ class AppealNotice extends Model
         return $this->belongsTo(CourtCase::class, 'court_case_id');
     }
 
+    /** Appeals by the accused that lawyers recorded on the same case. */
+    public function defenceAppeals()
+    {
+        return $this->hasMany(AppealDetail::class, 'case_id', 'case_id')->where('filing_date_source', 'defendant')->oldest('id');
+    }
+
+    /** The appeal the lawyer recorded for this notice, not one from before it. */
+    public function recordedAppeal(): ?AppealDetail
+    {
+        return $this->defenceAppeals->first(fn ($appeal) => $appeal->created_at >= $this->created_at);
+    }
+
     public function registeredBy()
     {
         return $this->belongsTo(User::class, 'registered_by');
