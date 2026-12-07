@@ -10,8 +10,8 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * Editing a case: HOD, the case's own lawyer, or the Registrar until a
- * lawyer accepts it.
+ * Editing a case: the Registrar until a lawyer accepts it, and the HOD at
+ * any stage. Lawyers cannot.
  * Deleting a case: HOD only. Everyone else may only view.
  */
 class CriminalCaseEditDeleteTest extends TestCase
@@ -49,18 +49,23 @@ class CriminalCaseEditDeleteTest extends TestCase
         ]);
     }
 
-    public function test_hod_and_assigned_lawyer_can_open_the_edit_form(): void
+    public function test_hod_can_edit_at_every_stage_and_lawyers_at_none(): void
     {
-        foreach (['hod', 'lawyer'] as $who) {
-            $this->actingAs($this->users[$who])->get(route('crime.criminalCase.edit', $this->case->id))
-                ->assertOk();
+        $edit = route('crime.criminalCase.edit', $this->case->id);
+        foreach (['pending', 'allocated', 'accepted', 'closed'] as $status) {
+            // Unallocated cases are not the lawyer's to edit either.
+            $this->case->update(['status' => $status, 'lawyer_id' => $status === 'pending' ? null : $this->users['lawyer']->id]);
+            $this->actingAs($this->users['hod'])->get($edit)->assertOk();
+            $this->actingAs($this->users['lawyer'])->get($edit)->assertForbidden();
+            $this->get(route('crime.criminalCase.show', $this->case->id))->assertOk()->assertDontSee($edit, false);
         }
+        $this->get(route('crime.criminalCase.index'))->assertOk()->assertSee('canEditAnyCase: false', false);
     }
 
     public function test_others_cannot_edit_or_update_the_case(): void
     {
         // The case is accepted, so the Registrar is locked out too.
-        foreach (['otherLawyer', 'allocator', 'ag', 'registrar'] as $who) {
+        foreach (['lawyer', 'otherLawyer', 'allocator', 'ag', 'registrar'] as $who) {
             $this->actingAs($this->users[$who])->get(route('crime.criminalCase.edit', $this->case->id))
                 ->assertForbidden();
             $this->actingAs($this->users[$who])->put(route('crime.criminalCase.update', $this->case->id), [

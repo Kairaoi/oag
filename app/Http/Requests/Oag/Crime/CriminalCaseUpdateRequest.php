@@ -20,7 +20,7 @@ class CriminalCaseUpdateRequest extends FormRequest
             return true;
         }
 
-        abort_unless($case->canBeEditedBy($this->user()), 403, 'You are not allowed to edit this case.');
+        abort_unless($case->canBeEditedBy($this->user()), 403, 'Only the Registrar (until a lawyer accepts the case) or the DPP can edit case details.');
         $this->assertCaseIsActionable($case);
 
         return true;

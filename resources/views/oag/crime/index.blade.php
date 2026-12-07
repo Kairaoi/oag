@@ -135,10 +135,9 @@
         canDppReview: {{ auth()->user()->can('Review:Case') ? 'true' : 'false' }},
         canAgDecide: {{ auth()->user()->can('DecideAgReview:Case') ? 'true' : 'false' }},
         canCloseCase: {{ auth()->user()->can('Close:Case') ? 'true' : 'false' }},
-        // Mirrors CriminalCase::canBeEditedBy(). Lawyers only ever get
-        // unassigned/own rows (see CriminalCaseRepository), so a role check
-        // is enough for them; the Registrar is limited by status per row.
-        canEditAnyCase: {{ auth()->user()->hasAnyRole(['dpp', 'super_admin', 'user']) ? 'true' : 'false' }},
+        // Mirrors CriminalCase::canBeEditedBy(): the Registrar is limited by
+        // status per row; lawyers cannot edit case details.
+        canEditAnyCase: {{ auth()->user()->hasAnyRole(['dpp', 'super_admin']) ? 'true' : 'false' }},
         canEditBeforeAcceptance: {{ auth()->user()->can('Create:Case') ? 'true' : 'false' }},
         registrarEditableStatuses: @json(\App\Models\OAG\Crime\CriminalCase::REGISTRAR_EDITABLE_STATUSES),
         canDeleteCase: {{ \App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()) ? 'true' : 'false' }},

@@ -236,7 +236,7 @@ class CriminalCaseController extends Controller
                 ->with('error', 'Criminal Case not found');
         }
 
-        abort_unless($criminalCase->canBeEditedBy(auth()->user()), 403, 'You are not allowed to edit this case.');
+        abort_unless($criminalCase->canBeEditedBy(auth()->user()), 403, 'Only the Registrar (until a lawyer accepts the case) or the DPP can edit case details.');
         $this->assertCaseIsActionable($criminalCase);
 
         // Ensure correct date formatting

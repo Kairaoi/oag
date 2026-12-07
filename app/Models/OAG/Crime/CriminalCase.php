@@ -185,19 +185,14 @@ class CriminalCase extends Model
     public const REGISTRAR_EDITABLE_STATUSES = ['pending', 'allocated', 'reallocated'];
 
     /**
-     * Who may edit a case's registration details: the HOD (DPP) at any
-     * stage, a lawyer on a case that is unassigned or assigned to them, or
-     * the Registrar (Create:Case) until a lawyer accepts it.
-     * Allocators, the AG and anyone else may only view it.
+     * Who may edit a case's registration details: the Registrar
+     * (Create:Case) until a lawyer accepts it, and the HOD (DPP) or system
+     * admin at any stage. Lawyers, allocators, the AG and anyone else may
+     * only view them; a lawyer who spots a mistake asks the DPP.
      */
     public function canBeEditedBy(User $user): bool
     {
         if ($user->hasAnyRole(['dpp', 'super_admin'])) {
-            return true;
-        }
-
-        if ($user->hasRole('user')
-            && ($this->lawyer_id === null || (int) $this->lawyer_id === (int) $user->id)) {
             return true;
         }
 
