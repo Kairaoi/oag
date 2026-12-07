@@ -47,6 +47,10 @@ class CaseReviewUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
+        // Charges must be complete only when charging; a draft left over from
+        // "Still reviewing" may be half filled in.
+        $draft = $this->input('evidence_status') !== 'sufficient_evidence';
+
         return [
             'case_id' => 'required|exists:cases,id',
             'evidence_status' => 'required|in:pending_review,sufficient_evidence,insufficient_evidence,returned_to_police',
@@ -55,8 +59,9 @@ class CaseReviewUpdateRequest extends FormRequest
             // Optional detail of a recommended closure; the DPP and AG decide (procedure step 11).
             'closure_decision' => 'nullable|in:nfa,nolle_prosequi',
             'offences' => 'required_if:evidence_status,sufficient_evidence|nullable|array',
-            'offences.*.offence_name' => 'required_with:offences.*.category_id|nullable|string|max:255',
-            'offences.*.category_id' => 'required_with:offences.*.offence_name|nullable|exists:offence_categories,id',
+            'progress_notes' => 'nullable|string|max:10000',
+            'offences.*.offence_name' => ($draft ? '' : 'required_with:offences.*.category_id|') . 'nullable|string|max:255',
+            'offences.*.category_id' => ($draft ? '' : 'required_with:offences.*.offence_name|') . 'nullable|exists:offence_categories,id',
             'offences.*.domestic_violence' => 'nullable|boolean',
             // Per-count statute and particulars for the charge document.
             'offences.*.statute_reference' => 'nullable|string|max:255',

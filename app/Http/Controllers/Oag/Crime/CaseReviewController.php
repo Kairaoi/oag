@@ -111,6 +111,8 @@ class CaseReviewController extends Controller
         Log::info("Full request:", $request->all());
 
         $data = $request->validated();
+        unset($data['progress_notes']);
+        $data = \App\Models\OAG\Crime\CaseReview::draftFrom($request->validated()) + $data;
         $data['created_by'] = auth()->id();
         $data['recommendation'] = \App\Support\DppSubmission::needsRecommendation($data['evidence_status'])
             ? ($data['recommendation'] ?? null) : null;
@@ -302,7 +304,7 @@ class CaseReviewController extends Controller
             // date_file_closed is left alone: a review no longer closes the
             // case (the Registry's return to Police does, after AG approval).
             'updated_by' => auth()->id(),
-        ];
+        ] + \App\Models\OAG\Crime\CaseReview::draftFrom($validated);
 
         if ($actionType === 'reallocate') {
             $data['new_lawyer_id'] = $validated['new_lawyer_id'];

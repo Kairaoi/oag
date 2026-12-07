@@ -132,13 +132,22 @@
             @enderror
         </div>
 
+        <!-- Notes while still reviewing -->
+        <div class="form-group" id="progress_notes_container" style="display: none;">
+            <label for="progress_notes" class="form-label">Notes so far <span class="text-muted fw-normal">(optional)</span></label>
+            <textarea id="progress_notes" name="progress_notes" rows="4" maxlength="10000" class="form-control @error('progress_notes') is-invalid @enderror"
+                      placeholder="What you have checked, and what is still missing">{{ old('progress_notes', $caseReview->progress_notes) }}</textarea>
+            @error('progress_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+
         <!-- Dynamic Offences Group -->
         <div id="offenceGroupsSection" style="display: none;">
-            <label>Offences Charged</label>
+            <label id="offences_label">Offences Charged</label>
             <div id="offenceGroupsContainer">
                 @php
-                    // After a failed save, show what was typed; otherwise the saved counts.
-                    $offenceRows = old('offences') ?: $case->offences->map(fn ($o) => [
+                    // After a failed save, show what was typed; otherwise the
+                    // draft from "Still reviewing", or the saved counts.
+                    $offenceRows = old('offences') ?: $caseReview->draft_offences ?: $case->offences->map(fn ($o) => [
                         'offence_name' => $o->offence_name,
                         'category_id' => $o->pivot->category_id,
                         'domestic_violence' => $o->pivot->is_domestic_violence,
@@ -257,7 +266,10 @@
             closureDecisionContainer.style.display = evidenceStatus === 'insufficient_evidence' ? 'block' : 'none';
 
             // Toggle Offences Fields based on Evidence Status
-            offenceSection.style.display = evidenceStatus === 'sufficient_evidence' ? 'block' : 'none';
+            const reviewing = evidenceStatus === 'pending_review';
+            offenceSection.style.display = evidenceStatus === 'sufficient_evidence' || reviewing ? 'block' : 'none';
+            document.getElementById('offences_label').textContent = reviewing ? 'Draft charges (optional)' : 'Offences Charged';
+            document.getElementById('progress_notes_container').style.display = reviewing ? 'block' : 'none';
         }
 
         // Initial call to function to set field visibility on page load

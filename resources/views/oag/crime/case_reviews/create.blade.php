@@ -9,7 +9,7 @@
         'sufficient_evidence' => ['Sufficient evidence', 'There is enough evidence to charge.', 'fa-check-circle text-success'],
         'insufficient_evidence' => ['Insufficient evidence, close the file', 'Not enough to charge, and more investigation would not help. The case ends.', 'fa-times-circle text-danger'],
         'returned_to_police' => ['More investigation needed', 'The file goes back to the Police to investigate further.', 'fa-undo text-warning'],
-        'pending_review' => ['Still reviewing', 'Save your progress; nothing goes to the DPP yet.', 'fa-hourglass-half text-muted'],
+        'pending_review' => ['Still reviewing', 'Save your notes and draft charges; nothing goes to the DPP yet.', 'fa-hourglass-half text-muted'],
     ];
 @endphp
 
@@ -88,9 +88,18 @@
                     @include('oag.crime.case_reviews._recommendation', ['current' => null, 'showLabel' => false])
                 </div>
 
-                {{-- 3a. Counts, for a prosecution --}}
-                <div class="sec" data-show-for="sufficient_evidence">
-                    <div class="sec-title"><span class="cr-step">3</span> Counts to charge</div>
+                {{-- 2. Notes, while still reviewing --}}
+                <div class="sec" data-show-for="pending_review">
+                    <div class="sec-title"><span class="cr-step">2</span> Your notes</div>
+                    <label for="progress_notes" class="form-label">Notes so far <span class="text-muted fw-normal">(optional)</span></label>
+                    <textarea id="progress_notes" name="progress_notes" rows="4" maxlength="10000" class="form-control @error('progress_notes') is-invalid @enderror"
+                              placeholder="What you have checked, and what is still missing">{{ old('progress_notes') }}</textarea>
+                    @error('progress_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+
+                {{-- 3a. Counts, for a prosecution, or a draft of them --}}
+                <div class="sec" data-show-for="sufficient_evidence pending_review">
+                    <div class="sec-title"><span class="cr-step">3</span> <span id="counts-title">Counts to charge</span></div>
                     <div class="cr-hint mb-3">Each count prints on the "Information by the Attorney-General" exactly as written here.</div>
                     <div id="count-list">
                         @foreach (array_values($countRows) as $i => $row)
@@ -197,7 +206,8 @@
                 const show = el.dataset.showFor.split(' ').includes(f);
                 el.style.display = show ? 'block' : 'none';
             });
-            list.querySelectorAll('input, select, textarea').forEach((el) => { el.disabled = f !== 'sufficient_evidence'; });
+            list.querySelectorAll('input, select, textarea').forEach((el) => { el.disabled = !['sufficient_evidence', 'pending_review'].includes(f); });
+            document.getElementById('counts-title').textContent = f === 'pending_review' ? 'Draft charges (optional)' : 'Counts to charge';
             const returning = f === 'returned_to_police';
             reasonLabel.textContent = returning ? 'Reason for returning it' : 'Reason for closure';
             reasonTitle.textContent = returning ? 'Why it goes back to the Police' : 'Why it should not go to court';

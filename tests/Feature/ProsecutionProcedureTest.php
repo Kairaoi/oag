@@ -308,6 +308,42 @@ class ProsecutionProcedureTest extends TestCase
             ->assertSee('Accepted cases awaiting your case review')->assertDontSee('Reviewed files to submit to the DPP');
     }
 
+    public function test_still_reviewing_keeps_notes_and_draft_charges(): void
+    {
+        $case = $this->reviewedCase('pending_review', 'prosecute');
+        DB::table('case_reviews')->where('case_id', $case->id)->delete();
+        $base = ['case_id' => $case->id, 'review_date' => now()->toDateString()];
+        $half = ['offence_name' => 'Draft theft', 'category_id' => '', 'particulars' => 'Took a bicycle.'];
+
+        // A half-typed charge and a blank row are fine for a draft.
+        $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), $base + [
+            'evidence_status' => 'pending_review', 'progress_notes' => 'Waiting for the medical report.',
+            'offences' => [3 => $half, 5 => ['offence_name' => '', 'category_id' => '']],
+        ])->assertSessionHasNoErrors();
+        $review = \App\Models\OAG\Crime\CaseReview::where('case_id', $case->id)->firstOrFail();
+        $this->assertCount(1, $review->draft_offences);
+        $this->assertSame(0, $case->offences()->count(), 'a draft charge is not on the case');
+        $this->get(route('crime.CaseReview.edit', $review->id))->assertOk()
+            ->assertSee('Waiting for the medical report.')->assertSee('Draft theft')->assertSee('Took a bicycle.');
+        $this->get(route('crime.CaseReview.datatables'))->assertOk()->assertDontSee('medical report')->assertDontSee('Draft theft');
+
+        // A leftover half-typed charge does not block another finding.
+        $this->put(route('crime.CaseReview.update', $review->id), $base + [
+            'action_type' => 'review', 'evidence_status' => 'insufficient_evidence', 'offences' => [$half],
+            'reason_for_closure_id' => DB::table('reasons_for_closure')->value('id'),
+        ])->assertSessionHasNoErrors();
+
+        // Finishing needs complete charges; they then go on the case.
+        $finish = fn (array $row) => $this->put(route('crime.CaseReview.update', $review->id), $base + [
+            'action_type' => 'review', 'evidence_status' => 'sufficient_evidence', 'recommendation' => 'prosecute', 'offences' => [$row],
+        ]);
+        $finish($half)->assertSessionHasErrors('offences.0.category_id');
+        $finish(['category_id' => DB::table('offence_categories')->value('id')] + $half)->assertSessionHasNoErrors();
+        $this->assertSame(1, $case->offences()->count());
+        $this->assertNull($review->fresh()->draft_offences);
+        $this->assertSame('Waiting for the medical report.', $review->fresh()->progress_notes);
+    }
+
     /** At 9:31 in the morning in Tarawa it is still yesterday in UTC. */
     public function test_mornings_accept_todays_tarawa_date(): void
     {

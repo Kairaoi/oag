@@ -30,6 +30,8 @@ class CaseReview extends Model
         'reason_for_closure_id', // Add this field
         'closure_decision',
         'recommendation',
+        'progress_notes',     // "Still reviewing": the lawyer's notes so far
+        'draft_offences',     // ...and charges typed so far, not yet on the case
         'dpp_status',
         'dpp_comments',
         'dpp_reviewed_by',
@@ -39,6 +41,30 @@ class CaseReview extends Model
         'returned_to_police_at',
         'returned_to_police_by',
     ];
+
+    /** Working notes, for the review form only - not for lists. */
+    protected $hidden = ['progress_notes', 'draft_offences'];
+
+    protected $casts = ['draft_offences' => 'array'];
+
+    /**
+     * The draft to store with a review: notes and charges so far while "Still
+     * reviewing"; once there is a finding the charges go on the case instead
+     * (the notes are kept in case the review is reopened).
+     */
+    public static function draftFrom(array $validated): array
+    {
+        if ($validated['evidence_status'] !== 'pending_review') {
+            return ['draft_offences' => null];
+        }
+
+        $typed = array_values(array_filter(
+            $validated['offences'] ?? [],
+            fn ($row) => array_filter((array) $row, fn ($value) => trim((string) $value) !== '') !== []
+        ));
+
+        return ['progress_notes' => $validated['progress_notes'] ?? null, 'draft_offences' => $typed ?: null];
+    }
 
     /** The lawyer's finding, as shown to users. */
     public const FINDINGS = [
