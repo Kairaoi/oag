@@ -79,6 +79,12 @@ class PoliceReturn extends Model
         return $this->reason === self::FURTHER_INVESTIGATION && $this->received_back_at === null;
     }
 
+    /** Whoever may record this kind of return may also complete its record. */
+    public function canBeRecordedBy(User $user): bool
+    {
+        return $user->can(self::PERMISSION_BY_REASON[$this->reason] ?? 'RecordClosure:Case');
+    }
+
     public function reasonLabel(): string
     {
         return self::REASONS[$this->reason] ?? $this->reason;

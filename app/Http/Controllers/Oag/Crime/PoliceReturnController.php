@@ -165,12 +165,31 @@ class PoliceReturnController extends Controller
             ->with('success', 'Recorded. The case is back with the lawyer for a new case review.');
     }
 
+    /** Adds the Police officer's name when it was left blank; a recorded name is not changed. */
+    public function receivedBy(Request $request, $id)
+    {
+        $return = PoliceReturn::findOrFail($id);
+        abort_unless($return->canBeRecordedBy(auth()->user()), 403);
+        abort_if((bool) $return->received_by, 403, 'The officer who received this file is already recorded.');
+
+        $validated = $request->validate(['received_by' => 'required|string|max:255'], [
+            'received_by.required' => "Enter the Police officer's name.",
+        ]);
+        $return->update($validated + ['updated_by' => auth()->id()]);
+
+        return redirect()->route('crime.police-returns.show', $return->id)->with('success', "Officer's name saved.");
+    }
+
     public function show($id)
     {
-        $return = PoliceReturn::with(['case.lawyer', 'agReview', 'courtCase', 'returnedBy'])->find($id);
+        $return = PoliceReturn::with(['case.lawyer', 'case.accused', 'case.island', 'agReview', 'courtCase', 'returnedBy', 'receivedBackBy'])->find($id);
         abort_if(!$return, 404);
 
-        return view('oag.crime.police_returns.show', ['policeReturn' => $return]);
+        // Once the file is back the review starts afresh, so its reason is no
+        // longer the reason for this return.
+        $caseReview = $return->received_back_at ? null : CaseReview::where('case_id', $return->case_id)->first();
+
+        return view('oag.crime.police_returns.show', ['policeReturn' => $return, 'caseReview' => $caseReview]);
     }
 
     /**

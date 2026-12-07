@@ -3,7 +3,6 @@
 @php
     $today = now('Pacific/Tarawa')->format('Y-m-d');
     $staysOpen = $reason === \App\Models\OAG\Crime\PoliceReturn::FURTHER_INVESTIGATION;
-    $names = fn ($people) => $people->map(fn ($p) => trim($p->first_name.' '.$p->last_name))->filter()->implode(', ');
     $notesHint = match ($reason) {
         'further_investigation' => 'For example: date the Police expect to finish, or what was handed over',
         default => 'For example: documents or exhibits handed over',
@@ -16,21 +15,7 @@
     };
 @endphp
 
-@push('styles')
-<style>
-    .pr-page { max-width: 1080px; }
-    .pr-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
-    .pr-card .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
-    .pr-card .sec:first-child { border-top: 0; }
-    .pr-card .sec-title { font-weight: 600; color: #0a2463; margin-bottom: .75rem; font-size: 1rem; }
-    .pr-card .form-label { font-weight: 600; color: #1f2937; }
-    .pr-note { white-space: pre-line; overflow-wrap: anywhere; background: #f8fafc; border: 1px solid #eef1f6; border-radius: 8px; padding: .75rem 1rem; max-height: 18rem; overflow-y: auto; }
-    .pr-lbl { color: #5f6b7d; font-size: .82rem; }
-    .pr-val { color: #1c2434; margin-bottom: .6rem; overflow-wrap: anywhere; }
-    .pr-next { padding-left: 1.1rem; margin: 0; }
-    .pr-next li + li { margin-top: .4rem; }
-</style>
-@endpush
+@include('oag.crime.police_returns._styles')
 
 @section('content')
 <div class="container pr-page my-4">
@@ -50,29 +35,7 @@
 
     <div class="row g-4">
         <div class="col-lg-8">
-            {{-- Why it goes back, so the Registrar can tell the Police. --}}
-            <div class="pr-card mb-4">
-                <div class="sec">
-                    <h2 class="sec-title">Why the file goes back</h2>
-                    @if ($agReview)
-                        <div>The AG approved on {{ optional($agReview->decision_date)->format('j M Y') }}: <strong>{{ $agReview->recommendationLabel() }}</strong>.</div>
-                        @if ($caseReview?->reasonSummary())
-                            <div class="mt-1">Reason: <strong>{{ $caseReview->reasonSummary() }}</strong></div>
-                        @endif
-                    @else
-                        <div>The case was won: judgment delivered on {{ $courtCase->judgment_delivered_date->format('j M Y') }} (guilty), with no appeal outstanding. The assigned lawyer returns the file to the Registry for the Police.</div>
-                    @endif
-                </div>
-                @if ($agReview)
-                    <div class="sec">
-                        @foreach (array_filter(["Lawyer's brief" => $agReview->submission_notes, "DPP's comments" => $agReview->dpp_comments, "AG's comments" => $agReview->ag_comments]) as $title => $text)
-                            <div class="pr-lbl mb-1 {{ $loop->first ? '' : 'mt-3' }}">{{ $title }}</div>
-                            <div class="pr-note" tabindex="0">{{ $text }}</div>
-                        @endforeach
-                        <a href="{{ route('crime.ag-reviews.show', $agReview->id) }}" class="d-inline-block mt-3">View the full submission and documents</a>
-                    </div>
-                @endif
-            </div>
+            @include('oag.crime.police_returns._why')
 
             <form action="{{ route('crime.police-returns.store') }}" method="POST" class="pr-card" id="police-return-form">
                 @csrf
@@ -113,19 +76,7 @@
                     <h2 class="sec-title">After you record it</h2>
                     <ul class="pr-next">@foreach ($steps as $step)<li>{{ $step }}</li>@endforeach</ul>
                 </div>
-                <div class="sec">
-                    <h2 class="sec-title">The case</h2>
-                    @foreach ([
-                        'Accused' => $names($case->accused),
-                        'Assigned lawyer' => $case->lawyer?->name,
-                        'Island' => $case->island?->island_name,
-                        'File received from Police' => $case->date_file_received ? \Carbon\Carbon::parse($case->date_file_received)->format('j M Y') : null,
-                    ] as $label => $value)
-                        <div class="pr-lbl">{{ $label }}</div>
-                        <div class="pr-val">{{ $value ?: 'Not recorded' }}</div>
-                    @endforeach
-                    <a href="{{ route('crime.criminalCase.show', $case->id) }}">View case</a>
-                </div>
+                @include('oag.crime.police_returns._case')
             </div>
         </div>
     </div>

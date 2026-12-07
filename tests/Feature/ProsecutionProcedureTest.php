@@ -510,8 +510,21 @@ class ProsecutionProcedureTest extends TestCase
         foreach ([$this->lawyer, $this->dpp, $this->ag] as $user) {
             $this->actingAs($user)->post($back, ['received_back_at' => $today()])->assertForbidden();
         }
+
+        // The officer's name can be added later by the Registrar, once.
+        $officer = route('crime.police-returns.received-by', $record->id);
+        $show = route('crime.police-returns.show', $record->id);
+        $this->get($show)->assertOk()->assertDontSee($officer, false)->assertDontSee($back, false);
+        $this->post($officer, ['received_by' => 'Sgt. Wrong'])->assertForbidden();
+        $this->actingAs($this->registrar)->get($show)->assertOk()->assertSee($officer, false)->assertSee('Since today');
+        $this->post($officer, ['received_by' => ''])->assertSessionHasErrors('received_by');
+        $this->post($officer, ['received_by' => 'Sgt. Teaote'])->assertRedirect($show);
+        $this->post($officer, ['received_by' => 'Sgt. Other'])->assertForbidden();
+        $this->get($show)->assertOk()->assertSee('Sgt. Teaote')->assertDontSee($officer, false);
+
         $this->travel(30)->days();
-        $this->actingAs($this->registrar)->get(route('crime.police-returns.show', $record->id))->assertOk()->assertSee('File is back from the Police');
+        $this->actingAs($this->registrar)->get(route('crime.police-returns.show', $record->id))->assertOk()->assertSee('File is back from the Police')
+            ->assertSee('30 days')->assertSee('Brief for the DPP and AG.');
         $this->post($back, ['received_back_at' => '2026-12-01'])->assertSessionHasErrors('received_back_at');
         $this->post($back, ['received_back_at' => $today(), 'received_back_notes' => 'New witness statement.'])->assertSessionHasNoErrors();
         $this->post($back, ['received_back_at' => $today()])->assertForbidden();
