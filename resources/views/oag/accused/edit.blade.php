@@ -61,7 +61,7 @@
         <!-- Accused Particulars -->
         <div class="form-group">
             <label for="accused_particulars">Accused Particulars</label>
-            <textarea class="form-control @error('accused_particulars') is-invalid @enderror" id="accused_particulars" name="accused_particulars" rows="3" required>{{ old('accused_particulars', $accused->accused_particulars) }}</textarea>
+            <textarea class="form-control @error('accused_particulars') is-invalid @enderror" id="accused_particulars" name="accused_particulars" rows="3">{{ old('accused_particulars', $accused->accused_particulars) }}</textarea>
             @error('accused_particulars')
                 <span class="invalid-feedback" role="alert">
                     <strong>{{ $message }}</strong>

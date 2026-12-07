@@ -27,6 +27,38 @@ trait AuthorizesCriminalCase
     }
 
     /**
+     * Accused and victims are part of a case's registration details, so
+     * adding, changing or removing them follows CriminalCase::canBeEditedBy().
+     */
+    private function assertCanEditPeopleOn(CriminalCase $case): void
+    {
+        abort_unless(
+            $case->canBeEditedBy(auth()->user()),
+            403,
+            'Only the Registrar (until a lawyer accepts the case) or the DPP can add or change accused and victims.'
+        );
+        $this->assertCaseIsActionable($case);
+    }
+
+    /** Ids of the cases whose accused and victims the user may change, as keys. */
+    private function editablePeopleCaseIds(): array
+    {
+        $user = auth()->user();
+
+        return CriminalCase::get(['id', 'status', 'lawyer_id'])
+            ->filter(fn (CriminalCase $case) => $case->status !== 'rejected' && $case->canBeEditedBy($user))
+            ->pluck('id')->flip()->all();
+    }
+
+    /** For the general "add" pages, where no case is chosen yet. */
+    private function assertMayAddPeople(): void
+    {
+        $user = auth()->user();
+        abort_unless($user->hasAnyRole(['dpp', 'super_admin']) || $user->can('Create:Case'), 403,
+            'Only the Registrar or the DPP can add accused and victims.');
+    }
+
+    /**
      * A rejected case is a dead end for every forward-moving action (allocate,
      * case review, court case, appeal, court of appeal) — the only way out of
      * "rejected" is CriminalCaseController::reallocateCase(), which does NOT

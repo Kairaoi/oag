@@ -156,6 +156,8 @@ class CriminalCaseController extends Controller
                 ->with('error', 'Criminal Case not found');
         }
         
+        $this->assertCanEditPeopleOn($criminalCase);
+
         // Fetch necessary dropdown data
         $cases = $this->criminalCaseRepository->pluck();
         $islands = $this->islandRepository->pluck();

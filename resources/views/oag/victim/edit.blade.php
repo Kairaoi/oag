@@ -37,23 +37,6 @@
         </div>
 
         <div class="form-group">
-            <label for="council_id">Council</label>
-            <select class="form-control @error('council_id') is-invalid @enderror" id="council_id" name="council_id" required>
-                <option value="">Select a council</option>
-                @foreach($councils as $id => $name)
-                    <option value="{{ $id }}" {{ old('council_id', $victim->council_id) == $id ? 'selected' : '' }}>
-                        {{ $name }}
-                    </option>
-                @endforeach
-            </select>
-            @error('council_id')
-                <span class="invalid-feedback" role="alert">
-                    <strong>{{ $message }}</strong>
-                </span>
-            @enderror
-        </div>
-
-        <div class="form-group">
             <label for="island_id">Island</label>
             <select class="form-control @error('island_id') is-invalid @enderror" id="island_id" name="island_id" required>
                 <option value="">Select an island</option>
@@ -84,16 +67,6 @@
             <label for="last_name">Last Name</label>
             <input type="text" class="form-control @error('last_name') is-invalid @enderror" id="last_name" name="last_name" value="{{ old('last_name', $victim->last_name) }}" required>
             @error('last_name')
-                <span class="invalid-feedback" role="alert">
-                    <strong>{{ $message }}</strong>
-                </span>
-            @enderror
-        </div>
-
-        <div class="form-group">
-            <label for="victim_particulars">Victim Particulars</label>
-            <textarea class="form-control @error('victim_particulars') is-invalid @enderror" id="victim_particulars" name="victim_particulars" rows="3" required>{{ old('victim_particulars', $victim->victim_particulars) }}</textarea>
-            @error('victim_particulars')
                 <span class="invalid-feedback" role="alert">
                     <strong>{{ $message }}</strong>
                 </span>

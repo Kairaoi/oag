@@ -15,11 +15,13 @@
     </h2>
 
     <!-- Create New Victim Button -->
+    @if (auth()->user()->hasAnyRole(['dpp', 'super_admin']) || auth()->user()->can('Create:Case'))
     <div class="mb-3">
         <a href="{{ route('crime.victim.create') }}" class="btn btn-action">
             <i class="fas fa-plus-circle me-2"></i> Create New Victim
         </a>
     </div>
+    @endif
 
     <!-- DataTables Table -->
     <div class="table-responsive shadow-lg rounded-3 overflow-hidden page-card">
@@ -94,19 +96,19 @@ $(document).ready(function() {
                                 Actions
                             </button>
                             <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton${row.id}">
-                                <li>
+                                ${row.can_edit ? `<li>
                                     <a class="dropdown-item" href="${"{{ route('crime.victim.edit', ':id') }}".replace(':id', row.id)}">Edit</a>
-                                </li>
+                                </li>` : ''}
                                 <li>
                                     <a class="dropdown-item" href="${"{{ route('crime.victim.show', ':id') }}".replace(':id', row.id)}">View</a>
                                 </li>
-                                <li>
+                                ${row.can_edit ? `<li>
                                     <form action="${"{{ route('crime.victim.destroy', ':id') }}".replace(':id', row.id)}" method="POST" class="d-inline">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Are you sure?')">Delete</button>
                                     </form>
-                                </li>
+                                </li>` : ''}
                             </ul>
                         </div>`;
                 },

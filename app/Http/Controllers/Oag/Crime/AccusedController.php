@@ -15,6 +15,8 @@ use DataTables;
 
 class AccusedController extends Controller
 {
+    use \App\Http\Controllers\Concerns\AuthorizesCriminalCase;
+
     protected $accusedRepository;
     protected $criminalCaseRepository;
     protected $islandRepository;
@@ -47,7 +49,12 @@ class AccusedController extends Controller
 
         $query = $this->accusedRepository->getForDataTable($search);
 
-        return DataTables::of($query)->make(true);
+        // The list only offers Edit and Delete where they are allowed.
+        $editable = $this->editablePeopleCaseIds();
+
+        return DataTables::of($query)
+            ->addColumn('can_edit', fn ($person) => isset($editable[$person->case_id]))
+            ->make(true);
     }
 
     /**
@@ -67,6 +74,8 @@ class AccusedController extends Controller
      */
     public function create()
     {
+        $this->assertMayAddPeople();
+
         $cases = $this->criminalCaseRepository->pluck();
         $islands = $this->islandRepository->pluck();
         
@@ -89,9 +98,10 @@ class AccusedController extends Controller
  */
 public function store(Request $request)
 {
-    // Part of the case-registration intake wizard — Registrar-only, same
-    // gate as creating the case itself.
-    abort_unless(auth()->user()->can('Create:Case'), 403);
+    $this->assertMayAddPeople();
+    if ($chosenCase = \App\Models\OAG\Crime\CriminalCase::find((int) $request->input('case_id'))) {
+        $this->assertCanEditPeopleOn($chosenCase);
+    }
 
     $personRules = [
         'first_name'    => 'required|string|max:255',
@@ -206,6 +216,8 @@ private function accusedAttributeNames(Request $request): array
             return redirect()->route('crime.accused.index')->with('error', 'Accused not found.');
         }
     
+        $this->assertCanEditPeopleOn(\App\Models\OAG\Crime\CriminalCase::findOrFail($accused->case_id));
+
         // Retrieve necessary lists for the form
         $cases = $this->criminalCaseRepository->pluck();
         $islands = $this->islandRepository->pluck();
@@ -215,6 +227,7 @@ private function accusedAttributeNames(Request $request): array
     
         return view('oag.accused.edit')
             ->with('accused', $accused) // Pass the accused record
+            ->with('accusedOffences', $accused->offences()->pluck('offences.id')->all())
             ->with('islands', $islands)
             
             ->with('cases', $cases)
@@ -250,12 +263,15 @@ public function update(Request $request, $id)
             ->with('error', 'Accused not found');
     }
     
+    $this->assertCanEditPeopleOn(\App\Models\OAG\Crime\CriminalCase::findOrFail($accused->case_id));
+
     // Validate request data
     $data = $request->validate([
         'case_id' => 'required|exists:cases,id',
         'first_name' => 'required|string|max:255',
         'last_name' => 'required|string|max:255',
-        'accused_particulars' => 'required|string',
+        // Not asked for at registration, so it may be blank.
+        'accused_particulars' => 'nullable|string',
         'gender' => 'required|in:Male,Female,Other',
         'date_of_birth' => 'required|date',
         'offences' => 'nullable|array',
@@ -267,7 +283,10 @@ public function update(Request $request, $id)
 
     // Age at the case's incident date, recalculated only because the date
     // of birth may have been corrected - not counted to today.
-    $data['age'] = (string) \App\Models\OAG\Crime\CriminalCase::findOrFail($data['case_id'])->ageAtCase($data['date_of_birth']);
+    $case = \App\Models\OAG\Crime\CriminalCase::findOrFail($data['case_id']);
+    // Moving the person to another case needs the right to edit that one too.
+    $this->assertCanEditPeopleOn($case);
+    $data['age'] = (string) $case->ageAtCase($data['date_of_birth']);
 
     // Set updated_by to current user
     $data['updated_by'] = auth()->id();
@@ -334,6 +353,10 @@ public function update(Request $request, $id)
      */
     public function destroy($id)
     {
+        if ($person = $this->accusedRepository->getById($id)) {
+            $this->assertCanEditPeopleOn(\App\Models\OAG\Crime\CriminalCase::findOrFail($person->case_id));
+        }
+
         $deleted = $this->accusedRepository->deleteById($id);
 
         if (!$deleted) {

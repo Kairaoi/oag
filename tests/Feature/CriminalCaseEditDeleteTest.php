@@ -117,4 +117,62 @@ class CriminalCaseEditDeleteTest extends TestCase
             ->assertSee($edit, false)
             ->assertSee('Are you sure you want to delete this case?');
     }
+
+    /** Accused and victims follow the same rule as the case details. */
+    public function test_accused_and_victims_follow_the_case_edit_rule(): void
+    {
+        $person = ['first_name' => 'Tio', 'last_name' => 'Test', 'gender' => 'Male', 'date_of_birth' => '1990-01-01',
+            'island_id' => $this->case->island_id, 'case_id' => $this->case->id];
+        $models = ['accused' => \App\Models\OAG\Crime\Accused::class, 'victim' => \App\Models\OAG\Crime\Victim::class];
+        $addPage = ['accused' => 'crime.criminalCase.createAccused', 'victim' => 'crime.criminalCase.createVictim'];
+
+        foreach ($models as $kind => $model) {
+            $this->case->update(['status' => 'accepted']);
+            $record = $model::create($person + ['age' => '30', 'created_by' => $this->users['registrar']->id]);
+            $canEdit = fn () => $this->getJson(route("crime.$kind.datatables"))->assertOk()->json('data.0.can_edit');
+
+            foreach (['lawyer', 'otherLawyer', 'allocator', 'ag', 'registrar'] as $who) {
+                $this->actingAs($this->users[$who]);
+                $this->get(route($addPage[$kind], $this->case->id))->assertForbidden();
+                $this->post(route("crime.$kind.store"), $person)->assertForbidden();
+                $this->get(route("crime.$kind.edit", $record->id))->assertForbidden();
+                $this->put(route("crime.$kind.update", $record->id), ['first_name' => 'Hijacked'] + $person)->assertForbidden();
+                $this->delete(route("crime.$kind.destroy", $record->id))->assertForbidden();
+                $this->get(route("crime.$kind.show", $record->id))->assertOk();
+                $this->assertFalse($canEdit());
+            }
+            $this->get(route("crime.$kind.create"))->assertOk(); // the Registrar, for another case
+            $this->actingAs($this->users['lawyer'])->get(route("crime.$kind.create"))->assertForbidden();
+            $this->get(route("crime.$kind.index"))->assertOk()->assertDontSee(route("crime.$kind.create"), false);
+            $this->assertSame('Tio', $record->fresh()->first_name);
+            $this->assertSame(1, $model::count());
+
+            // The DPP at any stage, the Registrar until a lawyer accepts.
+            foreach (['hod' => 'accepted', 'registrar' => 'allocated'] as $who => $status) {
+                $this->case->update(['status' => $status]);
+                $this->actingAs($this->users[$who]);
+                $this->assertTrue($canEdit());
+                $this->get(route($addPage[$kind], $this->case->id))->assertOk();
+                $this->post(route("crime.$kind.store"), $person)->assertSessionHasNoErrors()->assertRedirect();
+                $this->get(route("crime.$kind.edit", $record->id))->assertOk();
+                $this->put(route("crime.$kind.update", $record->id), ['first_name' => "By $who"] + $person)
+                    ->assertSessionHasNoErrors()->assertRedirect();
+                $this->assertSame("By $who", $record->fresh()->first_name);
+            }
+            $this->assertSame(3, $model::count());
+
+            // The Registrar cannot move someone onto an accepted case.
+            $accepted = $this->case->replicate()->fill(['case_file_number' => 'TEST-' . uniqid(), 'status' => 'accepted']);
+            $accepted->save();
+            $this->put(route("crime.$kind.update", $record->id), ['case_id' => $accepted->id] + $person)->assertForbidden();
+            $this->assertSame($this->case->id, (int) $record->fresh()->case_id);
+
+            $this->delete(route("crime.$kind.destroy", $record->id));
+            $this->assertNull($model::find($record->id));
+
+            // A rejected case is locked for everyone until it is reallocated.
+            $this->case->update(['status' => 'rejected']);
+            $this->actingAs($this->users['hod'])->post(route("crime.$kind.store"), $person)->assertForbidden();
+        }
+    }
 }

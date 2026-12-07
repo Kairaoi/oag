@@ -13,6 +13,8 @@ use DataTables;
 
 class VictimController extends Controller
 {
+    use \App\Http\Controllers\Concerns\AuthorizesCriminalCase;
+
     protected $victimRepository;
     protected $criminalCaseRepository;
     protected $islandRepository;
@@ -48,7 +50,12 @@ class VictimController extends Controller
     {
         $search = $request->input('search.value', '');
         $query = $this->victimRepository->getForDataTable($search);
-        return DataTables::of($query)->make(true);
+        // The list only offers Edit and Delete where they are allowed.
+        $editable = $this->editablePeopleCaseIds();
+
+        return DataTables::of($query)
+            ->addColumn('can_edit', fn ($person) => isset($editable[$person->case_id]))
+            ->make(true);
     }
 
     /**
@@ -68,6 +75,8 @@ class VictimController extends Controller
      */
     public function create()
     {
+        $this->assertMayAddPeople();
+
         $cases = $this->criminalCaseRepository->pluck();
         $islands = $this->islandRepository->pluck();
         $councils = $this->userRepository->pluck();
@@ -96,6 +105,8 @@ class VictimController extends Controller
                 ->with('error', 'Criminal Case not found');
         }
         
+        $this->assertCanEditPeopleOn($criminalCase);
+
         // Get necessary data for dropdowns
         $cases = $this->criminalCaseRepository->pluck();
         $islands = $this->islandRepository->pluck();
@@ -131,9 +142,10 @@ class VictimController extends Controller
  */
 public function store(Request $request)
 {
-    // Part of the case-registration intake wizard — Registrar-only, same
-    // gate as creating the case itself.
-    abort_unless(auth()->user()->can('Create:Case'), 403);
+    $this->assertMayAddPeople();
+    if ($chosenCase = \App\Models\OAG\Crime\CriminalCase::find((int) $request->input('case_id'))) {
+        $this->assertCanEditPeopleOn($chosenCase);
+    }
 
     $personRules = [
         'first_name' => 'required|string|max:255',
@@ -201,7 +213,9 @@ public function store(Request $request)
     }
 
     return redirect()->route('crime.criminalCase.show', $caseId)
-        ->with('success', "$saved Registration is complete; the DPP will allocate the case to a lawyer.");
+        ->with('success', $case->status === 'pending'
+            ? "$saved Registration is complete; the DPP will allocate the case to a lawyer."
+            : $saved);
 }
 
     /**
@@ -246,9 +260,10 @@ public function store(Request $request)
                 ->with('error', 'Victim not found');
         }
 
+        $this->assertCanEditPeopleOn(\App\Models\OAG\Crime\CriminalCase::findOrFail($victim->case_id));
+
         $cases = $this->criminalCaseRepository->pluck();
         $islands = $this->islandRepository->pluck();
-        $councils = $this->userRepository->pluck();
         
         // Format date for HTML date input
         if ($victim->date_of_birth) {
@@ -258,7 +273,6 @@ public function store(Request $request)
         return view('oag.victim.edit', [
             'victim' => $victim,
             'islands' => $islands,
-            'councils' => $councils,
             'cases' => $cases
         ]);
     }
@@ -280,21 +294,23 @@ public function store(Request $request)
                 ->with('error', 'Victim not found');
         }
         
+        $this->assertCanEditPeopleOn(\App\Models\OAG\Crime\CriminalCase::findOrFail($victim->case_id));
+
         $data = $request->validate([
             'case_id' => 'required|exists:cases,id',
-            'lawyer_id' => ['required', 'exists:users,id', new \App\Rules\UserHasRole('user')],
             'island_id' => 'required|exists:islands,id',
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
-            'victim_particulars' => 'required|string',
             'gender' => 'required|in:Male,Female,Other',
             'date_of_birth' => 'required|date',
         ]);
 
+        // Moving the person to another case needs the right to edit that one too.
+        $case = \App\Models\OAG\Crime\CriminalCase::findOrFail($data['case_id']);
+        $this->assertCanEditPeopleOn($case);
+
         // Keep age/age_group in sync in case date_of_birth was changed.
-        [$data['age'], $data['age_group']] = $this->deriveAgeFields(
-            $data['date_of_birth'], \App\Models\OAG\Crime\CriminalCase::findOrFail($data['case_id'])
-        );
+        [$data['age'], $data['age_group']] = $this->deriveAgeFields($data['date_of_birth'], $case);
 
         $data['updated_by'] = auth()->id();
 
@@ -339,6 +355,10 @@ public function store(Request $request)
      */
     public function destroy($id)
     {
+        if ($person = $this->victimRepository->getById($id)) {
+            $this->assertCanEditPeopleOn(\App\Models\OAG\Crime\CriminalCase::findOrFail($person->case_id));
+        }
+
         $deleted = $this->victimRepository->deleteById($id);
 
         if (!$deleted) {

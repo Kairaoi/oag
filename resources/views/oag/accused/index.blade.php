@@ -15,11 +15,13 @@
     </h2>
     
     <!-- Create New Accused Button -->
+    @if (auth()->user()->hasAnyRole(['dpp', 'super_admin']) || auth()->user()->can('Create:Case'))
     <div class="mb-3">
         <a href="{{ route('crime.accused.create') }}" class="btn btn-action">
             <i class="fas fa-plus-circle me-2"></i> Create New Accused
         </a>
     </div>
+    @endif
 
     <!-- DataTables Table -->
     <div class="table-responsive shadow-lg rounded-3 overflow-hidden page-card">
@@ -115,19 +117,19 @@ $(document).ready(function() {
                                 Actions
                             </button>
                             <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton${row.id}">
-                                <li>
+                                ${row.can_edit ? `<li>
                                     <a class="dropdown-item" href="${"{{ route('crime.accused.edit', ':id') }}".replace(':id', row.id)}">Edit</a>
-                                </li>
+                                </li>` : ''}
                                 <li>
                                     <a class="dropdown-item" href="${"{{ route('crime.accused.show', ':id') }}".replace(':id', row.id)}">Show</a>
                                 </li>
-                                <li>
+                                ${row.can_edit ? `<li>
                                     <a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); if(confirm('Are you sure you want to delete this item?')) document.getElementById('delete-form-${row.id}').submit();">Delete</a>
                                     <form id="delete-form-${row.id}" action="${"{{ route('crime.accused.destroy', ':id') }}".replace(':id', row.id)}" method="POST" class="d-none">
                                         @csrf
                                         @method('DELETE')
                                     </form>
-                                </li>
+                                </li>` : ''}
                             </ul>
                         </div>
                     `;
