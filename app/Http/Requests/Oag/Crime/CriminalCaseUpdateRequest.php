@@ -33,8 +33,9 @@ class CriminalCaseUpdateRequest extends FormRequest
     {
         return [
             'case_file_number'      => [
-                'required', 'string', 'max:255',
+                'bail', 'required', 'string', 'max:255',
                 Rule::unique('cases', 'case_file_number')->ignore($this->route('criminalCase')),
+                new \App\Rules\PoliceFileNumberNotTaken($this->route('criminalCase')),
             ],
             'date_file_received'    => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
             'case_name'             => ['required', 'string', 'max:255', 'not_regex:/^\s*republic\s+vs?\.?\s*$/i'],

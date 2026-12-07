@@ -23,7 +23,7 @@ class CriminalCaseStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'case_file_number'      => 'required|string|max:255|unique:cases,case_file_number',
+            'case_file_number'      => ['bail', 'required', 'string', 'max:255', 'unique:cases,case_file_number', new \App\Rules\PoliceFileNumberNotTaken],
             'date_file_received'    => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
             // "Republic vs" alone is the form's starting text, not a name.
             'case_name'             => ['required', 'string', 'max:255', 'not_regex:/^\s*republic\s+vs?\.?\s*$/i'],

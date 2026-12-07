@@ -90,6 +90,30 @@ class CriminalCaseEditDeleteTest extends TestCase
         }
     }
 
+    public function test_look_alike_police_file_numbers_are_refused(): void
+    {
+        $this->case->update(['case_file_number' => 'c/n 3']);
+        $details = fn (string $number) => [
+            'case_file_number' => $number, 'case_name' => 'Republic vs Other',
+            'date_file_received' => now()->subDay()->toDateString(), 'island_id' => $this->case->island_id,
+        ];
+
+        foreach (['c/n3', 'C/N 3', 'c/n  3'] as $number) {
+            $this->actingAs($this->users['registrar'])->post(route('crime.criminalCase.store'), $details($number))
+                ->assertSessionHasErrors('case_file_number');
+        }
+        $this->post(route('crime.criminalCase.store'), $details('c/n 4'))->assertSessionDoesntHaveErrors('case_file_number');
+
+        // A pair registered earlier: other details can still be edited, but
+        // a number cannot be changed into another look-alike.
+        $twin = CriminalCase::create($details('c/n3') + ['status' => 'pending', 'created_by' => $this->users['registrar']->id]);
+        $update = route('crime.criminalCase.update', $twin->id);
+        $this->actingAs($this->users['hod'])->put($update, $details('c/n3'))->assertSessionDoesntHaveErrors('case_file_number');
+        $this->put($update, $details('c/n  3'))->assertSessionHasErrors('case_file_number');
+        $this->put($update, $details('c/n 5'))->assertSessionHasNoErrors();
+        $this->assertSame('c/n 5', $twin->fresh()->case_file_number);
+    }
+
     public function test_only_the_hod_can_delete_a_case(): void
     {
         foreach (['registrar', 'lawyer', 'allocator', 'ag'] as $who) {

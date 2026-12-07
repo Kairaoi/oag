@@ -81,7 +81,10 @@ class CaseReview extends Model
             return null;
         }
 
-        $closure = ['nfa' => 'No Further Action', 'nolle_prosequi' => 'Nolle Prosequi'][$this->closure_decision] ?? null;
+        // Older reviews may hold a closure choice that does not belong to their finding.
+        $closure = $this->evidence_status === 'insufficient_evidence'
+            ? (['nfa' => 'No Further Action', 'nolle_prosequi' => 'Nolle Prosequi'][$this->closure_decision] ?? null)
+            : null;
         $reason = ReasonsForClosure::withTrashed()->whereKey($this->reason_for_closure_id)->value('reason_description');
 
         return ($reason ?? 'Not recorded') . ($closure ? " (recommended closure: $closure)" : '');

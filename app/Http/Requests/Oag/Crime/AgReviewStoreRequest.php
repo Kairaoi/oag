@@ -109,7 +109,9 @@ class AgReviewStoreRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'submission_notes.required' => 'Write a short brief for the DPP and AG.',
+            'submission_notes.required' => $this->caseReview?->recommendation === 'further_investigation'
+                ? 'Write what the Police should do.'
+                : 'Write a short brief for the DPP and AG.',
         ];
     }
 }

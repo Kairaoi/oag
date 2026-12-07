@@ -175,6 +175,9 @@ class CaseReviewController extends Controller
         $data['created_by'] = auth()->id();
         $data['recommendation'] = \App\Support\DppSubmission::needsRecommendation($data['evidence_status'])
             ? ($data['recommendation'] ?? null) : null;
+        // A closure is recommended only when the finding is "Close the file".
+        $data['closure_decision'] = $data['evidence_status'] === 'insufficient_evidence'
+            ? ($data['closure_decision'] ?? null) : null;
     
         // A review no longer closes anything by itself: under the
         // Prosecution Division procedure (step 11) an insufficient-evidence

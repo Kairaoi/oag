@@ -3,6 +3,14 @@
 @php
     use App\Models\OAG\Crime\AgReview;
     $chargeRequired = $caseReview->recommendation === 'prosecute';
+    // No charge when the file is being closed or investigated further.
+    $hasCharge = ! in_array($caseReview->recommendation, ['closure', 'further_investigation'], true);
+    [$briefLabel, $briefHint] = match ($caseReview->recommendation) {
+        'further_investigation' => ['What should the Police do?', 'What is missing and what the Police should get, for example: a statement from a named witness, a medical report, photos of the scene'],
+        'closure' => ['Why should the file be closed?', 'The facts, the evidence, and why the case should not go to court'],
+        'magistrates_police' => ['Brief for the DPP and AG', "Facts, evidence, the charge you propose, and why it can be tried in the Magistrate's Court"],
+        default => ['Brief for the DPP and AG', 'Facts, evidence and the charge you propose'],
+    };
     $isResubmission = $carryForward->isNotEmpty();
     $hadFileErrors = $errors->has('charge_files') || $errors->has('charge_files.*') || $errors->has('brief_files.*');
 @endphp
@@ -51,7 +59,7 @@
     <div class="alert alert-light border d-flex gap-3 align-items-start">
         <i class="fas fa-info-circle text-primary mt-1"></i>
         <div>
-            <div>The DPP reviews your brief and charge, may return it to you for changes, and forwards it to the AG once it is final.</div>
+            <div>The DPP reviews your brief{{ $hasCharge ? ' and charge' : '' }}, may return it to you for changes, and forwards it to the AG once it is final.</div>
             <div class="small text-muted mt-1">
                 Case Review: <strong>{{ \App\Models\OAG\Crime\CaseReview::findingLabel($caseReview->evidence_status) }}</strong>,
                 recommending <strong>{{ AgReview::RECOMMENDATIONS[$caseReview->recommendation] ?? $caseReview->recommendation }}</strong>.
@@ -95,10 +103,10 @@
         <div class="card submit-card mb-3">
             <div class="card-header"><span class="step-no">1</span><strong>Your brief</strong></div>
             <div class="card-body">
-                <label for="submission_notes" class="form-label">Brief for the DPP and AG</label>
+                <label for="submission_notes" class="form-label">{{ $briefLabel }}</label>
                 <textarea name="submission_notes" id="submission_notes" rows="6" required
                           class="form-control @error('submission_notes') is-invalid @enderror"
-                          placeholder="Facts, evidence, the charge you propose (or why the file should go back to the Police)">{{ old('submission_notes') }}</textarea>
+                          placeholder="{{ $briefHint }}">{{ old('submission_notes') }}</textarea>
                 @error('submission_notes')
                     <div class="field-error">{{ $message }}</div>
                 @enderror
@@ -117,7 +125,7 @@
                         @foreach ($carryForward as $doc)
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="keep_documents[]" value="{{ $doc->id }}" id="keep_{{ $doc->id }}"
-                                       {{ in_array($doc->id, old('keep_documents', $carryForward->pluck('id')->all())) ? 'checked' : '' }}>
+                                       {{ in_array($doc->id, old('keep_documents', $carryForward->when(! $hasCharge, fn ($docs) => $docs->where('type', '!=', 'charge'))->pluck('id')->all())) ? 'checked' : '' }}>
                                 <label class="form-check-label" for="keep_{{ $doc->id }}">
                                     <span class="badge bg-light text-dark border me-1">{{ AgReview::DOCUMENTS[$doc->type] ?? $doc->type }}</span>
                                     {{ $doc->original_name }}
@@ -134,6 +142,7 @@
                         ['name' => 'brief_files', 'label' => $isResubmission ? 'Add legal brief / supporting documents' : 'Legal brief / supporting documents',
                          'note' => 'Optional', 'required' => false],
                     ] as $field)
+                        @continue($field['name'] === 'charge_files' && ! $hasCharge)
                         @php $hasError = $errors->has($field['name']) || $errors->has($field['name'].'.*'); @endphp
                         <div class="col-md-6">
                             <div class="form-label">

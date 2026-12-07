@@ -207,6 +207,7 @@
                 el.style.display = show ? 'block' : 'none';
             });
             list.querySelectorAll('input, select, textarea').forEach((el) => { el.disabled = !['sufficient_evidence', 'pending_review'].includes(f); });
+            document.getElementById('closure_decision').disabled = f !== 'insufficient_evidence';
             document.getElementById('counts-title').textContent = f === 'pending_review' ? 'Draft charges (optional)' : 'Counts to charge';
             // A reason that ends the case does not fit "More investigation needed".
             document.querySelectorAll('#reason_for_closure_id option[data-close-only]').forEach(function (option) {

@@ -390,6 +390,46 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $round->id))->assertOk()->assertSee('Case resolved out of court');
     }
 
+    public function test_closure_choice_is_kept_only_when_closing_the_file(): void
+    {
+        $reason = DB::table('reasons_for_closure')->where('reason_description', 'Lack of evidence')->value('id');
+        foreach (['returned_to_police' => null, 'insufficient_evidence' => 'nolle_prosequi'] as $finding => $saved) {
+            $case = $this->reviewedCase($finding);
+            $review = DB::table('case_reviews')->where('case_id', $case->id);
+            $review->delete();
+            $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), [
+                'case_id' => $case->id, 'evidence_status' => $finding, 'review_date' => now()->toDateString(),
+                'reason_for_closure_id' => $reason, 'closure_decision' => 'nolle_prosequi',
+            ])->assertSessionHasNoErrors();
+            $this->assertSame($saved, $review->value('closure_decision'));
+        }
+
+        // One saved before the fix no longer shows the contradiction.
+        $old = new \App\Models\OAG\Crime\CaseReview([
+            'evidence_status' => 'returned_to_police', 'closure_decision' => 'nolle_prosequi', 'reason_for_closure_id' => $reason,
+        ]);
+        $this->assertSame('Lack of evidence', $old->reasonSummary());
+    }
+
+    public function test_submit_page_asks_for_what_the_recommendation_needs(): void
+    {
+        foreach ([
+            ['returned_to_police', 'further_investigation', 'What should the Police do?', false],
+            ['insufficient_evidence', 'closure', 'Why should the file be closed?', false],
+            ['sufficient_evidence', 'magistrates_police', 'Brief for the DPP and AG', true],
+            ['sufficient_evidence', 'prosecute', 'Brief for the DPP and AG', true],
+        ] as [$finding, $recommendation, $label, $charge]) {
+            $case = $this->reviewedCase($finding, $recommendation);
+            $page = $this->actingAs($this->lawyer)->get(route('crime.AgReview.create', $case->id))->assertOk()
+                ->assertSee($label)->assertSee('name="brief_files[]"', false);
+            $charge ? $page->assertSee('name="charge_files[]"', false) : $page->assertDontSee('name="charge_files[]"', false);
+        }
+
+        $case = $this->reviewedCase('returned_to_police', 'further_investigation');
+        $this->submit($case, 'further_investigation', ['submission_notes' => ''])
+            ->assertSessionHasErrors(['submission_notes' => 'Write what the Police should do.']);
+    }
+
     public function test_case_reviews_page_shows_the_next_step(): void
     {
         $page = route('crime.CaseReview.index');
