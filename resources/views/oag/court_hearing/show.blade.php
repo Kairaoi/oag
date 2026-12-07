@@ -72,7 +72,7 @@
     <div class="hr-box">
         <div class="hr-label">Notes</div>
         <div class="hr-text">{{ $hearing->hearing_notes ?: 'None' }}</div>
-        @if ($hearing->has_verdict || $hearing->verdict)
+        @if ($hearing->holdsVerdict())
             <div class="hr-label mt-3">Verdict</div>
             <div>{{ $hearing->verdict ? ucfirst(str_replace('_', ' ', $hearing->verdict)) : '—' }}{{ $hearing->verdict_date ? ', ' . $hearing->verdict_date->format('j M Y') : '' }}</div>
             <div class="hr-label mt-3">Verdict details</div>

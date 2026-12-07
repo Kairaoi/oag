@@ -52,7 +52,7 @@ class CourtHearingEditTest extends TestCase
         $this->actingAs($lawyer)
             ->get(route('crime.court-hearings.edit', $hearing->id))
             ->assertOk()
-            ->assertSee('Edit Court Hearing')
+            ->assertSee('Edit court hearing')
             ->assertSee('Mention', false);
 
         $this->actingAs($lawyer)
@@ -63,7 +63,7 @@ class CourtHearingEditTest extends TestCase
                 'is_completed' => '1',
                 'has_verdict' => '0',
             ])
-            ->assertRedirect(route('crime.court-hearings.index'));
+            ->assertRedirect(route('crime.court-hearings.show', $hearing->id));
 
         $hearing->refresh();
         $this->assertSame('Trial', $hearing->hearing_type);

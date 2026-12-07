@@ -113,6 +113,12 @@ class CourtHearing extends Model
         return $this->case?->status === 'accepted' ? 'needed' : 'not_recorded';
     }
 
+    /** Whether a verdict or sentence was recorded on the hearing itself. */
+    public function holdsVerdict(): bool
+    {
+        return $this->has_verdict || $this->verdict || $this->verdict_date || $this->verdict_details || $this->sentencing_details;
+    }
+
     /** What happened can be recorded from the day of the hearing, once. */
     public function canRecordResult(User $user): bool
     {

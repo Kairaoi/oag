@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\OAG\Crime\CourtHearing;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Repositories\Oag\Crime\CourtHearingRepository;
-use App\Repositories\Oag\Crime\CriminalCaseRepository;
 use App\Support\CrimeAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -17,12 +16,10 @@ use Illuminate\Validation\ValidationException;
 class CourtHearingController extends Controller
 {
     protected $courtHearingRepository;
-    protected $criminalCaseRepository;
 
-    public function __construct(CourtHearingRepository $courtHearingRepository, CriminalCaseRepository $criminalCaseRepository)
+    public function __construct(CourtHearingRepository $courtHearingRepository)
     {
         $this->courtHearingRepository = $courtHearingRepository;
-        $this->criminalCaseRepository = $criminalCaseRepository;
     }
 
     /**
@@ -53,14 +50,26 @@ class CourtHearingController extends Controller
             'Only the assigned lawyer or the DPP can change court hearings.');
     }
 
-    /** Cases the user may record hearings for: all for the DPP, their own for a lawyer. */
-    private function selectableCases()
+    /**
+     * Cases the user may record hearings for: all for the DPP, their own for a
+     * lawyer. Closed ones are left out, except the case being worked on.
+     */
+    private function selectableCases($currentId)
     {
         $user = auth()->user();
 
-        return $user->hasAnyRole(['dpp', 'super_admin'])
-            ? $this->criminalCaseRepository->pluck()
-            : CriminalCase::where('lawyer_id', $user->id)->pluck('case_name', 'id');
+        return CriminalCase::where(fn ($q) => $q->where('status', '!=', 'closed')->orWhere('id', $currentId))
+            ->when(! $user->hasAnyRole(['dpp', 'super_admin']), fn ($q) => $q->where('lawyer_id', $user->id))
+            ->orderBy('case_name')->orderBy('id')->get(['id', 'case_name', 'case_file_number'])
+            ->mapWithKeys(fn ($c) => [$c->id => $c->case_name . ($c->case_file_number ? ' (' . $c->case_file_number . ')' : '')]);
+    }
+
+    /** A hearing still to come cannot be completed. */
+    private function assertNotCompletedEarly(array $data, bool $completed): void
+    {
+        if ($completed && \Carbon\Carbon::parse($data['hearing_date'])->toDateString() > now('Pacific/Tarawa')->toDateString()) {
+            throw ValidationException::withMessages(['hearing_date' => 'A completed hearing cannot have a date in the future. For a new date, add the next hearing instead.']);
+        }
     }
 
     /** Hearings still needing a result first, then the next ones, then past ones. */
@@ -77,11 +86,11 @@ class CourtHearingController extends Controller
         return view('oag.court_hearing.index', compact('filter', 'hearings'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         abort_unless(auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']), 403);
 
-        $cases = $this->selectableCases();
+        $cases = $this->selectableCases(old('case_id', $request->query('case_id')));
         return view('oag.court_hearing.create', compact('cases'));
     }
 
@@ -91,12 +100,18 @@ class CourtHearingController extends Controller
 
         $this->assertCanManage(CriminalCase::find($data['case_id']));
 
+        $this->assertNotCompletedEarly($data, (bool) ($data['is_completed'] ?? false));
+        // A PTC from a court notice is already in the list.
+        if (CourtHearing::where('case_id', $data['case_id'])->where('hearing_type', $data['hearing_type'])->whereDate('hearing_date', $data['hearing_date'])->exists()) {
+            throw ValidationException::withMessages(['hearing_date' => 'This case already has a hearing of this type on that date.']);
+        }
+
         $data['created_by'] = auth()->id();
         $data['updated_by'] = null;
         
-        $this->courtHearingRepository->create($data);
-        
-        return redirect()->route('crime.court-hearings.index')->with('success', 'Court hearing created successfully.');
+        $hearing = $this->courtHearingRepository->create($data);
+
+        return redirect()->route('crime.court-hearings.show', $hearing->id)->with('success', 'Hearing added.');
     }
 
     public function show($id)
@@ -143,7 +158,7 @@ class CourtHearingController extends Controller
         }
         $this->assertCanManage($hearing->case);
 
-        $cases = $this->selectableCases();
+        $cases = $this->selectableCases($hearing->case_id);
         return view('oag.court_hearing.edit', compact('hearing', 'cases'));
     }
 
@@ -163,11 +178,17 @@ class CourtHearingController extends Controller
             $this->assertCanManage(CriminalCase::find($data['case_id']));
         }
 
+        $this->assertNotCompletedEarly($data, (bool) ($data['is_completed'] ?? $hearing->is_completed));
+
         $data['updated_by'] = auth()->id();
         
+        // The form only sends the verdict of hearings that already hold one.
+        if (array_key_exists('verdict', $data)) {
+            $data['has_verdict'] = ! empty($data['verdict']);
+        }
         $this->courtHearingRepository->update($id, $data);
-        
-        return redirect()->route('crime.court-hearings.index')->with('success', 'Court hearing updated successfully.');
+
+        return redirect()->route('crime.court-hearings.show', $id)->with('success', 'Hearing updated.');
     }
 
     public function destroy($id)

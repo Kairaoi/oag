@@ -69,12 +69,36 @@ class CourtHearingTest extends TestCase
 
         $this->get(route('crime.court-hearings.show', $hearing->id))->assertOk()->assertSee('File witness list');
         $this->get(route('crime.court-hearings.edit', $hearing->id))->assertOk()->assertSee($data['hearing_date']);
-        $this->put(route('crime.court-hearings.update', $hearing->id), ['is_completed' => 1] + $data)
-            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->post(route('crime.court-hearings.store'), $data)->assertSessionHasErrors('hearing_date'); // the same one twice
+        $update = route('crime.court-hearings.update', $hearing->id);
+        $this->put($update, ['is_completed' => 1] + $data)->assertSessionHasErrors('hearing_date'); // still to come
+        $this->put($update, ['is_completed' => 1, 'hearing_date' => today('Pacific/Tarawa')->toDateString()] + $data)
+            ->assertSessionHasNoErrors()->assertRedirect(route('crime.court-hearings.show', $hearing->id));
         $this->assertTrue($hearing->refresh()->is_completed);
 
         $this->delete(route('crime.court-hearings.destroy', $hearing->id))->assertRedirect(route('crime.court-hearings.index'));
         $this->assertSoftDeleted($hearing);
+    }
+
+    public function test_the_form_offers_open_cases_and_keeps_an_old_verdict(): void
+    {
+        $create = fn (array $query = []) => $this->get(route('crime.court-hearings.create', $query))->assertOk();
+        $option = 'Republic vs Hearing (' . $this->case->case_file_number . ')';
+        $create()->assertSee($option)->assertDontSee('name="verdict"', false)->assertDontSee('name="is_completed"', false);
+        $this->case->update(['status' => 'closed']);
+        $create()->assertDontSee($option);
+        $create(['case_id' => $this->case->id])->assertSee($option);
+
+        $hearing = $this->hearing(['hearing_date' => today('Pacific/Tarawa')->subDay(), 'is_completed' => true, 'has_verdict' => true, 'verdict' => 'guilty', 'sentencing_details' => 'Two years']);
+        $update = fn (array $data) => $this->put(route('crime.court-hearings.update', $hearing->id), $data + [
+            'case_id' => $this->case->id, 'hearing_type' => 'PTC', 'hearing_date' => $hearing->hearing_date->toDateString(),
+        ])->assertSessionHasNoErrors();
+        $this->get(route('crime.court-hearings.edit', $hearing->id))->assertOk()->assertSee($option)->assertSee('name="verdict"', false)->assertSee('Two years');
+        $update([]);
+        $this->assertSame(['guilty', true], [$hearing->fresh()->verdict, $hearing->fresh()->is_completed]);
+        $update(['verdict' => '', 'sentencing_details' => '', 'is_completed' => '0']);
+        $this->assertFalse($hearing->fresh()->holdsVerdict());
+        $this->assertFalse($hearing->fresh()->is_completed);
     }
 
     public function test_type_must_be_in_the_list_but_old_wording_survives_an_edit(): void
