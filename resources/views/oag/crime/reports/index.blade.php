@@ -1,79 +1,31 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container mt-5">
-    <div class="row justify-content-center">
-       
-            <div class="card shadow-sm border-0 rounded-4">
-                <div class="card-header bg-primary text-white py-3">
-                    <h2 class="mb-0 fw-bold">Available Reports</h2>
-                </div>
-                <div class="card-body p-4">
-                    <p class="text-muted mb-4">Please select a report from the dropdown menu below to view detailed information.</p>
-                    
-                    <div class="form-group">
-                        <label for="reportDropdown" class="form-label fw-bold mb-2">Select Report</label>
-                        <select id="reportDropdown" class="form-select form-select-lg mb-3">
-                            <option value="">-- Select a Report --</option>
-                            @foreach($reports as $report)
-                                <option value="{{ route('crime.reports.show', $report->id) }}">{{ $report->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
-                        <a href="" class="btn btn-outline-secondary">
-                            <i class="fas fa-arrow-left me-2"></i> Back to Dashboard
-                        </a>
-                        <button type="button" id="viewReportBtn" class="btn btn-primary">
-                            <i class="fas fa-file-alt me-2"></i> View Report
-                        </button>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Recently Viewed Reports (Optional) -->
-            <div class="mt-4">
-                <h4 class="mb-3">Recently Viewed Reports</h4>
-                <div class="list-group">
-                    <!-- This would typically be populated from your backend -->
-                    <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-                        Monthly Case Summary
-                        <span class="badge bg-primary rounded-pill">2 days ago</span>
-                    </a>
-                    <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-                        Prosecution Success Rate
-                        <span class="badge bg-primary rounded-pill">5 days ago</span>
-                    </a>
-                </div>
-            </div>
-        
-    </div>
-</div>
+@include('partials.crime-page-theme')
+@include('oag.crime.reports._styles')
+<div class="container mt-4 mb-5">
+    <nav aria-label="breadcrumb">{{ Breadcrumbs::render() }}</nav>
 
-@push('scripts')
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const reportDropdown = document.getElementById('reportDropdown');
-        const viewReportBtn = document.getElementById('viewReportBtn');
-        
-        // Dropdown change navigation
-        reportDropdown.addEventListener('change', function() {
-            if (this.value) {
-                window.location.href = this.value;
-            }
-        });
-        
-        // Button click handler (alternative to dropdown change)
-        viewReportBtn.addEventListener('click', function() {
-            const selectedValue = reportDropdown.value;
-            if (selectedValue) {
-                window.location.href = selectedValue;
-            } else {
-                alert('Please select a report first');
-            }
-        });
-    });
-</script>
-@endpush
+    <h1 class="page-heading h2 mb-2">Criminal Case Reports</h1>
+    <p class="text-muted mb-4">
+        Choose a report, then narrow it by date, island or lawyer. Each one can be printed or opened in Excel.
+        @if ($ownOnly) Your reports cover your own cases and those not yet allocated. @endif
+    </p>
+
+    @include('oag.crime.reports._stats', ['stats' => $headline])
+
+    @foreach ($groups as $group => $reports)
+        <h2 class="h5 mt-4 mb-3">{{ $group }}</h2>
+        <div class="row g-3">
+            @foreach ($reports as $key => [$title, $description, $icon])
+                <div class="col-md-6 col-lg-4">
+                    <a class="rp-card" href="{{ route('crime.reports.show', $key) }}">
+                        <i class="fas {{ $icon }}" aria-hidden="true"></i>
+                        <span><strong>{{ $title }}</strong><br><span class="small text-muted">{{ $description }}</span></span>
+                    </a>
+                </div>
+            @endforeach
+        </div>
+    @endforeach
+</div>
 @endsection
