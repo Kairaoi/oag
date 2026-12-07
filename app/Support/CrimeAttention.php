@@ -53,6 +53,7 @@ class CrimeAttention
             $add('Returned for revision (DPP or AG comments)', $mine->where('case_status', 'Returned for Revision')->count(), $stageUrl('review'), 'fa-undo');
             $add('Dispatched cases to file in court', $mine->where('case_status', 'Dispatched')->count(), $stageUrl('registry'), 'fa-gavel');
 
+            $add('Court hearings — record what happened', \App\Models\OAG\Crime\CourtHearing::resultNeeded()->whereIn('case_id', $mine->pluck('id'))->count(), route('crime.court-hearings.index', ['filter' => 'needed']), 'fa-calendar-check');
             $add('Appeals by the accused allocated to you', $mine->where('case_status', 'Appeal Allocated')->count(), route('crime.appeal.index'), 'fa-balance-scale');
             // Procedure 16(2): the AG advised an appeal and the DPP passed the file on.
             $add('Appeals advised by the AG — lodge the appeal', $mine->filter(fn ($r) => $r->confirmed_grounds_count > 0 && $r->appeal_count == 0)->count(), route('crime.criminalCase.index'), 'fa-balance-scale');

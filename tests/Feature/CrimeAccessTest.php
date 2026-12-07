@@ -122,7 +122,7 @@ class CrimeAccessTest extends TestCase
 
     public function test_lists_leave_out_other_lawyers_cases(): void
     {
-        $lists = ['criminalCase.datatables', 'boards.index', 'accused.datatables', 'victim.datatables', 'court-hearings.datatables',
+        $lists = ['criminalCase.datatables', 'boards.index', 'accused.datatables', 'victim.datatables', 'court-hearings.index',
             'court-cases.datatables', 'registry-dispatches.datatables', 'court-notices.datatables', 'appeal.datatables',
             'courtOfAppeal.index', 'courtOfAppeal.create', 'appeal.create', 'ag-reviews.datatables', 'police-returns.index', 'appeal-notices.index'];
         $seen = fn (User $user, string $list) => (bool) preg_match('/Secret/', $this->actingAs($user)->get(route("crime.$list"))->assertOk()->getContent());

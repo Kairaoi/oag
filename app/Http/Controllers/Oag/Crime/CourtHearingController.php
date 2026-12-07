@@ -7,10 +7,12 @@ use App\Models\OAG\Crime\CourtHearing;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Repositories\Oag\Crime\CourtHearingRepository;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
+use App\Support\CrimeAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use DataTables;
+use Illuminate\Validation\ValidationException;
 
 class CourtHearingController extends Controller
 {
@@ -61,23 +63,18 @@ class CourtHearingController extends Controller
             : CriminalCase::where('lawyer_id', $user->id)->pluck('case_name', 'id');
     }
 
-    public function getDataTables(Request $request)
-    {
-        $search = $request->input('search.value', '');
-        $query = $this->courtHearingRepository->getForDataTable($search, '', 'asc', false, (string) $request->input('filter', ''));
-        $user = $request->user();
-
-        return DataTables::of($query)
-            ->addColumn('can_manage', fn ($row) => CourtHearing::canBeManagedBy($user, data_get($row, 'case_lawyer_id')))
-            ->make(true);
-    }
-
+    /** Hearings still needing a result first, then the next ones, then past ones. */
     public function index(Request $request)
     {
         // ?filter=upcoming_ptc opens the list already filtered.
-        $filter = in_array($request->query('filter'), ['upcoming', 'upcoming_ptc', 'ptc'], true) ? $request->query('filter') : '';
+        $filter = in_array($request->query('filter'), ['needed', 'upcoming', 'upcoming_ptc', 'ptc'], true) ? $request->query('filter') : '';
 
-        return view('oag.court_hearing.index', compact('filter'));
+        $groups = CrimeAccess::limit(CourtHearing::with('case.lawyer'), 'court_hearings.case_id')
+            ->orderBy('hearing_date')->orderBy('id')->get()
+            ->groupBy(fn ($h) => in_array($h->state(), ['needed', 'upcoming'], true) ? $h->state() : 'past');
+        $hearings = collect($groups->get('needed'))->concat($groups->get('upcoming', []))->concat(collect($groups->get('past'))->reverse());
+
+        return view('oag.court_hearing.index', compact('filter', 'hearings'));
     }
 
     public function create()
@@ -109,6 +106,33 @@ class CourtHearingController extends Controller
             return response()->json(['message' => 'Court hearing not found'], Response::HTTP_NOT_FOUND);
         }
         return view('oag.court_hearing.show', compact('hearing'));
+    }
+
+    /** The lawyer (or DPP) says what happened, which completes the hearing. */
+    public function recordResult(Request $request, $id)
+    {
+        $data = $request->validate(['result' => 'required|string|max:5000'], ['result.required' => 'Write what happened at the hearing.']);
+
+        $hearing = DB::transaction(function () use ($id, $data) {
+            $hearing = CourtHearing::lockForUpdate()->findOrFail($id);
+            $this->assertCanManage($hearing->case);
+            if (! $hearing->canRecordResult(auth()->user())) {
+                throw ValidationException::withMessages(['result' => $hearing->is_completed
+                    ? 'This hearing is already completed. Use Edit to change its notes.'
+                    : 'This hearing has not taken place yet.']);
+            }
+            // Added below the notes, which may hold the court's own notice.
+            $hearing->update([
+                'hearing_notes' => ltrim($hearing->hearing_notes . "\n\nWhat happened (recorded " . now('Pacific/Tarawa')->format('j M Y') . "):\n" . $data['result']),
+                'is_completed' => true,
+                'updated_by' => auth()->id(),
+            ]);
+
+            return $hearing;
+        });
+
+        return redirect()->route('crime.court-hearings.show', $hearing->id)
+            ->with('success', 'Saved. If the court gave another date, add the next hearing now.');
     }
 
     public function edit($id)

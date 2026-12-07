@@ -85,6 +85,42 @@ class CourtHearing extends Model
             ->where('court_hearings.is_completed', false);
     }
 
+    /** Hearings whose day has passed on an active case, with nothing recorded about what happened. */
+    public function scopeResultNeeded($query)
+    {
+        return $query->whereDate('court_hearings.hearing_date', '<', today('Pacific/Tarawa'))
+            ->where('court_hearings.is_completed', false)
+            ->whereHas('case', fn ($q) => $q->where('status', 'accepted'));
+    }
+
+    /** Where a hearing stands => label shown to users. */
+    public const STATES = [
+        'needed' => 'Result needed',
+        'upcoming' => 'Upcoming',
+        'completed' => 'Completed',
+        'not_recorded' => 'Not recorded', // passed, on a case that is no longer active
+    ];
+
+    public function state(): string
+    {
+        if ($this->is_completed) {
+            return 'completed';
+        }
+        if ($this->hearing_date->toDateString() >= now('Pacific/Tarawa')->toDateString()) {
+            return 'upcoming';
+        }
+
+        return $this->case?->status === 'accepted' ? 'needed' : 'not_recorded';
+    }
+
+    /** What happened can be recorded from the day of the hearing, once. */
+    public function canRecordResult(User $user): bool
+    {
+        return ! $this->is_completed
+            && $this->hearing_date->toDateString() <= now('Pacific/Tarawa')->toDateString()
+            && self::canBeManagedBy($user, $this->case?->lawyer_id);
+    }
+
     public static $rules = [
         'case_id' => 'required|exists:cases,id',
         'hearing_date' => 'required|date',

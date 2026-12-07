@@ -9,10 +9,11 @@
 <script src="https://cdn.datatables.net/buttons/1.7.1/js/buttons.html5.min.js"></script>
 <script>
 $(function () {
-    let filter = '';
+    // The button marked active when the page opens is applied straight away.
+    let filter = $('.rv-filters button.active').attr('data-filter') || '';
     $.fn.dataTable.ext.search.push(function (settings, data, index) {
         const row = settings.aoData[index].nTr;
-        return !filter || (filter === 'todo' ? row.classList.contains('todo') : row.dataset.filter === filter);
+        return !filter || (filter === 'todo' ? row.classList.contains('todo') : (row.dataset.filter || '').split(' ').includes(filter));
     });
 
     const exportOptions = { columns: ':not(:last-child)' };

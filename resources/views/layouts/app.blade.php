@@ -7,7 +7,7 @@
     <!-- CSRF Token -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'Laravel') }}</title>
+    <title>Case Management System · Office of the Attorney General</title>
 
     <!-- Fonts & icons -->
     <link rel="dns-prefetch" href="//fonts.bunny.net">

@@ -216,7 +216,7 @@
                                 <span class="badge {{ $hearing->hearing_type === \App\Models\OAG\Crime\CourtHearing::TYPE_PTC ? 'bg-primary' : 'bg-light text-dark border' }} ms-2">{{ $hearing->typeLabel() }}</span>
                             </span>
                             <span class="text-muted small text-end">
-                                {{ $hearing->is_completed ? 'Completed' : ($hearing->hearing_date->toDateString() < now('Pacific/Tarawa')->toDateString() ? 'Date passed, not marked completed' : 'Upcoming') }}
+                                {{ \App\Models\OAG\Crime\CourtHearing::STATES[$hearing->state()] }}
                                 @if ($canSeeRecords)
                                     &middot; <a href="{{ route('crime.court-hearings.show', $hearing->id) }}">View</a>
                                 @endif

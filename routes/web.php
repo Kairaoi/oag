@@ -149,7 +149,7 @@ Route::get('criminalCase/{id}/reallocate', [CriminalCaseController::class, 'show
 
 
 // Court Hearings Routes
-Route::match(['get', 'post'], 'court-hearings/datatables', [CourtHearingController::class, 'getDataTables'])->name('court-hearings.datatables');
+Route::post('court-hearings/{court_hearing}/result', [CourtHearingController::class, 'recordResult'])->name('court-hearings.result');
 Route::resource('court-hearings', CourtHearingController::class);
 
 // Court Case DataTables route

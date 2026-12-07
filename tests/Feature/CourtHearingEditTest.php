@@ -101,7 +101,7 @@ class CourtHearingEditTest extends TestCase
         $this->actingAs($lawyer)
             ->get(route('crime.court-hearings.show', $hearing->id))
             ->assertOk()
-            ->assertSee('Court Hearing Details')
+            ->assertSee('Court hearing')
             ->assertSee('Mention', false)
             ->assertDontSee('Island Details');
     }
