@@ -209,9 +209,6 @@ Route::resource('court-notices', CourtNoticeController::class)->only(['index', '
 Route::get('courtOfAppeal/create/{caseId?}', [\App\Http\Controllers\Oag\Crime\CourtOfAppealController::class, 'create'])
     ->name('courtOfAppeal.create');
 
-Route::match(['get', 'post'], 'courtOfAppeal/datatables', [\App\Http\Controllers\Oag\Crime\CourtOfAppealController::class, 'getDataTables'])
-    ->name('courtOfAppeal.datatables');
-
 Route::resource('courtOfAppeal', \App\Http\Controllers\Oag\Crime\CourtOfAppealController::class)->except(['create']);
 
 // Grounds for appeal (procedure 16): advised by the AG on a lost case

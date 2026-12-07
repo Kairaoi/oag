@@ -1,64 +1,77 @@
 @extends('layouts.app')
 
-@section('content')
-@include('partials.crime-page-theme')
+{{-- Cases taken to the Court of Appeal, those still awaiting judgment first. --}}
+@php
+    use App\Models\OAG\Crime\CourtOfAppeal;
+    $user = auth()->user();
+    $fmt = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : '—';
+    $labels = ['waiting' => 'Awaiting judgment'] + CourtOfAppeal::OUTCOMES;
+    $badges = ['waiting' => 'bg-warning text-dark', 'win' => 'bg-success', 'lose' => 'bg-danger'];
+    $stateOf = fn ($appeal) => $appeal->judgment_delivered_date ? ($appeal->court_outcome ?: 'decided') : 'waiting';
+    $counts = $appeals->countBy($stateOf);
+@endphp
 
-<div class="container mt-5">
-    <!-- Breadcrumbs -->
+@push('styles')
+@include('oag.crime._list_styles')
+@endpush
+
+@section('content')
+<div class="container my-4">
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ url('/') }}">Home</a></li>
+            <li class="breadcrumb-item"><a href="{{ route('crime.boards.index') }}">Crime Management</a></li>
             <li class="breadcrumb-item active" aria-current="page">Court of Appeal</li>
         </ol>
     </nav>
 
-    <!-- Heading -->
-    <h2 class="page-heading mb-4">
-        Court of Appeal Cases
-    </h2>
+    <h1 class="h3 mb-1" style="color:#0a2463;">Court of Appeal</h1>
+    <div class="text-muted mb-3">Cases taken to the Court of Appeal, and their results. Won and lost are from the OAG's side.</div>
 
-    <!-- DataTable -->
-    <div class="table-responsive shadow-lg rounded-3 overflow-hidden page-card">
-        <table class="table table-striped table-hover" id="court-appeal-table">
-            <thead class="thead-dark">
+    <div class="rv-filters mb-3">
+        <button type="button" class="active" data-filter="">All<span class="count">{{ $appeals->count() }}</span></button>
+        @foreach ($labels as $key => $label)
+            <button type="button" data-filter="{{ $key }}">{{ $label }}<span class="count">{{ $counts->get($key, 0) }}</span></button>
+        @endforeach
+    </div>
+
+    <div class="rv-card table-responsive">
+        <table class="table rv-table mb-0">
+            <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Appeal Case No.</th>
-                    <th>Filing Date</th>
-                    <th>Filing Source</th>
-                    <th>Judgment Date</th>
-                    <th>Outcome</th>
-                    <th>Principle Established</th>
-                    <th>Actions</th>
+                    <th>Case</th>
+                    <th>Appeal no.</th>
+                    <th>Who appealed</th>
+                    <th>Filed</th>
+                    <th>Judgment</th>
+                    <th>Result</th>
+                    <th>Principle established</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
-                @foreach($appeals as $appeal)
-                    <tr>
-                        <td>{{ $appeal->id }}</td>
-                        <td>{{ $appeal->appeal_case_number }}</td>
-                        <td>{{ \Carbon\Carbon::parse($appeal->appeal_filing_date)->format('d M Y') }}</td>
-                        <td>{{ ucfirst($appeal->filing_date_source) }}</td>
-                        <td>{{ \Carbon\Carbon::parse($appeal->judgment_delivered_date)->format('d M Y') }}</td>
+                @foreach ($appeals as $appeal)
+                    @php($state = $stateOf($appeal))
+                    <tr data-filter="{{ $state }}">
                         <td>
-                            <span class="status-badge status-{{ strtolower($appeal->court_outcome) }}">
-                                {{ ucfirst($appeal->court_outcome) }}
-                            </span>
+                            <a class="rv-name" href="{{ route('crime.courtOfAppeal.show', $appeal->id) }}">{{ $appeal->case->case_name ?? 'Unknown case' }}</a>
+                            <div class="small text-muted">{{ $appeal->case?->case_file_number }}</div>
                         </td>
-                        <td>{{ $appeal->decision_principle_established }}</td>
-                        <td>
-                            <div class="dropdown">
-                                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton{{ $appeal->id }}" data-bs-toggle="dropdown" aria-expanded="false">
-                                    Actions
-                                </button>
-                                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton{{ $appeal->id }}">
-                                    <li><a class="dropdown-item" href="{{ route('crime.courtOfAppeal.edit', $appeal->id) }}">Edit</a></li>
-                                    <li><a class="dropdown-item" href="{{ route('crime.courtOfAppeal.show', $appeal->id) }}">Show</a></li>
-                                    <li>
-                                        <a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); deleteCourtOfAppeal({{ $appeal->id }});">Delete</a>
-                                    </li>
-                                </ul>
-                            </div>
+                        <td>{{ $appeal->appeal_case_number ?: '—' }}</td>
+                        <td>{{ $appeal->partyLabel() ?? '—' }}</td>
+                        <td class="text-nowrap" data-order="{{ $appeal->appeal_filing_date }}">{{ $fmt($appeal->appeal_filing_date) }}</td>
+                        <td class="text-nowrap" data-order="{{ $appeal->judgment_delivered_date }}">{{ $fmt($appeal->judgment_delivered_date) }}</td>
+                        <td><span class="badge {{ $badges[$state] ?? 'bg-secondary' }}">{{ $labels[$state] ?? 'Result not recorded' }}</span></td>
+                        <td class="rv-why">{{ Str::limit($appeal->decision_principle_established, 120) ?: '—' }}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ route('crime.courtOfAppeal.show', $appeal->id) }}" class="btn btn-sm btn-outline-primary">View</a>
+                            @if ($appeal->canBeEditedBy($user))
+                                <a href="{{ route('crime.courtOfAppeal.edit', $appeal->id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            @endif
+                            @if ($appeal->canBeDeletedBy($user))
+                                <button type="button" class="btn btn-sm btn-light border text-danger delete-appeal" title="Delete" aria-label="Delete"
+                                        data-url="{{ route('crime.courtOfAppeal.destroy', $appeal->id) }}"><i class="fas fa-trash"></i></button>
+                            @endif
                         </td>
                     </tr>
                 @endforeach
@@ -66,33 +79,16 @@
         </table>
     </div>
 </div>
-
 @endsection
 
 @push('scripts')
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.datatables.net/1.10.25/js/jquery.dataTables.min.js"></script>
+@include('oag.crime._list_script', ['title' => 'Court of Appeal', 'search' => 'Search appeals', 'empty' => 'No cases have gone to the Court of Appeal.'])
 <script>
-    $(document).ready(function() {
-        $('#court-appeal-table').DataTable();
-    });
-
-    function deleteCourtOfAppeal(id) {
-        if (!confirm('Delete this record?')) {
-            return;
-        }
-
-        $.ajax({
-            url: '{{ route('crime.courtOfAppeal.destroy', ':id') }}'.replace(':id', id),
-            method: 'POST',
-            data: { _method: 'DELETE', _token: '{{ csrf_token() }}' },
-            success: function () {
-                location.reload();
-            },
-            error: function () {
-                alert('Failed to delete the record.');
-            }
-        });
-    }
+$('.rv-table').on('click', '.delete-appeal', function () {
+    if (!confirm('Delete this Court of Appeal record?')) return;
+    $.ajax({ url: this.dataset.url, method: 'POST', data: { _method: 'DELETE', _token: '{{ csrf_token() }}' } })
+        .done(() => window.location.reload())
+        .fail(() => alert('Could not delete this record.'));
+});
 </script>
 @endpush

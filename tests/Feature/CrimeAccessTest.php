@@ -146,4 +146,18 @@ class CrimeAccessTest extends TestCase
             }
         }
     }
+
+    public function test_court_of_appeal_list_leaves_the_judgment_date_blank_until_there_is_one(): void
+    {
+        $list = fn (User $user) => $this->actingAs($user)->get(route('crime.courtOfAppeal.index'))->assertOk();
+        $edit = route('crime.courtOfAppeal.edit', $this->ids['courtOfAppeal']);
+        DB::table('court_of_appeals')->update(['appeal_filing_date' => '2026-03-02']);
+
+        $list($this->lawyer)->assertSee($edit, false)->assertDontSee('title="Delete"', false)
+            ->assertSeeInOrder(['2 Mar 2026', 'data-order="">—</td>', 'Awaiting judgment</span>'], false);
+        $list($this->registrar)->assertDontSee($edit, false);
+
+        DB::table('court_of_appeals')->update(['judgment_delivered_date' => '2026-05-04', 'court_outcome' => 'win']);
+        $list(User::factory()->create()->assignRole('dpp'))->assertSee('title="Delete"', false)->assertSeeInOrder(['4 May 2026', 'Won</span>'], false);
+    }
 }
