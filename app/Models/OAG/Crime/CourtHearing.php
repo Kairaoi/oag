@@ -28,6 +28,7 @@ class CourtHearing extends Model
         'verdict_details',
         'verdict_date',
         'sentencing_details',
+        'reminded_lawyer_id',
         'created_by',
         'updated_by',
     ];
@@ -39,6 +40,16 @@ class CourtHearing extends Model
         'is_completed' => 'boolean',
         'has_verdict' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        // A new date needs a new reminder.
+        static::updating(function (self $hearing) {
+            if ($hearing->isDirty('hearing_date')) {
+                $hearing->reminded_lawyer_id = null;
+            }
+        });
+    }
 
     public const TYPE_PTC = 'PTC';
 

@@ -12,7 +12,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Needs the server's cron to run `php artisan schedule:run` every minute.
+        $schedule->command('hearings:remind-ptc')->dailyAt('07:00')->timezone('Pacific/Tarawa');
     }
 
     /**

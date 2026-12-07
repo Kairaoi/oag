@@ -102,6 +102,7 @@ class RegistryPigeonHoleTest extends TestCase
             ->post(route('crime.court-notices.store'), [
                 'case_id' => $this->case->id,
                 'notice_type' => 'PTC',
+                'hearing_date' => '2026-09-12',
                 'notice_details' => 'PTC set for 12 September 2026, 9:00am.',
                 'received_at' => now()->toDateTimeString(),
             ])

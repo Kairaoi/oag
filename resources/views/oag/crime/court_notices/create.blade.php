@@ -45,10 +45,20 @@
             @enderror
         </div>
 
+        <!-- PTC date: goes straight into the Upcoming PTC list -->
+        <div class="form-group" id="ptc-date-group">
+            <label for="hearing_date">PTC Date</label>
+            <input type="date" name="hearing_date" id="hearing_date" class="form-control @error('hearing_date') is-invalid @enderror" value="{{ old('hearing_date') }}">
+            @error('hearing_date')
+                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+            @enderror
+            <small class="text-muted">Added to Upcoming PTC automatically. The lawyer is reminded {{ \App\Console\Commands\SendPtcReminders::DAYS_BEFORE }} days before.</small>
+        </div>
+
         <!-- Notice Details -->
         <div class="form-group">
             <label for="notice_details">Details</label>
-            <textarea name="notice_details" id="notice_details" class="form-control @error('notice_details') is-invalid @enderror" rows="3" placeholder="e.g. PTC set for 12 September 2026, 9:00am">{{ old('notice_details') }}</textarea>
+            <textarea name="notice_details" id="notice_details" class="form-control @error('notice_details') is-invalid @enderror" rows="3" placeholder="e.g. 9:00am, High Court, Betio">{{ old('notice_details') }}</textarea>
             @error('notice_details')
                 <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
             @enderror
@@ -76,4 +86,18 @@
         </div>
     </form>
 </div>
+
+<script>
+    (function () {
+        const type = document.getElementById('notice_type');
+        const date = document.getElementById('hearing_date');
+        const sync = () => {
+            const ptc = type.value === 'PTC';
+            document.getElementById('ptc-date-group').style.display = ptc ? '' : 'none';
+            date.required = ptc;
+        };
+        type.addEventListener('change', sync);
+        sync();
+    })();
+</script>
 @endsection

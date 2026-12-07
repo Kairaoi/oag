@@ -20,6 +20,7 @@ class CourtNotice extends Model
         'case_id',
         'notice_type',
         'notice_details',
+        'hearing_date',
         'received_at',
         'received_by',
         'given_to_lawyer_at',
@@ -29,6 +30,7 @@ class CourtNotice extends Model
     ];
 
     protected $casts = [
+        'hearing_date' => 'date:Y-m-d',
         'received_at' => 'datetime',
         'given_to_lawyer_at' => 'datetime',
     ];

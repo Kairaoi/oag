@@ -37,7 +37,14 @@ class CourtNoticeStoreRequest extends FormRequest
             'case_id' => 'required|exists:cases,id',
             'notice_type' => 'required|string|max:255',
             'notice_details' => 'nullable|string',
+            // A PTC notice carries the date; it goes into the hearings list.
+            'hearing_date' => 'exclude_unless:notice_type,PTC|required|date',
             'received_at' => 'required|date',
         ];
+    }
+
+    public function attributes(): array
+    {
+        return ['hearing_date' => 'PTC date'];
     }
 }

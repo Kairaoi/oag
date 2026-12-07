@@ -94,6 +94,9 @@
                             <span class="text-warning">Not yet</span>
                         @endif
                     </div></div>
+                    @if ($notice->hearing_date)
+                        <div class="col-12"><div class="cn-label">PTC date</div><div class="cn-value fw-semibold">{{ $notice->hearing_date->format('l j M Y') }}</div></div>
+                    @endif
                     <div class="col-12">
                         <div class="cn-label mb-1">Details</div>
                         @if ($notice->notice_details)
@@ -105,8 +108,16 @@
                 </div>
             </div>
 
+            @if ($otherPtcs->isNotEmpty())
+                <div class="alert alert-warning mt-3 mb-0">
+                    This case also has a PTC on
+                    @foreach ($otherPtcs as $ptc)<a href="{{ route('crime.court-hearings.show', $ptc->id) }}">{{ $ptc->hearing_date->format('j M Y') }}</a>{{ $loop->last ? '.' : ', ' }}@endforeach
+                    If it was postponed, {{ $lawyer }} or the DPP should mark the old one completed.
+                </div>
+            @endif
+
             {{-- The notice is the paper; the hearing puts its date in the PTC / hearings list. --}}
-            @if ($case && \App\Models\OAG\Crime\CourtHearing::canBeManagedBy(auth()->user(), $case->lawyer_id))
+            @if (!$notice->hearing_date && $case && \App\Models\OAG\Crime\CourtHearing::canBeManagedBy(auth()->user(), $case->lawyer_id))
                 <a href="{{ route('crime.court-hearings.create', array_filter(['case_id' => $case->id, 'hearing_type' => $notice->notice_type === 'PTC' ? 'PTC' : null])) }}" class="btn btn-primary mt-3">
                     <i class="fas fa-calendar-plus me-1"></i> {{ $notice->notice_type === 'PTC' ? 'Add the PTC date' : 'Add the hearing date' }}
                 </a>
