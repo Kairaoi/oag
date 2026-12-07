@@ -21,6 +21,10 @@
         <div class="alert alert-danger">{{ $errors->first() }}</div>
     @endif
 
+    @if ($courtCase->lastDayToAppeal())
+        @include('oag.crime._appeal_deadline', ['deadline' => $courtCase->lastDayToAppeal(), 'lost' => true])
+    @endif
+
     <form method="POST" action="{{ route('crime.appeal-assessments.advise.store', $courtCase->id) }}" enctype="multipart/form-data" class="card">
         @csrf
         <div class="card-body">

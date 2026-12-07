@@ -33,6 +33,7 @@ trait ValidatesJudgment
     public function messages(): array
     {
         return [
+            'appeal_deadline.after_or_equal' => 'The last day to appeal cannot be before the judgment.',
             'verdict.required_with' => 'Choose the verdict as well, or leave the whole judgment blank until it is delivered.',
             'judgment_delivered_date.required_with' => 'Enter the date the judgment was delivered.',
             'judgment_delivered_date.before_or_equal' => 'The judgment date cannot be in the future.',

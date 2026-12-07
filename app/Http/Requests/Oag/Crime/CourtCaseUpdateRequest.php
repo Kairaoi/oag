@@ -22,6 +22,7 @@ class CourtCaseUpdateRequest extends FormRequest
     {
         return $this->judgmentRules('charge_file_dated') + [
             'case_id' => 'nullable',
+            'appeal_deadline' => 'nullable|date' . ($this->filled('judgment_delivered_date') ? '|after_or_equal:judgment_delivered_date' : ''),
             'charge_file_dated' => 'required|date',
             'high_court_case_number' => 'nullable|string|max:255',
             'magistrate_court_case_number' => 'nullable|string|max:255',

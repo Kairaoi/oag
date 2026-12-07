@@ -49,6 +49,9 @@
                     @if ($accused)<span><i class="fas fa-user"></i> {{ $accused }}</span>@endif
                 </div>
                 <div class="d-flex flex-wrap gap-2">
+                    @if ($order)
+                        <span class="badge bg-primary">New trial</span>
+                    @endif
                     @if ($courtCase->verdict)
                         <span class="badge {{ $verdictClass }}">Verdict: {{ $courtCase->verdictLabel() }}</span>
                     @else
@@ -75,6 +78,15 @@
             </div>
         </div>
     </div>
+
+    @if ($order)
+        <div class="alert alert-info">The court ordered this new trial on {{ $fmt($order->judgment_delivered_date) }}. When the judgment is delivered, add it here with Edit.</div>
+    @endif
+    @if ($courtCase->retrial_id)
+        <div class="alert alert-secondary">This judgment was replaced by a new trial. <a href="{{ route('crime.court-cases.show', $courtCase->retrial_id) }}">View the new trial</a></div>
+    @elseif ($showDeadline)
+        @include('oag.crime._appeal_deadline', ['deadline' => $courtCase->lastDayToAppeal(), 'lost' => in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true)])
+    @endif
 
     <div class="row g-3 mb-1">
         {{-- Filing --}}
@@ -174,6 +186,8 @@
                 <a href="{{ route('crime.appeal-assessments.show', $appealAssessment->id) }}" class="btn btn-primary">View assessment</a>
             @elseif (! $courtCase->judgment_delivered_date)
                 <p class="text-muted mb-0">Once the judgment is delivered, the AG can advise an appeal if the case was lost.</p>
+            @elseif ($courtCase->retrial_id)
+                <p class="text-muted mb-0">This judgment was replaced by a new trial.</p>
             @elseif (auth()->user()->can('DecideAppealGrounds:Case') && in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true))
                 {{-- Procedure 16(1): the AG advises the DPP to lodge an appeal on a lost case. --}}
                 <p class="text-muted">The case was lost. If there are grounds, advise the DPP to lodge an appeal; the DPP passes the file to the assigned lawyer.</p>

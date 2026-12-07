@@ -125,7 +125,8 @@ class CrimeReports
                 $j->setRelation('row', $row);
                 // An appeal is against the case's latest judgment.
                 $j->is_latest = (int) $row->latest_judged_court_case_id === (int) $j->id;
-                $j->trial_result = CourtCase::OUTCOME_FOR_VERDICT[$j->verdict] ?? null;
+                // A verdict replaced by a new trial counts as neither won nor lost.
+                $j->trial_result = $j->retrial_id ? null : CourtCase::OUTCOME_FOR_VERDICT[$j->verdict] ?? null;
                 $j->result = $j->is_latest ? $row->result : $j->trial_result;
             });
     }
@@ -186,10 +187,13 @@ class CrimeReports
     {
         $judgments = $this->judgments($f);
         $verdict = fn ($j) => CourtCase::VERDICTS[$j->verdict] ?? 'Not recorded';
-        $label = fn ($j) => $j->result !== $j->trial_result
-            ? ['win' => 'Won on appeal', 'lose' => 'Lost on appeal'][$j->result]
-            : (self::VERDICTS[$j->verdict] ?? 'Verdict not recorded');
+        $label = fn ($j) => match (true) {
+            (bool) $j->retrial_id => 'New trial ordered',
+            $j->result !== $j->trial_result => ['win' => 'Won on appeal', 'lose' => 'Lost on appeal'][$j->result],
+            default => self::VERDICTS[$j->verdict] ?? 'Verdict not recorded',
+        };
         $appeal = fn ($j) => match (true) {
+            (bool) $j->retrial_id => 'Decided',
             ! $j->is_latest => 'None',
             $j->row->open_appeal_notice_count > 0, $j->row->open_court_of_appeal_count > 0 => 'Waiting',
             $j->row->appeal_count + $j->row->court_of_appeal_count == 0 => 'None',
@@ -200,7 +204,7 @@ class CrimeReports
 
         return [
             'stats' => [['Judgments', $judgments->count()], ['Won', $won], ['Lost', $lost], ['Success rate', $this->successRate($won, $lost)]],
-            'note' => 'Success rate = won ÷ (won + lost). Withdrawn and other outcomes are not counted in it. ' . self::AFTER_APPEAL,
+            'note' => 'Success rate = won ÷ (won + lost). Withdrawn and other outcomes, and verdicts replaced by a new trial, are not counted in it. ' . self::AFTER_APPEAL,
             'chart' => ['Judgments by outcome', $this->tally($judgments, $label)],
             'columns' => ['date' => 'Judgment date', 'file' => 'File no.', 'case' => 'Case', 'court_no' => 'Court case no.', 'lawyer' => 'Lawyer', 'verdict' => 'Trial verdict', 'appeal' => 'Appeal', 'outcome' => 'Result now'],
             'rows' => $judgments->map(fn ($j) => [
@@ -238,7 +242,7 @@ class CrimeReports
             ->filter(fn ($a) => $this->within($a->appeal_filing_date, $f))
             ->sortByDesc(fn ($a) => $this->day($a->appeal_filing_date))->values();
         $label = fn ($a) => match (true) {
-            $a->result !== null => ['win' => 'Won', 'lose' => 'Lost'][$a->result] ?? ucfirst($a->result),
+            $a->result !== null => CourtOfAppeal::OUTCOMES[$a->result] ?? ucfirst($a->result),
             (bool) $a->judgment_delivered_date => 'Result not recorded',
             $a->appeal_status === 'appealed' => 'Taken to the Court of Appeal',
             default => 'Waiting',
@@ -247,7 +251,7 @@ class CrimeReports
         $lost = $appeals->where('result', 'lose')->count();
 
         return [
-            'stats' => [['Appeals', $appeals->count()], ['Won', $won], ['Lost', $lost], ['No result yet', $appeals->count() - $won - $lost]],
+            'stats' => [['Appeals', $appeals->count()], ['Won', $won], ['Lost', $lost], ['No result yet', $appeals->whereNull('result')->count()]],
             'note' => 'Won and lost are for the OAG: if the accused wins an appeal, it is counted as lost. A case that went to both courts is listed twice.',
             'chart' => ['Appeals by result', $this->tally($appeals, $label)],
             'columns' => ['filed' => 'Filed', 'file' => 'File no.', 'case' => 'Case', 'court' => 'Court', 'by' => 'Who appealed', 'lawyer' => 'Lawyer', 'judged' => 'Judgment date', 'result' => 'Result'],

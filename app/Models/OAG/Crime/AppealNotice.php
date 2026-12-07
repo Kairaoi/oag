@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class AppealNotice extends Model
 {
-    use SoftDeletes;
+    use Concerns\HasTrialRound, SoftDeletes;
 
     public const STATUS_WITH_AG = 'with_ag';
     public const STATUS_WITH_DPP = 'with_dpp';

@@ -145,6 +145,7 @@ class AppealAssessmentController extends Controller
     {
         abort_unless(auth()->user()->can('DecideAppealGrounds:Case'), 403);
         abort_unless($courtCase->case && $courtCase->case->status === 'accepted', 403, 'Only an active case can be appealed.');
+        abort_if((bool) $courtCase->retrial_id, 403, 'A new trial was ordered, so this judgment can no longer be appealed.');
         abort_unless($courtCase->judgment_delivered_date, 403, 'No judgment has been delivered on this court case yet.');
         abort_unless(in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true), 403, 'The AG advises appeals on lost cases (not guilty or dismissed).');
         abort_unless($courtCase->case->lawyer_id, 403, 'The case has no assigned lawyer to handle the appeal.');

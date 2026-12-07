@@ -156,7 +156,7 @@ trait AuthorizesCriminalCase
      */
     private function hasAgConfirmedGroundsForAppeal(int $caseId): bool
     {
-        return \App\Models\OAG\Crime\AppealAssessment::where('case_id', $caseId)
+        return \App\Models\OAG\Crime\AppealAssessment::currentRound()->where('case_id', $caseId)
             ->where('status', \App\Models\OAG\Crime\AppealAssessment::STATUS_CONFIRMED)
             ->where('has_grounds', true)
             ->exists();
@@ -169,12 +169,12 @@ trait AuthorizesCriminalCase
      */
     private function assertJudgmentDeliveredForAppeal(CriminalCase $case, bool $allowAppealJudgment = false): void
     {
-        $judged = \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id)
+        $judged = \App\Models\OAG\Crime\CourtCase::currentRound()->where('case_id', $case->id)
             ->whereNotNull('judgment_delivered_date')
             ->exists();
 
         if (! $judged && $allowAppealJudgment) {
-            $judged = \App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)
+            $judged = \App\Models\OAG\Crime\AppealDetail::currentRound()->where('case_id', $case->id)
                 ->whereNotNull('judgment_delivered_date')
                 ->exists();
         }
@@ -194,7 +194,7 @@ trait AuthorizesCriminalCase
      */
     private function assertCourtOfAppealCleared(CriminalCase $case): void
     {
-        $appealJudged = \App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)
+        $appealJudged = \App\Models\OAG\Crime\AppealDetail::currentRound()->where('case_id', $case->id)
             ->whereNotNull('judgment_delivered_date')->exists();
 
         abort_unless(
@@ -218,7 +218,7 @@ trait AuthorizesCriminalCase
             return ['Only an active (accepted) case can be closed.'];
         }
 
-        $courtCases = \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id);
+        $courtCases = \App\Models\OAG\Crime\CourtCase::currentRound()->where('case_id', $case->id);
 
         if (! (clone $courtCases)->whereNotNull('judgment_delivered_date')->exists()) {
             $blockers[] = 'No judgment has been delivered on a court case yet.';
@@ -226,15 +226,15 @@ trait AuthorizesCriminalCase
         if ((clone $courtCases)->whereNull('judgment_delivered_date')->exists()) {
             $blockers[] = 'A court case is still awaiting judgment.';
         }
-        if (\App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)
+        if (\App\Models\OAG\Crime\AppealDetail::currentRound()->where('case_id', $case->id)
             ->where('appeal_status', 'pending')->whereNull('judgment_delivered_date')->exists()) {
             $blockers[] = 'An appeal is still pending.';
         }
-        if (\App\Models\OAG\Crime\CourtOfAppeal::where('case_id', $case->id)
+        if (\App\Models\OAG\Crime\CourtOfAppeal::currentRound()->where('case_id', $case->id)
             ->whereNull('judgment_delivered_date')->exists()) {
             $blockers[] = 'A Court of Appeal matter is still awaiting judgment.';
         }
-        if (\App\Models\OAG\Crime\AppealAssessment::where('case_id', $case->id)
+        if (\App\Models\OAG\Crime\AppealAssessment::currentRound()->where('case_id', $case->id)
             ->whereIn('status', \App\Models\OAG\Crime\AppealAssessment::OPEN_STATUSES)->exists()) {
             $blockers[] = 'An appeal advised by the AG is still with the DPP.';
         }
@@ -251,13 +251,14 @@ trait AuthorizesCriminalCase
      */
     private function hasOpenAppealNotice(int $caseId): bool
     {
-        return \App\Models\OAG\Crime\AppealNotice::where('case_id', $caseId)
+        return \App\Models\OAG\Crime\AppealNotice::currentRound()->where('case_id', $caseId)
             ->where(function ($q) use ($caseId) {
                 $q->whereIn('status', [\App\Models\OAG\Crime\AppealNotice::STATUS_WITH_AG, \App\Models\OAG\Crime\AppealNotice::STATUS_WITH_DPP])
                     ->orWhere(fn ($q) => $q->where('status', \App\Models\OAG\Crime\AppealNotice::STATUS_ALLOCATED)
                         ->whereNotExists(fn ($d) => $d->from('appeal_details')
                             ->where('appeal_details.case_id', $caseId)
                             ->whereNull('appeal_details.deleted_at')
+                            ->whereNull('appeal_details.retrial_id')
                             ->where('appeal_details.filing_date_source', 'defendant')));
             })
             ->exists();
@@ -266,7 +267,7 @@ trait AuthorizesCriminalCase
     /** An allocated appeal by the accused, needed before a defence appeal is recorded. */
     private function hasAllocatedAppealNotice(int $caseId): bool
     {
-        return \App\Models\OAG\Crime\AppealNotice::where('case_id', $caseId)
+        return \App\Models\OAG\Crime\AppealNotice::currentRound()->where('case_id', $caseId)
             ->where('status', \App\Models\OAG\Crime\AppealNotice::STATUS_ALLOCATED)
             ->exists();
     }
@@ -282,7 +283,7 @@ trait AuthorizesCriminalCase
             return null;
         }
 
-        $latest = \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id)
+        $latest = \App\Models\OAG\Crime\CourtCase::currentRound()->where('case_id', $case->id)
             ->whereNotNull('judgment_delivered_date')
             ->orderByDesc('judgment_delivered_date')->orderByDesc('id')
             ->first();
@@ -292,8 +293,8 @@ trait AuthorizesCriminalCase
         }
 
         // The accused may have won on appeal since.
-        $appeal = \App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)->latest('id')->first();
-        $higher = \App\Models\OAG\Crime\CourtOfAppeal::where('case_id', $case->id)->whereNotNull('judgment_delivered_date')
+        $appeal = \App\Models\OAG\Crime\AppealDetail::currentRound()->where('case_id', $case->id)->latest('id')->first();
+        $higher = \App\Models\OAG\Crime\CourtOfAppeal::currentRound()->where('case_id', $case->id)->whereNotNull('judgment_delivered_date')
             ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
         $result = \App\Support\CaseResult::final((object) [
             'latest_verdict' => $latest->verdict,
@@ -306,6 +307,16 @@ trait AuthorizesCriminalCase
         ]);
 
         return $result === 'win' ? $latest : null;
+    }
+
+    /** The latest judgment when nobody has appealed it, to show its last day to appeal. */
+    private function judgmentStillAppealable(CriminalCase $case): ?\App\Models\OAG\Crime\CourtCase
+    {
+        $appealed = \App\Models\OAG\Crime\AppealDetail::currentRound()->where('case_id', $case->id)->exists()
+            || \App\Models\OAG\Crime\CourtOfAppeal::currentRound()->where('case_id', $case->id)->exists();
+
+        return $appealed ? null : \App\Models\OAG\Crime\CourtCase::currentRound()->where('case_id', $case->id)
+            ->whereNotNull('judgment_delivered_date')->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
     }
 
     private function groundsNotConfirmedMessage(): string

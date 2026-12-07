@@ -65,6 +65,18 @@ class CrimeAttention
             $add('Appeals by the accused to allocate or send to the DPP', \App\Models\OAG\Crime\AppealNotice::where('status', 'with_ag')->count(), route('crime.appeal-notices.index'), 'fa-file-import');
         }
 
+        // Lost cases whose last day to appeal is close: the AG advises, the DPP passes on, the lawyer lodges.
+        if ($user->hasRole('user') || $user->canAny(['Review:Case', 'DecideAgReview:Case'])) {
+            $all = $user->canAny(['Review:Case', 'DecideAgReview:Case']);
+            foreach ($rows->filter(fn ($r) => $r->appeal_deadline && $r->case_status === 'Judgment — Lost' && ($all || (int) $r->lawyer_id === (int) $user->id))->unique('id')->sortBy('appeal_deadline') as $r) {
+                $deadline = \Carbon\Carbon::parse($r->appeal_deadline);
+                $left = \App\Models\OAG\Crime\CourtCase::daysLeft($deadline);
+                if ($left >= 0 && $left <= \App\Console\Commands\SendAppealDeadlineReminders::DAYS_BEFORE) {
+                    $add('Last day to appeal is ' . $deadline->format('j M Y') . ': ' . $r->case_name, 1, route('crime.criminalCase.show', $r->id), 'fa-hourglass-end');
+                }
+            }
+        }
+
         if ($user->can('FileCourtCase:Case')) {
             $add('AG-approved cases to dispatch to the High Court Registry', $rows->where('case_status', 'AG Approved')->count(), $stageUrl('registry'), 'fa-paper-plane');
             $add('AG-approved files to return to the Police', $rows->where('case_status', 'Approved — Return to Police')->count(), $stageUrl('registry'), 'fa-undo-alt');

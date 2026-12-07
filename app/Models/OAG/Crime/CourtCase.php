@@ -9,7 +9,7 @@ use App\Models\User;
 
 class CourtCase extends Model
 {
-    use HasFactory, SoftDeletes;
+    use Concerns\HasTrialRound, HasFactory, SoftDeletes;
 
     /**
      * The table associated with the model.
@@ -61,6 +61,8 @@ class CourtCase extends Model
         'verdict',
         'decision_principle_established',
         'is_appealed',
+        'appeal_deadline',
+        'appeal_reminded_for',
         'judgment_copies_distributed_at',
         'judgment_copies_recorded_by',
         'returned_to_police_at',
@@ -79,6 +81,8 @@ class CourtCase extends Model
 
         'judgment_delivered_date' => 'date',
         'is_appealed' => 'boolean',
+        'appeal_deadline' => 'date',
+        'appeal_reminded_for' => 'date',
         'judgment_copies_distributed_at' => 'date',
         'returned_to_police_at' => 'datetime',
     ];
@@ -134,6 +138,29 @@ class CourtCase extends Model
         'not_guilty' => 'lose',
         'dismissed' => 'lose',
     ];
+
+    /** Last day to appeal: the date recorded for it, or the usual number of days. */
+    public static function appealDeadline($judgmentDate, $recorded = null): ?\Carbon\Carbon
+    {
+        if (! $judgmentDate) {
+            return null;
+        }
+
+        return $recorded ? \Carbon\Carbon::parse($recorded)->startOfDay()
+            : \Carbon\Carbon::parse($judgmentDate)->startOfDay()->addDays((int) config('crime.appeal_days', 30));
+    }
+
+    /** Null when there is nothing to appeal yet, or the charge was withdrawn. */
+    public function lastDayToAppeal(): ?\Carbon\Carbon
+    {
+        return $this->verdict === 'withdrawn' ? null : self::appealDeadline($this->judgment_delivered_date, $this->appeal_deadline);
+    }
+
+    /** Days from today in Tarawa to a deadline; negative once it has passed. */
+    public static function daysLeft(\Carbon\CarbonInterface $deadline): int
+    {
+        return (int) \Carbon\Carbon::parse(now('Pacific/Tarawa')->toDateString())->diffInDays(\Carbon\Carbon::parse($deadline->toDateString()), false);
+    }
 
     public function verdictLabel(): ?string
     {

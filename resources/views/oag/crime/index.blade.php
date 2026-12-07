@@ -239,6 +239,7 @@ $(document).ready(function () {
                         'Judgment — Won': 'bg-success',
                         'Judgment — Lost': 'bg-danger',
                         'Pending in Court': 'bg-primary',
+                        'New Trial': 'bg-primary',
                         'Appealed': 'bg-purple',
                         'Court of Appeal': 'bg-danger',
                         'Appeal Withdrawn': 'bg-secondary',
