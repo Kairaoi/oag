@@ -126,7 +126,7 @@ class AgReviewController extends Controller
         // without one must be completed there first.
         if (!$this->reviewRecommendation($caseReview)) {
             return redirect()->route('crime.CaseReview.edit', $caseReview->id)
-                ->with('error', 'Add your recommendation to the Case Review before submitting the file to the DPP.');
+                ->with('error', 'Check the finding and recommendation in the Case Review, and save it, before submitting the file to the DPP.');
         }
 
         $previous = $this->agReviewRepository->getLatestForCase($case->id);
@@ -148,7 +148,7 @@ class AgReviewController extends Controller
         // Taken from the lawyer's Case Review (validated there to fit the finding).
         $caseReview = $this->caseReviewRepository->getReviewsByCaseId($case->id)->first();
         $data['recommendation'] = $this->reviewRecommendation($caseReview);
-        abort_unless($data['recommendation'], 403, 'Add your recommendation to the Case Review before submitting the file to the DPP.');
+        abort_unless($data['recommendation'], 403, 'Check the finding and recommendation in the Case Review, and save it, before submitting the file to the DPP.');
         $data['status'] = AgReview::STATUS_PENDING_DPP;
         $data['ag_decision'] = 'pending';
         $data['submitted_by'] = auth()->id();
@@ -251,7 +251,7 @@ class AgReviewController extends Controller
         } elseif ($validated['action'] === 'forward') {
             $data['dpp_comments'] = $validated['dpp_comments'] ?? null;
             $data['status'] = AgReview::STATUS_PENDING_AG;
-            $data['forwarded_to_ag_at'] = now()->toDateString();
+            $data['forwarded_to_ag_at'] = now('Pacific/Tarawa')->toDateString();
             $message = 'File forwarded to the AG.';
         } else {
             $data['dpp_comments'] = $validated['dpp_comments'];

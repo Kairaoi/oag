@@ -316,13 +316,6 @@ private function determineCaseStatus($row): string
         return $row->closure_decision ? 'Closed — Insufficient Evidence' : 'Completed';
     }
 
-    if ($row->evidence_status === 'returned_to_police') {
-        // Sent back to Police for further action — reopened as 'accepted'
-        // rather than closed (see CaseReviewController), so without this
-        // check it would otherwise fall through to "Reviewed" below.
-        return 'Returned — Further Action Required';
-    }
-
     if ($row->status === 'accepted') {
         // Mirrors the "Case Review" checkmark in the workflow dropdown: once a
         // review has been submitted, the case has moved past plain "accepted"

@@ -39,6 +39,28 @@ class DppSubmission
         return [Rule::requiredIf($applies && self::needsRecommendation($evidenceStatus)), 'nullable', Rule::in($allowed)];
     }
 
+    /** What was chosen, or the finding's only recommendation when none was. */
+    public static function recommendationFor(?string $evidenceStatus, ?string $chosen): ?string
+    {
+        $allowed = AgReview::RECOMMENDATIONS_BY_EVIDENCE[$evidenceStatus] ?? [];
+
+        return $chosen ?: (count($allowed) === 1 ? $allowed[0] : null);
+    }
+
+    /**
+     * The finding to preselect when a saved review is edited. Older reviews
+     * could pair either finding with either recommendation; what the lawyer
+     * recommended decides which finding it is now.
+     */
+    public static function findingToEdit(?string $evidenceStatus, ?string $recommendation): ?string
+    {
+        return match ($recommendation) {
+            'further_investigation' => 'returned_to_police',
+            'closure' => 'insufficient_evidence',
+            default => $evidenceStatus,
+        };
+    }
+
     public const MESSAGES = [
         'recommendation.required' => 'Choose your recommendation for this finding.',
         'recommendation.in' => 'That recommendation does not match the evidence finding.',

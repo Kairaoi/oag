@@ -29,6 +29,13 @@ class CaseReviewStoreRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['recommendation' => \App\Support\DppSubmission::recommendationFor(
+            $this->input('evidence_status'), $this->input('recommendation')
+        )]);
+    }
+
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
@@ -59,7 +66,7 @@ class CaseReviewStoreRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'reason_for_closure_id.required_if' => 'Please select a reason for closing the case.',
+            'reason_for_closure_id.required_if' => 'Please select a reason.',
         ] + \App\Support\DppSubmission::MESSAGES;
     }
 

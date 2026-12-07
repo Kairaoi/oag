@@ -234,7 +234,7 @@ class ProsecutionProcedureTest extends TestCase
             'case_id' => $case->id, 'action_type' => 'review', 'evidence_status' => 'insufficient_evidence',
             'review_date' => now()->toDateString(), 'reason_for_closure_id' => DB::table('reasons_for_closure')->value('id'),
         ]);
-        $update([])->assertSessionHasErrors('recommendation');
+        $update(['recommendation' => 'further_investigation'])->assertSessionHasErrors('recommendation');
         $update(['recommendation' => 'prosecute'])->assertSessionHasErrors('recommendation');
         $update(['recommendation' => 'closure'])->assertSessionHasNoErrors();
         // Recording insufficient evidence doesn't close the case.
@@ -270,6 +270,42 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
         $this->actingAs($this->ag)->get(route('crime.police-returns.datatables'))->assertOk()->assertSee('Sgt. Teaote');
         $this->actingAs($this->ag)->get(route('crime.police-returns.show', $return->id))->assertOk()->assertSee('Closed - insufficient evidence');
+    }
+
+    /** Each finding has one meaning, and nothing reads as returned or closed before approval. */
+    public function test_each_finding_fills_in_its_recommendation_and_stays_reviewed(): void
+    {
+        foreach (['insufficient_evidence' => 'closure', 'returned_to_police' => 'further_investigation'] as $finding => $recommendation) {
+            $case = $this->reviewedCase($finding, $recommendation);
+            DB::table('case_reviews')->where('case_id', $case->id)->delete();
+            $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), [
+                'case_id' => $case->id, 'evidence_status' => $finding, 'review_date' => now()->toDateString(),
+                'reason_for_closure_id' => DB::table('reasons_for_closure')->value('id'),
+            ])->assertSessionHasNoErrors();
+
+            $this->assertSame($recommendation, DB::table('case_reviews')->where('case_id', $case->id)->value('recommendation'));
+            $this->assertSame('Reviewed', $this->label($case, $this->lawyer));
+            $this->get(route('crime.AgReview.create', $case->id))->assertOk();
+        }
+    }
+
+    /** An older review's recommendation is never flipped: it decides the finding shown when editing. */
+    public function test_older_mismatched_review_is_checked_before_submitting(): void
+    {
+        $case = $this->reviewedCase('insufficient_evidence', 'further_investigation');
+        $edit = route('crime.CaseReview.edit', DB::table('case_reviews')->where('case_id', $case->id)->value('id'));
+
+        $this->actingAs($this->lawyer)->get(route('crime.AgReview.create', $case->id))->assertRedirect($edit);
+        $this->get($edit)->assertOk()->assertSee('Check the finding and recommendation')
+            ->assertSee('<option value="returned_to_police" selected>More investigation needed</option>', false);
+    }
+
+    public function test_review_form_uses_tarawa_time(): void
+    {
+        $case = $this->reviewedCase('insufficient_evidence');
+        DB::table('case_reviews')->where('case_id', $case->id)->delete();
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-06 21:31', 'UTC'));
+        $this->actingAs($this->lawyer)->get(route('crime.CaseReview.create', $case->id))->assertOk()->assertSee('value="2026-12-07T09:31"', false);
     }
 
     public function test_magistrates_court_file_goes_back_to_police_to_prosecute(): void

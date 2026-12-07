@@ -149,12 +149,7 @@ $(document).ready(function() {
                         insufficient_evidence: 'status-insufficient',
                         returned_to_police: 'status-returned'
                     };
-                    const label = {
-                        pending_review: 'Pending Review',
-                        sufficient_evidence: 'Sufficient Evidence',
-                        insufficient_evidence: 'Insufficient Evidence',
-                        returned_to_police: 'Returned to Police'
-                    };
+                    const label = @json(\App\Models\OAG\Crime\CaseReview::FINDINGS);
                     return `<span class="status-badge ${statuses[data] || ''}">${label[data] || data}</span>`;
                 }
             },

@@ -115,8 +115,9 @@ class EndToEndWorkflowTest extends TestCase
         } else {
             $data['reason_for_closure_id'] = DB::table('reasons_for_closure')->value('id');
         }
-        // The recommendation is part of the review and must be given.
-        $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), $data)->assertSessionHasErrors('recommendation');
+        // The recommendation is part of the review and must fit the finding.
+        $wrong = $evidence === 'sufficient_evidence' ? 'closure' : 'prosecute';
+        $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), $data + ['recommendation' => $wrong])->assertSessionHasErrors('recommendation');
         $this->actingAs($this->lawyer)->post(route('crime.CaseReview.store'), $data + ['recommendation' => $recommendation])->assertSessionHasNoErrors();
         $this->assertSame($recommendation, DB::table('case_reviews')->where('case_id', $case->id)->value('recommendation'));
         $this->assertSame('accepted', $case->fresh()->status, 'a review never closes the case by itself');

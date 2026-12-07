@@ -246,7 +246,6 @@ $(document).ready(function () {
                         'Reviewed': 'bg-info',
                         'Allocated': 'bg-primary',
                         'Pending Allocation': 'bg-warning',
-                        'Returned — Further Action Required': 'bg-warning',
                         'Closed — Insufficient Evidence': 'bg-secondary',
                         'With DPP': 'bg-info',
                         'Submitted to AG': 'bg-info',

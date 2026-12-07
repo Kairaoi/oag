@@ -24,7 +24,7 @@
     ">
         <div>
             <h1>Case Closed</h1>
-            <p>This case was closed due to <strong>{{ ucwords(str_replace('_', ' ', $review->evidence_status)) }}</strong>.</p>
+            <p>This case was closed. Finding: <strong>{{ \App\Models\OAG\Crime\CaseReview::findingLabel($review->evidence_status) }}</strong>.</p>
         </div>
     </div>
 @endif
@@ -157,7 +157,7 @@
                 <table class="doc-table doc-table--kv">
                     <tr>
                         <th>Current Status of Evidence</th>
-                        <td>{{ ucfirst(str_replace('_', ' ', $review->evidence_status)) }}</td>
+                        <td>{{ \App\Models\OAG\Crime\CaseReview::findingLabel($review->evidence_status) }}</td>
                     </tr>
                 </table>
 

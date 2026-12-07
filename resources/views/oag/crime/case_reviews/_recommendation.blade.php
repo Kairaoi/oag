@@ -37,16 +37,18 @@
             return select ? select.value : '';
         };
         const sync = () => {
-            let any = false;
+            const fitting = [];
             box.querySelectorAll('.recommendation-option').forEach(opt => {
                 const fits = opt.dataset.evidence.split(' ').includes(finding());
                 opt.style.display = fits ? '' : 'none';
                 const input = opt.querySelector('input');
                 input.disabled = !fits;
                 if (!fits) input.checked = false;
-                any = any || fits;
+                if (fits) fitting.push(input);
             });
-            box.style.display = any ? '' : 'none';
+            // Only one recommendation fits this finding: fill it in.
+            if (fitting.length === 1) fitting[0].checked = true;
+            box.style.display = fitting.length ? '' : 'none';
         };
         inputs.forEach(el => el.addEventListener('change', sync));
         sync();

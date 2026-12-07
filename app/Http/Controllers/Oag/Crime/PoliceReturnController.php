@@ -71,7 +71,7 @@ class PoliceReturnController extends Controller
 
         $validated = $request->validate([
             'case_id' => 'required|exists:cases,id',
-            'date_returned' => 'required|date|before_or_equal:today',
+            'date_returned' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
             'received_by' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:5000',
         ]);

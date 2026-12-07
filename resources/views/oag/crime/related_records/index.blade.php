@@ -119,7 +119,7 @@
         @forelse ($caseReviews as $review)
             <div class="rr-item">
                 <div><div class="rr-label">Reviewed</div><div class="rr-value">{{ $date($review->review_date) ?? '—' }}</div></div>
-                <div><div class="rr-label">Evidence</div><div class="rr-value">{{ $words($review->evidence_status) ?? '—' }}</div></div>
+                <div><div class="rr-label">Evidence</div><div class="rr-value">{{ $review->evidence_status ? \App\Models\OAG\Crime\CaseReview::findingLabel($review->evidence_status) : '—' }}</div></div>
                 <div><div class="rr-label">Reviewed by</div><div class="rr-value">{{ $review->created_by_name ?: '—' }}</div></div>
                 <div><div class="rr-label">Offences</div><div class="rr-value">{{ $review->offence_names ?: '—' }}</div></div>
                 @if ($review->date_file_closed)

@@ -14,6 +14,10 @@
     
     <h1 class="page-heading mb-4">Edit Case Review</h1>
 
+    @if (session('error'))
+        <div class="alert alert-warning">{{ session('error') }}</div>
+    @endif
+
     @if($errors->any())
         <div class="alert alert-danger">
             <ul class="mb-0">
@@ -58,10 +62,10 @@
         <div class="form-group">
             <label for="evidence_status">Evidence Status</label>
             <select class="form-control @error('evidence_status') is-invalid @enderror" id="evidence_status" name="evidence_status" required>
-                <option value="pending_review" {{ old('evidence_status', $caseReview->evidence_status) == 'pending_review' ? 'selected' : '' }}>Pending Review</option>
-                <option value="sufficient_evidence" {{ old('evidence_status', $caseReview->evidence_status) == 'sufficient_evidence' ? 'selected' : '' }}>Sufficient Evidence</option>
-                <option value="insufficient_evidence" {{ old('evidence_status', $caseReview->evidence_status) == 'insufficient_evidence' ? 'selected' : '' }}>Insufficient Evidence</option>
-                <option value="returned_to_police" {{ old('evidence_status', $caseReview->evidence_status) == 'returned_to_police' ? 'selected' : '' }}>Returned to Police</option>
+                @php $finding = old('evidence_status', \App\Support\DppSubmission::findingToEdit($caseReview->evidence_status, $caseReview->recommendation)); @endphp
+                @foreach (\App\Models\OAG\Crime\CaseReview::FINDINGS as $value => $label)
+                    <option value="{{ $value }}" @selected($finding === $value)>{{ $label }}{{ $value === 'insufficient_evidence' ? ', close the file' : '' }}</option>
+                @endforeach
             </select>
             @error('evidence_status')
                 <span class="invalid-feedback" role="alert">

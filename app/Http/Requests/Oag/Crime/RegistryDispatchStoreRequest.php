@@ -57,7 +57,7 @@ class RegistryDispatchStoreRequest extends FormRequest
     {
         return [
             'case_id' => 'required|exists:cases,id',
-            'date_dispatched' => 'required|date|before_or_equal:today',
+            'date_dispatched' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
             'dispatched_to' => 'required|string|max:255',
         ];
     }

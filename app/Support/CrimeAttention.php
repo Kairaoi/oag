@@ -49,7 +49,6 @@ class CrimeAttention
             $mine = $rows->filter(fn ($r) => (int) $r->lawyer_id === (int) $user->id);
             $add('Cases allocated to you to accept or reject', $mine->where('case_status', 'Allocated')->count(), $stageUrl('acceptance'), 'fa-user-check');
             $add('Accepted cases awaiting your case review', $mine->where('case_status', 'Under Review')->count(), $stageUrl('review'), 'fa-clipboard-list');
-            $add('Returned by Police for further action', $mine->where('case_status', 'Returned — Further Action Required')->count(), $stageUrl('review'), 'fa-undo');
             $add('Reviewed files to submit to the DPP', $mine->where('case_status', 'Reviewed')->count(), $stageUrl('review'), 'fa-stamp');
             $add('Returned for revision (DPP or AG comments)', $mine->where('case_status', 'Returned for Revision')->count(), $stageUrl('review'), 'fa-undo');
             $add('Dispatched cases to file in court', $mine->where('case_status', 'Dispatched')->count(), $stageUrl('registry'), 'fa-gavel');

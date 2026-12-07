@@ -7,8 +7,8 @@
     $countRows = old('offences') ?: [[]];
     $findings = [
         'sufficient_evidence' => ['Sufficient evidence', 'There is enough evidence to charge.', 'fa-check-circle text-success'],
-        'insufficient_evidence' => ['Insufficient evidence', 'Not enough to charge; recommend closure or further investigation.', 'fa-times-circle text-danger'],
-        'returned_to_police' => ['Return to the Police', 'The Police need to investigate further before a decision.', 'fa-undo text-warning'],
+        'insufficient_evidence' => ['Insufficient evidence, close the file', 'Not enough to charge, and more investigation would not help. The case ends.', 'fa-times-circle text-danger'],
+        'returned_to_police' => ['More investigation needed', 'The file goes back to the Police to investigate further.', 'fa-undo text-warning'],
         'pending_review' => ['Still reviewing', 'Save your progress; nothing goes to the DPP yet.', 'fa-hourglass-half text-muted'],
     ];
 @endphp
@@ -67,7 +67,6 @@
             <form action="{{ route('crime.CaseReview.store') }}" method="POST" class="cr-card" id="review-form">
                 @csrf
                 <input type="hidden" name="case_id" value="{{ $case->id }}">
-                <input type="hidden" id="date_file_closed" name="date_file_closed" value="">
 
                 {{-- 1. The finding --}}
                 <div class="sec">
@@ -132,7 +131,7 @@
                     <div>
                         <label for="review_date" class="form-label">Date of review</label>
                         <input type="datetime-local" class="form-control @error('review_date') is-invalid @enderror" id="review_date" name="review_date"
-                               value="{{ old('review_date', now()->format('Y-m-d\TH:i')) }}" required>
+                               value="{{ old('review_date', now('Pacific/Tarawa')->format('Y-m-d\TH:i')) }}" required>
                         @error('review_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="ms-auto d-flex gap-2">
@@ -182,7 +181,6 @@
 <script>
     (function () {
         const form = document.getElementById('review-form');
-        const dateFileClosed = document.getElementById('date_file_closed');
         const reasonLabel = document.getElementById('reason_for_closure_label');
         const reasonTitle = document.getElementById('reason-title');
         const list = document.getElementById('count-list');
@@ -203,7 +201,6 @@
             const returning = f === 'returned_to_police';
             reasonLabel.textContent = returning ? 'Reason for returning it' : 'Reason for closure';
             reasonTitle.textContent = returning ? 'Why it goes back to the Police' : 'Why it should not go to court';
-            dateFileClosed.value = f === 'insufficient_evidence' ? new Date().toISOString().slice(0, 16) : '';
         }
 
         function renumber() {

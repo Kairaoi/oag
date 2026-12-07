@@ -95,7 +95,7 @@
                 <label for="decision_date" class="form-label small fw-semibold">Decision date</label>
                 <input type="date" name="decision_date" id="decision_date" required
                        class="form-control @error('decision_date') is-invalid @enderror"
-                       value="{{ old('decision_date', now()->format('Y-m-d')) }}">
+                       value="{{ old('decision_date', now('Pacific/Tarawa')->format('Y-m-d')) }}">
                 @error('decision_date')
                     <div class="invalid-feedback d-block">{{ $message }}</div>
                 @enderror

@@ -39,6 +39,20 @@ class CaseReview extends Model
         'returned_to_police_at',
         'returned_to_police_by',
     ];
+
+    /** The lawyer's finding, as shown to users. */
+    public const FINDINGS = [
+        'pending_review' => 'Still reviewing',
+        'sufficient_evidence' => 'Sufficient evidence',
+        'insufficient_evidence' => 'Insufficient evidence',
+        'returned_to_police' => 'More investigation needed',
+    ];
+
+    public static function findingLabel(?string $evidenceStatus): string
+    {
+        return self::FINDINGS[$evidenceStatus] ?? ucfirst(str_replace('_', ' ', (string) $evidenceStatus));
+    }
+
     /**
      * Default relationships to prevent N+1 queries.
      */

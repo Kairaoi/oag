@@ -53,7 +53,7 @@
         <div>
             <div>The DPP reviews your brief and charge, may return it to you for changes, and forwards it to the AG once it is final.</div>
             <div class="small text-muted mt-1">
-                Case Review: <strong>{{ ucfirst(str_replace('_', ' ', $caseReview->evidence_status)) }}</strong>,
+                Case Review: <strong>{{ \App\Models\OAG\Crime\CaseReview::findingLabel($caseReview->evidence_status) }}</strong>,
                 recommending <strong>{{ AgReview::RECOMMENDATIONS[$caseReview->recommendation] ?? $caseReview->recommendation }}</strong>.
                 To change either, <a href="{{ route('crime.CaseReview.edit', $caseReview->id) }}">edit the Case Review</a> first.
             </div>
@@ -169,7 +169,7 @@
                         <label for="submitted_at" class="form-label">Date submitted</label>
                         <input type="date" name="submitted_at" id="submitted_at"
                                class="form-control @error('submitted_at') is-invalid @enderror"
-                               value="{{ old('submitted_at', now()->format('Y-m-d')) }}" required>
+                               value="{{ old('submitted_at', now('Pacific/Tarawa')->format('Y-m-d')) }}" required>
                         @error('submitted_at')
                             <div class="field-error">{{ $message }}</div>
                         @enderror

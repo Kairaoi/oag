@@ -184,7 +184,7 @@
                         <div class="col-sm-6"><div class="detail-label">Accused</div><div class="detail-value">{{ $case->accused->map(fn ($a) => "{$a->first_name} {$a->last_name}")->implode(', ') ?: 'None recorded' }}</div></div>
                         <div class="col-sm-6"><div class="detail-label">Victims</div><div class="detail-value">{{ $case->victims->map(fn ($v) => "{$v->first_name} {$v->last_name}")->implode(', ') ?: 'None recorded' }}</div></div>
                         @if ($caseReview)
-                            <div class="col-sm-6"><div class="detail-label">Evidence finding</div><div class="detail-value">{{ ucfirst(str_replace('_', ' ', $caseReview->evidence_status)) }}</div></div>
+                            <div class="col-sm-6"><div class="detail-label">Evidence finding</div><div class="detail-value">{{ \App\Models\OAG\Crime\CaseReview::findingLabel($caseReview->evidence_status) }}</div></div>
                             <div class="col-sm-6"><div class="detail-label">Review date</div><div class="detail-value">{{ $caseReview->review_date ? \Carbon\Carbon::parse($caseReview->review_date)->format('j M Y') : '—' }}</div></div>
                             <div class="col-sm-6"><div class="detail-label">Offences charged</div><div class="detail-value">{{ $caseReview->offence_names ?: '—' }}</div></div>
                             <div class="col-sm-6"><div class="detail-label">Offence category</div><div class="detail-value">{{ $caseReview->category_names ?: '—' }}</div></div>

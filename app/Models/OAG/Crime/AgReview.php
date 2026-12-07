@@ -92,15 +92,18 @@ class AgReview extends Model
     public const RECOMMENDATIONS = [
         'prosecute' => 'Prosecute - OAG files the charge in court',
         'magistrates_police' => "Triable in the Magistrate's Court - return to Police to prosecute",
-        'further_investigation' => 'Insufficient evidence - return to Police for further investigation',
+        'further_investigation' => 'Return to Police for further investigation',
         'closure' => 'Insufficient evidence - close the file and return it to Police',
     ];
 
-    /** Which recommendations fit the lawyer's evidence finding. */
+    /**
+     * Which recommendations fit the lawyer's evidence finding. A finding with
+     * only one gets it filled in (DppSubmission::recommendationFor()).
+     */
     public const RECOMMENDATIONS_BY_EVIDENCE = [
         'sufficient_evidence' => ['prosecute', 'magistrates_police'],
-        'insufficient_evidence' => ['further_investigation', 'closure'],
-        'returned_to_police' => ['further_investigation', 'closure'],
+        'insufficient_evidence' => ['closure'],
+        'returned_to_police' => ['further_investigation'],
     ];
 
     public const DOCUMENTS = [

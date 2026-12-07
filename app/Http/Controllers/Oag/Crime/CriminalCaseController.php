@@ -643,7 +643,6 @@ public function showCaseTimeline($id)
         'Case Accepted' => 3,
         'Case Rejected' => 3,
         'Case Reviewed' => 4,
-        'Returned — Further Action Required' => 4,
         'Closed — Insufficient Evidence' => 4,
         'Submitted to DPP' => 5,
         'Returned by DPP' => 5,
@@ -715,21 +714,18 @@ public function showCaseTimeline($id)
     $dateFileClosed = null;
 
     foreach ($this->caseReviewRepository->getReviewsByCaseId($id) as $review) {
-        // Mirror the wording CriminalCaseRepository::determineCaseStatus()
-        // uses for these same outcomes (Steps 7/8 of the case workflow), so
-        // the timeline reads consistently with the Case Status badge.
-        $reviewStage = match ($review->evidence_status) {
-            'returned_to_police' => 'Returned — Further Action Required',
-            'insufficient_evidence' => 'Closed — Insufficient Evidence',
-            default => 'Case Reviewed',
-        };
+        // A review is only a recommendation until the DPP and AG approve it.
+        // Older reviews that did close the file carry date_file_closed.
+        $reviewStage = $review->evidence_status === 'insufficient_evidence' && $review->date_file_closed
+            ? 'Closed — Insufficient Evidence'
+            : 'Case Reviewed';
 
         $events[] = [
             'date' => $review->review_date,
             'stage' => $reviewStage,
             'icon' => $reviewStage === 'Case Reviewed' ? 'fa-clipboard-check' : 'fa-undo',
             'color' => $reviewStage === 'Case Reviewed' ? 'success' : 'danger',
-            'summary' => 'Evidence status: ' . ucfirst(str_replace('_', ' ', $review->evidence_status))
+            'summary' => 'Finding: ' . \App\Models\OAG\Crime\CaseReview::findingLabel($review->evidence_status)
                 . ($review->created_by_name ? ' — reviewed by ' . $review->created_by_name : ''),
         ];
 
@@ -755,7 +751,7 @@ public function showCaseTimeline($id)
         if ($agReview->dpp_decided_at) {
             $forwarded = $agReview->forwarded_to_ag_at !== null;
             $events[] = [
-                'date' => $agReview->forwarded_to_ag_at ?? $agReview->dpp_decided_at,
+                'date' => $agReview->forwarded_to_ag_at ?? $agReview->dpp_decided_at->timezone('Pacific/Tarawa'),
                 'stage' => $forwarded ? 'DPP forwarded to AG' : 'Returned by DPP',
                 'icon' => $forwarded ? 'fa-share' : 'fa-undo',
                 'color' => $forwarded ? 'info' : 'warning',

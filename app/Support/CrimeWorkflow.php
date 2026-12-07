@@ -35,7 +35,7 @@ class CrimeWorkflow
             'who' => 'Lawyer',
             'icon' => 'fa-clipboard-list',
             'color' => 'info',
-            'statuses' => ['Under Review', 'Reviewed', 'Returned — Further Action Required', 'Returned for Revision'],
+            'statuses' => ['Under Review', 'Reviewed', 'Returned for Revision'],
         ],
         'dpp' => [
             'label' => 'DPP Review',

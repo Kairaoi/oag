@@ -28,7 +28,7 @@
             <label for="date_returned" class="text-white">Date returned</label>
             <input type="date" name="date_returned" id="date_returned" required
                    class="form-control @error('date_returned') is-invalid @enderror"
-                   value="{{ old('date_returned', now()->format('Y-m-d')) }}" max="{{ now()->format('Y-m-d') }}">
+                   value="{{ old('date_returned', now('Pacific/Tarawa')->format('Y-m-d')) }}" max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}">
             @error('date_returned')
                 <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
             @enderror

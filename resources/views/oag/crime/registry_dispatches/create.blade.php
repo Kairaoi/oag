@@ -76,9 +76,9 @@
                 <div class="bd">
                     <div class="mb-3">
                         <label for="date_dispatched" class="form-label">Date filed</label>
-                        <input type="date" name="date_dispatched" id="date_dispatched" required max="{{ now()->format('Y-m-d') }}"
+                        <input type="date" name="date_dispatched" id="date_dispatched" required max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}"
                                class="form-control @error('date_dispatched') is-invalid @enderror"
-                               value="{{ old('date_dispatched', now()->format('Y-m-d')) }}">
+                               value="{{ old('date_dispatched', now('Pacific/Tarawa')->format('Y-m-d')) }}">
                         <div class="rdc-hint">The date the charge was taken to the court.</div>
                         @error('date_dispatched')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>

@@ -35,6 +35,13 @@ class CaseReviewUpdateRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['recommendation' => \App\Support\DppSubmission::recommendationFor(
+            $this->input('evidence_status'), $this->input('recommendation')
+        )]);
+    }
+
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
