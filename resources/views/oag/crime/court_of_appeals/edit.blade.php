@@ -59,9 +59,9 @@
             <label for="court_outcome">Court Outcome</label>
             <select name="court_outcome" id="court_outcome" class="form-control @error('court_outcome') is-invalid @enderror">
                 <option value="">-- Select Outcome --</option>
-                @foreach(\App\Models\OAG\Crime\CourtOfAppeal::OUTCOMES as $outcome => $label)
+                @foreach(['win', 'lose'] as $outcome)
                     <option value="{{ $outcome }}" {{ old('court_outcome', $appeal->court_outcome) == $outcome ? 'selected' : '' }}>
-                        {{ $label }}
+                        {{ ucfirst($outcome) }}
                     </option>
                 @endforeach
             </select>

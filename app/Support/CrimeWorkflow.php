@@ -63,7 +63,7 @@ class CrimeWorkflow
             'who' => 'Lawyer',
             'icon' => 'fa-gavel',
             'color' => 'navy',
-            'statuses' => ['Pending in Court', 'New Trial', 'Judgment Delivered', 'Judgment — Won', 'Judgment — Lost'],
+            'statuses' => ['Pending in Court', 'Judgment Delivered', 'Judgment — Won', 'Judgment — Lost'],
         ],
         'appeal' => [
             'label' => 'Appeal',

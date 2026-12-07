@@ -76,10 +76,9 @@ class AppealDetailUpdateRequest extends FormRequest
             ],
             'appeal_filing_date' => 'nullable|date',
             'filing_date_source' => 'nullable|in:court,defendant',
-            // A new trial is ordered by this court, so the appeal has not gone on.
-            'appeal_status' => 'required|in:' . ($this->input('court_outcome') === 'retrial' ? 'pending' : 'pending,appealed,dismissed,withdrawn'),
+            'appeal_status' => 'required|in:pending,appealed,dismissed,withdrawn',
             // appeal_grounds is read-only now (see AppealAssessment grounds)
-            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose,retrial',
+            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose',
             'judgment_delivered_date' => (in_array($this->input('appeal_status'), CaseResult::FAILED_APPEAL, true) ? '' : 'required_with:court_outcome|')
                 . $this->appealJudgmentDateRule('appeal_filing_date'),
             'appeal_decision' => 'nullable|string',

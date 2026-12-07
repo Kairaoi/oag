@@ -13,7 +13,6 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         // Needs the server's cron to run `php artisan schedule:run` every minute.
-        $schedule->command('appeals:remind-deadline')->dailyAt('07:00')->timezone('Pacific/Tarawa');
         $schedule->command('hearings:remind-ptc')->dailyAt('07:00')->timezone('Pacific/Tarawa');
     }
 

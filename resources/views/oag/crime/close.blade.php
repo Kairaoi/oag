@@ -27,9 +27,6 @@
         </div>
         <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-outline-secondary">Back to cases</a>
     @else
-        @if ($judgment?->lastDayToAppeal())
-            @include('oag.crime._appeal_deadline', ['deadline' => $judgment->lastDayToAppeal(), 'lost' => in_array($judgment->verdict, ['not_guilty', 'dismissed'], true)])
-        @endif
         <div class="card">
             <div class="card-body">
                 <p class="text-muted small">

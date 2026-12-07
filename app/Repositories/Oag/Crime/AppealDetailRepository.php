@@ -183,7 +183,6 @@ class AppealDetailRepository extends CustomBaseRepository
             ->selectRaw('
                 appeal_details.id,
                 appeal_details.case_id,
-                appeal_details.retrial_id,
                 appeal_details.created_by,
                 appeal_details.updated_by,
                 appeal_details.created_at,
@@ -229,7 +228,6 @@ class AppealDetailRepository extends CustomBaseRepository
             ->groupBy(
                 'appeal_details.id',
                 'appeal_details.case_id',
-                'appeal_details.retrial_id',
                 'appeal_details.created_by',
                 'appeal_details.updated_by',
                 'appeal_details.created_at',

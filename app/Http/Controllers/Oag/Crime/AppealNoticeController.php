@@ -32,13 +32,12 @@ class AppealNoticeController extends Controller
             ->orderByDesc('received_date')->orderByDesc('id')->get()
             ->map(function (AppealNotice $notice) use ($user) {
                 $appeal = $notice->recordedAppeal();
-                $toRecord = $notice->status === AppealNotice::STATUS_ALLOCATED && ! $appeal && ! $notice->retrial_id;
+                $toRecord = $notice->status === AppealNotice::STATUS_ALLOCATED && ! $appeal;
                 // Who acts next, what they do, and since when it has been theirs.
                 [$who, $what, $since] = match (true) {
                     $notice->status === AppealNotice::STATUS_WITH_AG => ['AG', 'Allocate it, or send it to the DPP', $notice->received_date],
                     $notice->status === AppealNotice::STATUS_WITH_DPP => ['DPP', 'Allocate it to a lawyer', $notice->ag_actioned_at?->copy()->setTimezone('Pacific/Tarawa')],
                     $toRecord => ['Lawyer', 'Record the appeal', $notice->allocated_at?->copy()->setTimezone('Pacific/Tarawa')],
-                    $notice->retrial_id !== null => [null, 'New trial ordered', null],
                     $this->isDecided($appeal) => [null, 'Appeal decided', null],
                     default => ['Lawyer', 'Handle the appeal in court', null],
                 };
@@ -273,7 +272,7 @@ class AppealNoticeController extends Controller
         if ($this->hasOpenAppealNotice($case->id)) {
             return 'An appeal by the accused is already being handled for this case. You can follow it under Appeals by the Accused.';
         }
-        $judged = CourtCase::currentRound()->where('case_id', $case->id)->whereNotNull('judgment_delivered_date')->exists();
+        $judged = CourtCase::where('case_id', $case->id)->whereNotNull('judgment_delivered_date')->exists();
         if (!$judged) {
             return 'No judgment has been recorded for this case yet. An appeal by the accused can be recorded once the judgment is in.';
         }
@@ -288,7 +287,7 @@ class AppealNoticeController extends Controller
     /** Delivered judgments against the accused (not an acquittal, dismissal or withdrawal). */
     private function appealableJudgments(CriminalCase $case)
     {
-        return CourtCase::currentRound()->where('case_id', $case->id)
+        return CourtCase::where('case_id', $case->id)
             ->whereNotNull('judgment_delivered_date')
             ->orderByDesc('judgment_delivered_date')
             ->get()

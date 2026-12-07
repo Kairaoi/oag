@@ -656,7 +656,6 @@ public function showCaseTimeline($id)
         'Back from Police' => 7,
         'Dispatched' => 7,
         'Court Case Filed' => 8,
-        'New Trial Ordered' => 8,
         'Court Case Judgment' => 9,
         'Judgment Copies Recorded' => 9,
         'Appeal Lodged by Accused' => 10,
@@ -679,14 +678,6 @@ public function showCaseTimeline($id)
     // approval, so its later steps belong after the whole earlier cycle.
     $policeReturns = \App\Models\OAG\Crime\PoliceReturn::where('case_id', $id)->orderBy('id')->get();
     $cameBack = $policeReturns->whereNotNull('received_back_at');
-
-    // So does a new trial ordered on appeal: the earlier trial comes first.
-    $trials = \App\Models\OAG\Crime\CourtCase::where('case_id', $id)->orderBy('id')->get()
-        ->map(fn ($t) => ['id' => $t->id, 'order' => \App\Support\NewTrial::orderedBy($t)])->filter(fn ($t) => $t['order'])->values();
-    $roundOf = fn ($record) => $cameBack->count()
-        + ($record->retrial_id ? (int) $trials->search(fn ($t) => (int) $t['id'] === (int) $record->retrial_id) : $trials->count());
-    $roundOn = fn ($date) => $cameBack->count()
-        + $trials->filter(fn ($t) => \Carbon\Carbon::parse($t['order']->judgment_delivered_date)->toDateString() <= \Carbon\Carbon::parse($date)->toDateString())->count();
 
     $events = [];
 
@@ -839,7 +830,6 @@ public function showCaseTimeline($id)
     }
     foreach (\App\Models\OAG\Crime\CourtNotice::where('case_id', $id)->orderBy('received_at')->get() as $notice) {
         $events[] = [
-            'cycle' => $roundOn($notice->received_at),
             'date' => $notice->received_at,
             'stage' => 'Court Notice Received',
             'icon' => 'fa-envelope-open-text',
@@ -852,7 +842,6 @@ public function showCaseTimeline($id)
     // Procedure 16: the AG advises an OAG appeal on a lost case, and its outcome.
     foreach (\App\Models\OAG\Crime\AppealAssessment::where('case_id', $id)->whereNotNull('ag_decided_at')->orderBy('ag_decided_at')->get() as $assessment) {
         $events[] = [
-            'cycle' => $roundOf($assessment),
             'date' => $stamped($assessment->ag_decided_at),
             'stage' => 'Appeal Advised by AG',
             'icon' => 'fa-balance-scale',
@@ -861,7 +850,6 @@ public function showCaseTimeline($id)
         ];
         if ($assessment->appeal_outcome) {
             $events[] = [
-                'cycle' => $roundOf($assessment),
                 'date' => $assessment->appeal_outcome_date,
                 'stage' => 'OAG Appeal Outcome',
                 'icon' => 'fa-gavel',
@@ -875,7 +863,6 @@ public function showCaseTimeline($id)
     if ($case->status === 'closed' && $case->closed_at) {
         $closedBy = $case->closed_by ? \App\Models\User::find($case->closed_by) : null;
         $events[] = [
-            'cycle' => $cameBack->count() + $trials->count(),
             'date' => $case->closed_at,
             'stage' => 'Case Closed',
             'icon' => 'fa-lock',
@@ -887,7 +874,6 @@ public function showCaseTimeline($id)
     // Procedure 15(2)-(3): judgment copies recorded; appeal by the accused.
     foreach (\App\Models\OAG\Crime\CourtCase::where('case_id', $id)->whereNotNull('judgment_copies_distributed_at')->get() as $judged) {
         $events[] = [
-            'cycle' => $roundOf($judged),
             'date' => $judged->judgment_copies_distributed_at,
             'stage' => 'Judgment Copies Recorded',
             'icon' => 'fa-copy',
@@ -897,7 +883,6 @@ public function showCaseTimeline($id)
     }
     foreach (\App\Models\OAG\Crime\AppealNotice::with('allocatedLawyer')->where('case_id', $id)->orderBy('id')->get() as $notice) {
         $events[] = [
-            'cycle' => $roundOf($notice),
             'date' => $notice->received_date,
             'stage' => 'Appeal Lodged by Accused',
             'icon' => 'fa-file-import',
@@ -906,7 +891,6 @@ public function showCaseTimeline($id)
         ];
         if ($notice->allocated_at) {
             $events[] = [
-                'cycle' => $roundOf($notice),
                 'date' => $stamped($notice->allocated_at),
                 'stage' => 'Appeal Allocated',
                 'icon' => 'fa-user-check',
@@ -918,7 +902,7 @@ public function showCaseTimeline($id)
 
     // Procedure 11-12: the Registry returns the file to the Police.
     foreach ($policeReturns as $return) {
-        $cycle = $cameBack->where('id', '<', $return->id)->count() + ($return->reason === 'judgment_won' ? $trials->count() : 0);
+        $cycle = $cameBack->where('id', '<', $return->id)->count();
         $events[] = [
             'cycle' => $cycle,
             'date' => $return->date_returned,
@@ -941,11 +925,9 @@ public function showCaseTimeline($id)
     }
 
     foreach ($this->courtCaseRepository->getCourtCasesByCaseId($id) as $courtCase) {
-        $order = $trials->first(fn ($t) => (int) $t['id'] === (int) $courtCase->id)['order'] ?? null;
         $events[] = [
-            'cycle' => $roundOf($courtCase),
-            'date' => $order->judgment_delivered_date ?? $courtCase->charge_file_dated,
-            'stage' => $order ? 'New Trial Ordered' : 'Court Case Filed',
+            'date' => $courtCase->charge_file_dated,
+            'stage' => 'Court Case Filed',
             'icon' => 'fa-gavel',
             'color' => 'warning',
             'summary' => $courtCase->high_court_case_number
@@ -955,7 +937,6 @@ public function showCaseTimeline($id)
 
         if ($courtCase->judgment_delivered_date) {
             $events[] = [
-                'cycle' => $roundOf($courtCase),
                 'date' => $courtCase->judgment_delivered_date,
                 'stage' => 'Court Case Judgment',
                 'icon' => 'fa-gavel',
@@ -970,7 +951,6 @@ public function showCaseTimeline($id)
 
     foreach ($appealDetails as $appeal) {
         $events[] = [
-            'cycle' => $roundOf($appeal),
             'date' => $appeal->appeal_filing_date,
             'stage' => 'Appeal Filed',
             'icon' => 'fa-balance-scale',
@@ -983,23 +963,21 @@ public function showCaseTimeline($id)
 
     foreach ($this->courtOfAppealRepository->getCourtOfAppealByCaseId($id) as $coa) {
         $events[] = [
-            'cycle' => $roundOf($coa),
             'date' => $coa->appeal_filing_date,
             'stage' => 'Court of Appeal Filed',
             'icon' => 'fa-gavel',
             'color' => 'success',
             'summary' => trim(($coa->appeal_case_number ? 'Appeal Case ' . $coa->appeal_case_number . '. ' : '')
-                . ($coa->court_outcome ? 'Outcome: ' . ($coa->court_outcome === \App\Support\NewTrial::OUTCOME ? 'New trial ordered' : ucfirst($coa->court_outcome)) . '.' : '')),
+                . ($coa->court_outcome ? 'Outcome: ' . ucfirst($coa->court_outcome) . '.' : '')),
         ];
 
         if ($coa->judgment_delivered_date) {
             $events[] = [
-                'cycle' => $roundOf($coa),
                 'date' => $coa->judgment_delivered_date,
                 'stage' => 'Court of Appeal Judgment',
                 'icon' => 'fa-gavel',
                 'color' => 'success',
-                'summary' => $coa->court_outcome ? 'Outcome: ' . ($coa->court_outcome === \App\Support\NewTrial::OUTCOME ? 'New trial ordered' : ucfirst($coa->court_outcome)) : null,
+                'summary' => $coa->court_outcome ? 'Outcome: ' . ucfirst($coa->court_outcome) : null,
             ];
         }
     }

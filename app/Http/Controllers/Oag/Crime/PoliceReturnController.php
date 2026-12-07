@@ -57,8 +57,7 @@ class PoliceReturnController extends Controller
         $case->load(['accused', 'lawyer', 'island']);
         $caseReview = CaseReview::where('case_id', $case->id)->first();
 
-        return view('oag.crime.police_returns.create', compact('case', 'caseReview') + $source
-            + ['judgment' => $source['courtCase'] ? $this->judgmentStillAppealable($case) : null]);
+        return view('oag.crime.police_returns.create', compact('case', 'caseReview') + $source);
     }
 
     public function store(Request $request)

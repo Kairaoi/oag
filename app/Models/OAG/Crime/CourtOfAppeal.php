@@ -10,7 +10,7 @@ use App\Models\OAG\Crime\CriminalCase; // Assumes case model is in this namespac
 
 class CourtOfAppeal extends Model
 {
-    use Concerns\HasTrialRound, HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'court_of_appeals';
     protected $primaryKey = 'id';
@@ -68,7 +68,7 @@ class CourtOfAppeal extends Model
         'defendant' => 'The accused (OAG responding)',
     ];
 
-    public const OUTCOMES = ['win' => 'Won', 'lose' => 'Lost', 'retrial' => 'New trial ordered'];
+    public const OUTCOMES = ['win' => 'Won', 'lose' => 'Lost'];
 
     public function partyLabel(): ?string
     {

@@ -11,8 +11,6 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AppealAssessment extends Model
 {
-    use Concerns\HasTrialRound;
-
     protected $table = 'appeal_assessments';
 
     public const STATUS_PENDING_HOD = 'pending_hod';

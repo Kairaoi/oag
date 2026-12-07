@@ -10,7 +10,6 @@ use App\Repositories\Oag\Crime\RegistryDispatchRepository;
 use App\Repositories\Oag\Crime\UserRepository;
 use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\CriminalCase;
-use App\Support\NewTrial;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -62,12 +61,11 @@ class CourtCaseController extends Controller
 
         $canDelete = $user->can('Delete:Case');
         $canEditAny = $user->hasAnyRole(['dpp', 'super_admin']);
-        $newTrials = CourtCase::whereNotNull('retrial_id')->pluck('retrial_id')->flip();
-        $rows = $rows->map(function ($r) use ($user, $canDelete, $canEditAny, $newTrials) {
+        $rows = $rows->map(function ($r) use ($user, $canDelete, $canEditAny) {
             $r->verdict_label = $r->verdict ? (CourtCase::VERDICTS[$r->verdict] ?? $r->verdict) : null;
             $r->outcome_label = $r->court_outcome ? (CourtCase::OUTCOMES[$r->court_outcome] ?? $r->court_outcome) : null;
             $r->can_edit = $canEditAny || ($user->can('RecordCourtCase:Case') && ($r->lawyer_id === null || (int) $r->lawyer_id === (int) $user->id));
-            $r->can_delete = $canDelete && ! $newTrials->has($r->id);
+            $r->can_delete = $canDelete;
             return $r;
         });
 
@@ -102,7 +100,7 @@ class CourtCaseController extends Controller
         abort_if(!$case, 404);
         $this->assertCanActOnCase($case, auth()->user());
         $this->assertCaseIsDispatched($case);
-        if ($existing = CourtCase::currentRound()->where('case_id', $case->id)->first()) {
+        if ($existing = CourtCase::where('case_id', $case->id)->first()) {
             return $this->alreadyRecorded($existing);
         }
         $case->load(['accused', 'offences', 'lawyer']);
@@ -139,7 +137,7 @@ class CourtCaseController extends Controller
         // the first, and then find its record.
         [$courtCase, $created] = DB::transaction(function () use ($case, $data) {
             CriminalCase::whereKey($case->id)->lockForUpdate()->first();
-            $existing = CourtCase::currentRound()->where('case_id', $case->id)->lockForUpdate()->first();
+            $existing = CourtCase::where('case_id', $case->id)->lockForUpdate()->first();
 
             return $existing ? [$existing, false] : [CourtCase::create($data), true];
         });
@@ -162,10 +160,7 @@ class CourtCaseController extends Controller
         $courtCase = $this->findViewable($id);
         $courtCase->load(['case.lawyer', 'case.accused', 'case.island', 'createdBy', 'updatedBy', 'appealAssessment']);
 
-        $order = NewTrial::orderedBy($courtCase);
-        $showDeadline = $courtCase->case?->status === 'accepted' && $this->judgmentStillAppealable($courtCase->case)?->is($courtCase);
-
-        return view('oag.court_cases.show', compact('courtCase', 'order', 'showDeadline'));
+        return view('oag.court_cases.show', compact('courtCase'));
     }
 
     public function edit($id)
@@ -183,10 +178,6 @@ class CourtCaseController extends Controller
         abort_unless($courtCase->canBeEditedBy(auth()->user()), 403, 'Only the lawyer on this case (or the DPP) can edit its court record.');
 
         $data = $request->validated();
-        $order = NewTrial::orderedBy($courtCase);
-        if ($order && ! empty($data['judgment_delivered_date']) && $data['judgment_delivered_date'] < \Carbon\Carbon::parse($order->judgment_delivered_date)->toDateString()) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['judgment_delivered_date' => 'The judgment date cannot be before the new trial was ordered.']);
-        }
         // A court case stays with the criminal case it was recorded for.
         $data['case_id'] = $courtCase->case_id;
         $data['updated_by'] = auth()->id();
@@ -201,7 +192,6 @@ class CourtCaseController extends Controller
     {
         $courtCase = $this->findViewable($id);
         abort_unless($courtCase->canBeDeletedBy(auth()->user()), 403, 'Only the DPP can delete a court case.');
-        abort_if(NewTrial::orderedBy($courtCase) !== null, 403, 'This is a new trial ordered on appeal. If it was recorded by mistake, change the result of the appeal.');
 
         $this->courtCaseRepository->deleteById($id);
 

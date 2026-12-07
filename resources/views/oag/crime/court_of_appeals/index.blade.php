@@ -6,7 +6,7 @@
     $user = auth()->user();
     $fmt = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : '—';
     $labels = ['waiting' => 'Awaiting judgment'] + CourtOfAppeal::OUTCOMES;
-    $badges = ['waiting' => 'bg-warning text-dark', 'win' => 'bg-success', 'lose' => 'bg-danger', 'retrial' => 'bg-primary'];
+    $badges = ['waiting' => 'bg-warning text-dark', 'win' => 'bg-success', 'lose' => 'bg-danger'];
     $stateOf = fn ($appeal) => $appeal->judgment_delivered_date ? ($appeal->court_outcome ?: 'decided') : 'waiting';
     $counts = $appeals->countBy($stateOf);
 @endphp

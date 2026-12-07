@@ -242,9 +242,6 @@
                         @if ($nextNote)
                             <p class="small mt-2 mb-0">{{ $nextNote }}</p>
                         @endif
-                        @if ($row?->appeal_deadline)
-                            @include('oag.crime._appeal_deadline', ['deadline' => \Carbon\Carbon::parse($row->appeal_deadline)])
-                        @endif
                         @if ($nextAction)
                             <a href="{{ $nextAction[1] }}" class="btn btn-success w-100 mt-3">
                                 <i class="fas {{ $nextAction[2] }} me-1"></i> {{ $nextAction[0] }}

@@ -62,7 +62,7 @@ class AppealDetailController extends Controller
             $cases = [$originalCase->id => $originalCase->case_name];
 
             // Pre-fill the court numbers from the judgment being appealed.
-            $courtCase = \App\Models\OAG\Crime\CourtCase::currentRound()->where('case_id', $originalCase->id)
+            $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $originalCase->id)
                 ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
             $suggestedValues = [
                 'case_name' => "Appeal - {$originalCase->case_name}",
@@ -139,16 +139,13 @@ $data = [
 
     try {
         $originalCase = $originalCaseForAuth;
-        $appeal = \App\Support\NewTrial::saving((int) $originalCase->id, null, function () use ($appealRepo, $data, $originalCase) {
-            \App\Models\OAG\Crime\CriminalCase::findOrFail($originalCase->id)->forceFill(['is_on_appeal' => true])->save();
+        $originalCase->is_on_appeal = true;
+        $originalCase->save();
 
-            return $appealRepo->create($data);
-        });
+        $appeal = $appealRepo->create($data);
         \Log::info('Appeal stored successfully', $appeal->toArray());
 
         return redirect()->route('crime.criminalCase.index')->with('success', 'Appeal created successfully.');
-    } catch (\Illuminate\Validation\ValidationException $e) {
-        throw $e;
     } catch (\Exception $e) {
         \Log::error('Error storing appeal: ' . $e->getMessage());
         return redirect()->back()->withInput()->with('error', 'Failed to store appeal.');
@@ -202,8 +199,7 @@ $data = [
         $data['updated_by'] = Auth::id();
 
         try {
-            $record = \App\Models\OAG\Crime\AppealDetail::findOrFail($id);
-            $appeal = \App\Support\NewTrial::saving((int) $record->case_id, $record, fn () => $this->appealDetailRepository->update($id, $data));
+            $appeal = $this->appealDetailRepository->update($id, $data);
 
             // Once an appeal is resolved (dismissed/withdrawn), free up the case
             // so it's eligible for a fresh appeal again if ever needed. "Appealed"
@@ -218,8 +214,6 @@ $data = [
             }
 
             return redirect()->route('crime.appeal.index')->with('success', 'Appeal updated successfully.');
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            throw $e;
         } catch (\Exception $e) {
             Log::error('Error updating appeal: ' . $e->getMessage());
             return back()->with('error', 'Failed to update appeal.');
@@ -229,7 +223,6 @@ $data = [
     public function destroy($id)
     {
         abort_unless(auth()->user()->can('Delete:Case'), 403, 'Only the DPP can delete an appeal.');
-        abort_if(\App\Models\OAG\Crime\AppealDetail::find($id)?->court_outcome === \App\Support\NewTrial::OUTCOME, 403, 'This appeal ordered a new trial. Change its result first.');
 
         try {
             $this->appealDetailRepository->deleteById($id);

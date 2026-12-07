@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Oag\Crime;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
 use Illuminate\Http\Request;
-use App\Models\OAG\Crime\CourtOfAppeal;
-use App\Support\NewTrial;
 use App\Repositories\Oag\Crime\CourtOfAppealRepository;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
 use App\Repositories\Oag\Crime\UserRepository;
@@ -33,7 +31,7 @@ class CourtOfAppealController extends Controller
 
     public function index()
     {
-        $appeals = \App\Support\CrimeAccess::limit(CourtOfAppeal::with('case'), 'court_of_appeals.case_id')
+        $appeals = \App\Support\CrimeAccess::limit(\App\Models\OAG\Crime\CourtOfAppeal::with('case'), 'court_of_appeals.case_id')
             ->orderByRaw('judgment_delivered_date IS NOT NULL')->orderByDesc('appeal_filing_date')->orderByDesc('id')->get();
 
         return view('oag.crime.court_of_appeals.index', compact('appeals'));
@@ -57,8 +55,8 @@ class CourtOfAppealController extends Controller
             $case->loadMissing(['accused', 'lawyer']);
             // What is being taken to the Court of Appeal: the latest appeal
             // decision, or else the court's judgment.
-            $priorAppeal = \App\Models\OAG\Crime\AppealDetail::currentRound()->where('case_id', $case->id)->orderByDesc('id')->first();
-            $courtCase = \App\Models\OAG\Crime\CourtCase::currentRound()->where('case_id', $case->id)
+            $priorAppeal = \App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)->orderByDesc('id')->first();
+            $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id)
                 ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
         }
 
@@ -79,12 +77,10 @@ class CourtOfAppealController extends Controller
         $validated['updated_by'] = Auth::id();
 
         try {
-            $appeal = NewTrial::saving((int) $case->id, null, fn () => $this->courtOfAppealRepository->create($validated));
+            $appeal = $this->courtOfAppealRepository->create($validated);
             Log::info('Court of Appeal created:', $appeal->toArray());
 
             return redirect()->route('crime.courtOfAppeal.show', $appeal->id)->with('success', 'Court of Appeal case recorded.');
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            throw $e;
         } catch (\Exception $e) {
             Log::error('Error creating court of appeal: ' . $e->getMessage());
             return back()->withInput()->with('error', 'Failed to create court of appeal record.');
@@ -97,8 +93,8 @@ class CourtOfAppealController extends Controller
         abort_if(!$appeal, 404);
         $appeal->load(['case.accused', 'case.lawyer', 'creator', 'updater']);
         // The earlier stages this record follows on from.
-        $priorAppeal = \App\Models\OAG\Crime\AppealDetail::where('retrial_id', $appeal->retrial_id)->where('case_id', $appeal->case_id)->orderByDesc('id')->first();
-        $courtCase = \App\Models\OAG\Crime\CourtCase::where('retrial_id', $appeal->retrial_id)->where('case_id', $appeal->case_id)
+        $priorAppeal = \App\Models\OAG\Crime\AppealDetail::where('case_id', $appeal->case_id)->orderByDesc('id')->first();
+        $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $appeal->case_id)
             ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
 
         return view('oag.crime.court_of_appeals.show', compact('appeal', 'priorAppeal', 'courtCase'));
@@ -121,11 +117,8 @@ class CourtOfAppealController extends Controller
         $validated['updated_by'] = Auth::id();
 
         try {
-            $record = CourtOfAppeal::findOrFail($id);
-            NewTrial::saving((int) $record->case_id, $record, fn () => $this->courtOfAppealRepository->update($id, $validated));
+            $this->courtOfAppealRepository->update($id, $validated);
             return redirect()->route('crime.courtOfAppeal.show', $id)->with('success', 'Court of Appeal record updated.');
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            throw $e;
         } catch (\Exception $e) {
             Log::error('Error updating court of appeal: ' . $e->getMessage());
             return back()->with('error', 'Failed to update record.');
@@ -137,7 +130,6 @@ class CourtOfAppealController extends Controller
         $appeal = $this->courtOfAppealRepository->getById($id);
         abort_if(!$appeal, 404);
         abort_unless($appeal->canBeDeletedBy(auth()->user()), 403, 'Only the DPP can delete a Court of Appeal record.');
-        abort_if($appeal->court_outcome === NewTrial::OUTCOME, 403, 'This record ordered a new trial. Change its result first.');
 
         try {
             $this->courtOfAppealRepository->deleteById($id);

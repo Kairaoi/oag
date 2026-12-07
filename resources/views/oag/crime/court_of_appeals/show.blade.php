@@ -4,7 +4,7 @@
     $case = $appeal->case;
     $fmt = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : null;
     $accused = $case?->accused->map(fn ($a) => trim($a->first_name.' '.$a->last_name))->filter()->implode(', ');
-    $outcomeClass = ['win' => 'bg-success', 'lose' => 'bg-danger', 'retrial' => 'bg-primary'][$appeal->court_outcome] ?? 'bg-light text-muted border';
+    $outcomeClass = ['win' => 'bg-success', 'lose' => 'bg-danger'][$appeal->court_outcome] ?? 'bg-light text-muted border';
 @endphp
 
 @push('styles')
