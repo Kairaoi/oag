@@ -260,7 +260,8 @@ class AppealProcedureTest extends TestCase
             $this->actingAs($user)->get($show)->assertOk()->assertDontSee($cancel, false);
             $this->post($cancel, ['cancel_reason' => 'x'])->assertForbidden();
         }
-        $this->actingAs($this->registrar)->get($show)->assertOk()->assertSee($cancel, false);
+        $this->actingAs($this->registrar)->get($show)->assertOk()->assertSee($cancel, false)
+            ->assertSee('Who acts next')->assertSee('The Registry has nothing more to do for now.');
         $this->post($cancel)->assertSessionHasErrors('cancel_reason');
         $this->post($cancel, ['cancel_reason' => 'Wrong case.'])->assertRedirect(route('crime.appeal-notices.index'));
 
@@ -301,6 +302,8 @@ class AppealProcedureTest extends TestCase
         ])->assertSessionHasNoErrors();
         $id = DB::table('appeal_details')->where('case_id', $case->id)->value('id');
         $update = fn (array $data) => $this->actingAs($this->lawyer)->put(route('crime.appeal.update', $id), $data + ['appeal_status' => 'pending']);
+        $notice = route('crime.appeal-notices.show', AppealNotice::where('case_id', $case->id)->value('id'));
+        $this->get($notice)->assertOk()->assertSee('records the result under Appeals');
         $returnable = function (bool $expected) use ($case) {
             $this->assertSame($expected, $this->row($case, $this->registrar)->can_return_after_judgment);
             $this->get(route('crime.PoliceReturn.create', $case->id))->assertStatus($expected ? 200 : 403);
@@ -320,6 +323,7 @@ class AppealProcedureTest extends TestCase
 
         // The accused wins: not a won case; the DPP closes it.
         $update(['court_outcome' => 'lose', 'judgment_delivered_date' => $today])->assertSessionHasNoErrors();
+        $this->get($notice)->assertOk()->assertSee('The result of the appeal is recorded.');
         $returnable(false);
         $this->assertTrue($this->row($case, $this->dpp)->can_close);
         $this->get(route('crime.boards.index', ['outcome' => 'lost']))->assertOk()->assertSee('Republic vs Judgment');

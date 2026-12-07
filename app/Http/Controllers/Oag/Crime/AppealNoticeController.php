@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Oag\Crime;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
+use App\Models\OAG\Crime\AppealDetail;
 use App\Models\OAG\Crime\AppealNotice;
 use App\Models\OAG\Crime\CaseReallocation;
 use App\Models\OAG\Crime\CourtCase;
@@ -11,6 +12,7 @@ use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
 use App\Notifications\AppealNeedsAction;
 use App\Rules\UserHasRole;
+use App\Support\CaseResult;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use DataTables;
@@ -111,12 +113,17 @@ class AppealNoticeController extends Controller
     public function show($id)
     {
         // Cancelled ones too: the AG's earlier notification still links here.
-        $notice = AppealNotice::withTrashed()->with(['case.lawyer', 'courtCase', 'registeredBy', 'ag', 'allocatedLawyer', 'allocatedBy'])->find($id);
+        $notice = AppealNotice::withTrashed()->with(['case.lawyer', 'case.accused', 'case.island', 'courtCase', 'registeredBy', 'ag', 'allocatedLawyer', 'allocatedBy'])->find($id);
         abort_if(!$notice, 404);
 
         $lawyers = User::role('user')->orderBy('name')->pluck('name', 'id');
 
-        return view('oag.crime.appeal_notices.show', compact('notice', 'lawyers'));
+        // The appeal the lawyer recorded for this notice, not one from before it.
+        $appeal = AppealDetail::where('case_id', $notice->case_id)->where('filing_date_source', 'defendant')
+            ->where('created_at', '>=', $notice->created_at)->oldest('id')->first();
+        $appealDecided = $appeal && ($appeal->judgment_delivered_date || in_array($appeal->appeal_status, CaseResult::FAILED_APPEAL, true));
+
+        return view('oag.crime.appeal_notices.show', compact('notice', 'lawyers', 'appeal', 'appealDecided'));
     }
 
     /**
