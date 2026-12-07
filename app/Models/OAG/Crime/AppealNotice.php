@@ -70,18 +70,27 @@ class AppealNotice extends Model
 
     public function statusLabel(): string
     {
-        return self::STATUSES[$this->status] ?? $this->status;
+        return $this->trashed() ? 'Cancelled: recorded by mistake' : (self::STATUSES[$this->status] ?? $this->status);
     }
 
     /** The AG allocates directly or sends to the DPP; the DPP allocates. */
     public function canAllocate(User $user): bool
     {
-        return ($this->status === self::STATUS_WITH_AG && $user->can('DecideAppealGrounds:Case'))
-            || ($this->status === self::STATUS_WITH_DPP && $user->can('Allocate:Case'));
+        return ! $this->trashed()
+            && (($this->status === self::STATUS_WITH_AG && $user->can('DecideAppealGrounds:Case'))
+                || ($this->status === self::STATUS_WITH_DPP && $user->can('Allocate:Case')));
+    }
+
+    /** The Registry may undo a wrong entry until a lawyer has been given the appeal. */
+    public function canCancel(User $user): bool
+    {
+        return ! $this->trashed()
+            && in_array($this->status, [self::STATUS_WITH_AG, self::STATUS_WITH_DPP], true)
+            && $user->can('RecordCourtNotice:Case');
     }
 
     public function canSendToDpp(User $user): bool
     {
-        return $this->status === self::STATUS_WITH_AG && $user->can('DecideAppealGrounds:Case');
+        return ! $this->trashed() && $this->status === self::STATUS_WITH_AG && $user->can('DecideAppealGrounds:Case');
     }
 }

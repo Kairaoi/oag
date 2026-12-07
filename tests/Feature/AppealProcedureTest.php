@@ -242,6 +242,51 @@ class AppealProcedureTest extends TestCase
         $this->assertDatabaseMissing('case_reallocations', ['case_id' => $case->id]);
     }
 
+    public function test_registrar_can_cancel_an_appeal_recorded_by_mistake(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('guilty');
+        $record = function () use ($case, $courtCase) {
+            $this->actingAs($this->registrar)->post(route('crime.appeal-notices.store'), [
+                'case_id' => $case->id, 'court_case_id' => $courtCase->id, 'received_date' => now()->toDateString(), 'notes' => 'Against sentence.',
+            ])->assertSessionHasNoErrors();
+
+            return AppealNotice::where('case_id', $case->id)->sole();
+        };
+        $notice = $record();
+        $cancel = route('crime.appeal-notices.cancel', $notice->id);
+        $show = route('crime.appeal-notices.show', $notice->id);
+
+        foreach ([$this->lawyer, $this->dpp, $this->ag] as $user) {
+            $this->actingAs($user)->get($show)->assertOk()->assertDontSee($cancel, false);
+            $this->post($cancel, ['cancel_reason' => 'x'])->assertForbidden();
+        }
+        $this->actingAs($this->registrar)->get($show)->assertOk()->assertSee($cancel, false);
+        $this->post($cancel)->assertSessionHasErrors('cancel_reason');
+        $this->post($cancel, ['cancel_reason' => 'Wrong case.'])->assertRedirect(route('crime.appeal-notices.index'));
+
+        // The case is as it was; the entry is kept, and the AG is told.
+        $this->assertSoftDeleted('appeal_notices', ['id' => $notice->id]);
+        $this->assertSame('Judgment — Won', $this->row($case, $this->registrar)->case_status);
+        $this->get(route('crime.PoliceReturn.create', $case->id))->assertOk();
+        $this->assertSame(1, $this->ag->notifications()->where('type', \App\Notifications\AppealNoticeCancelled::class)->count());
+        $this->assertSame(0, $this->dpp->notifications()->count());
+        $this->actingAs($this->ag)->get($show)->assertOk()->assertSee('Cancelled: recorded by mistake')
+            ->assertSee('Against sentence.')->assertSee('Wrong case.')->assertDontSee('Send to the DPP');
+        $this->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->lawyer->id])->assertNotFound();
+
+        // With the DPP it can still be cancelled, and the DPP is told too.
+        $second = $record();
+        $second->update(['status' => 'with_dpp']);
+        $this->post(route('crime.appeal-notices.cancel', $second->id), ['cancel_reason' => 'Again.'])->assertSessionHas('success');
+        $this->assertSame(1, $this->dpp->notifications()->count());
+
+        // Once a lawyer has it, it stays.
+        $third = $record();
+        $third->update(['status' => 'allocated', 'allocated_lawyer_id' => $this->lawyer->id]);
+        $this->post(route('crime.appeal-notices.cancel', $third->id), ['cancel_reason' => 'Too late.'])->assertSessionHas('error');
+        $this->assertNotSoftDeleted('appeal_notices', ['id' => $third->id]);
+    }
+
     public function test_court_of_appeal_needs_grounds_or_an_allocated_appeal(): void
     {
         [$case, $courtCase] = $this->judgedCase('not_guilty');

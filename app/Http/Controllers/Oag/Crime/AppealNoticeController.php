@@ -109,12 +109,61 @@ class AppealNoticeController extends Controller
 
     public function show($id)
     {
-        $notice = AppealNotice::with(['case.lawyer', 'courtCase', 'registeredBy', 'ag', 'allocatedLawyer', 'allocatedBy'])->find($id);
+        // Cancelled ones too: the AG's earlier notification still links here.
+        $notice = AppealNotice::withTrashed()->with(['case.lawyer', 'courtCase', 'registeredBy', 'ag', 'allocatedLawyer', 'allocatedBy'])->find($id);
         abort_if(!$notice, 404);
 
         $lawyers = User::role('user')->orderBy('name')->pluck('name', 'id');
 
         return view('oag.crime.appeal_notices.show', compact('notice', 'lawyers'));
+    }
+
+    /**
+     * Registry: the appeal was recorded by mistake. The entry is kept (soft
+     * deleted, with who cancelled it and why) but no longer counts anywhere.
+     */
+    public function cancel(Request $request, $id)
+    {
+        $notice = AppealNotice::find($id);
+        abort_if(!$notice, 404);
+        abort_unless(auth()->user()->can('RecordCourtNotice:Case'), 403);
+
+        $validated = $request->validate(['cancel_reason' => 'required|string|max:500'], [
+            'cancel_reason.required' => 'Write why this was recorded by mistake.',
+        ]);
+
+        // Locked and re-read, in case the AG or DPP allocates it at this moment.
+        $cancelled = DB::transaction(function () use ($id, $validated) {
+            $notice = AppealNotice::lockForUpdate()->find($id);
+            if (! $notice?->canCancel(auth()->user())) {
+                return false;
+            }
+            $notice->update(['notes' => ltrim($notice->notes . "\n\n" . 'Cancelled on ' . now('Pacific/Tarawa')->format('j M Y')
+                . ' by ' . auth()->user()->name . ': ' . $validated['cancel_reason'])]);
+            $notice->delete();
+
+            return true;
+        });
+        if (! $cancelled) {
+            return redirect()->route('crime.appeal-notices.show', $id)
+                ->with('error', 'This appeal has already been given to a lawyer, so it can no longer be cancelled here.');
+        }
+
+        $roles = $notice->status === AppealNotice::STATUS_WITH_DPP ? ['ag', 'dpp'] : ['ag'];
+        foreach (User::role($roles)->get() as $user) {
+            try {
+                $user->notify(new \App\Notifications\AppealNoticeCancelled($notice, $validated['cancel_reason']));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Appeal-cancelled notification failed', [
+                    'recipient_id' => $user->id,
+                    'appeal_notice_id' => $notice->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return redirect()->route('crime.appeal-notices.index')
+            ->with('success', 'Cancelled. The case is back to where it was, and the ' . (count($roles) > 1 ? 'AG and DPP have' : 'AG has') . ' been told.');
     }
 
     /** AG: send the appeal to the DPP for allocation. */

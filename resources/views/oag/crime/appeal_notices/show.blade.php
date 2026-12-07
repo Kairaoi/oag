@@ -11,7 +11,7 @@
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
             <span>{{ $notice->case->case_name ?? 'Case' }}</span>
-            <span class="badge {{ ['with_ag' => 'bg-warning text-dark', 'with_dpp' => 'bg-info', 'allocated' => 'bg-success'][$notice->status] ?? 'bg-secondary' }}">{{ $notice->statusLabel() }}</span>
+            <span class="badge {{ $notice->trashed() ? 'bg-secondary' : ['with_ag' => 'bg-warning text-dark', 'with_dpp' => 'bg-info', 'allocated' => 'bg-success'][$notice->status] ?? 'bg-secondary' }}">{{ $notice->statusLabel() }}</span>
         </div>
         <div class="card-body">
             <div class="row">
@@ -82,6 +82,24 @@
                         <button type="submit" class="btn btn-outline-primary"><i class="fas fa-share me-1"></i>Send to the DPP for allocation</button>
                     </form>
                 @endif
+            </div>
+        </div>
+    @endif
+
+    @if ($notice->canCancel(auth()->user()))
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5">Recorded by mistake?</h2>
+                <p class="text-muted">Cancel it here if the accused has not appealed, or if it was recorded on the wrong case. This is possible only until a lawyer is given the appeal.</p>
+                <form method="POST" action="{{ route('crime.appeal-notices.cancel', $notice->id) }}"
+                      onsubmit="return confirm('Cancel this appeal? The AG will be told it was recorded by mistake.')">
+                    @csrf
+                    <label for="cancel_reason" class="form-label">What went wrong?</label>
+                    <input type="text" name="cancel_reason" id="cancel_reason" required maxlength="500" placeholder="For example: recorded on the wrong case"
+                           class="form-control @error('cancel_reason') is-invalid @enderror" value="{{ old('cancel_reason') }}">
+                    @error('cancel_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <button type="submit" class="btn btn-outline-danger mt-3">Recorded by mistake</button>
+                </form>
             </div>
         </div>
     @endif

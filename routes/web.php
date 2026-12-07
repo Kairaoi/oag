@@ -187,6 +187,7 @@ Route::post('court-cases/{id}/judgment-copies', [\App\Http\Controllers\Oag\Crime
 // Procedure 15(3): appeals lodged by the accused, allocated by the AG or DPP
 Route::match(['get', 'post'], 'appeal-notices/datatables', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'getDataTables'])->name('appeal-notices.datatables');
 Route::get('AppealNotice/{id}/create', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'create'])->name('AppealNotice.create');
+Route::post('appeal-notices/{id}/cancel', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'cancel'])->name('appeal-notices.cancel');
 Route::post('appeal-notices/{id}/send-to-dpp', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'sendToDpp'])->name('appeal-notices.send-to-dpp');
 Route::post('appeal-notices/{id}/allocate', [\App\Http\Controllers\Oag\Crime\AppealNoticeController::class, 'allocate'])->name('appeal-notices.allocate');
 Route::resource('appeal-notices', \App\Http\Controllers\Oag\Crime\AppealNoticeController::class)->only(['index', 'store', 'show']);
