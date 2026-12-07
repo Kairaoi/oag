@@ -61,7 +61,7 @@ Route::middleware(['auth'])->group(function () {
 Route::group([
     'as' => 'crime.',
     'prefix' => 'crime',
-    'middleware' => ['auth'],
+    'middleware' => ['auth', 'criminal'],
 ], function () {
     Route::resource('boards', \App\Http\Controllers\Oag\Crime\CrimeBoardController::class, ['only' => ['index']]);
 

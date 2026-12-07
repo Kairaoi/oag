@@ -74,6 +74,8 @@ class RegistryDispatchRepository extends CustomBaseRepository
                 'registry_dispatches.deleted_at',
             ]);
 
+        \App\Support\CrimeAccess::limit($query, 'registry_dispatches.case_id');
+
         if (!empty($search)) {
             $search = '%' . strtolower($search) . '%';
             $query->where(function ($q) use ($search) {

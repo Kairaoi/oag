@@ -121,7 +121,7 @@ class CourtNoticeController extends Controller
         $notice->load(['case.lawyer', 'case.accused', 'receivedBy', 'givenToLawyerBy']);
 
         // A lawyer (without oversight) sees notices on their own cases only.
-        if ($user->hasRole('user') && !$user->hasAnyRole(['registrar', 'dpp', 'ag', 'super_admin'])) {
+        if (\App\Support\CrimeAccess::ownOnly($user)) {
             $lawyerId = $notice->case?->lawyer_id;
             abort_unless($lawyerId === null || (int) $lawyerId === (int) $user->id, 403);
         }

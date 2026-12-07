@@ -26,17 +26,6 @@ trait AuthorizesCriminalCase
         }
     }
 
-    /** The DPP, AG, Registry and admin, and anyone given one of their case permissions. */
-    private function seesAllCriminalCases(User $user): bool
-    {
-        return $user->hasAnyRole(['dpp', 'ag', 'registrar', 'super_admin'])
-            || $user->canAny([
-                'Create:Case', 'Allocate:Case', 'Reallocate:Case', 'Review:Case', 'DecideAgReview:Case', 'FileCourtCase:Case',
-                'RecordClosure:Case', 'ReturnMagistratesReferral:Case', 'RecordCourtCaseClosure:Case',
-                'RecordCourtNotice:Case', 'DecideAppealGrounds:Case', 'AllocateAppeal:Case',
-            ]);
-    }
-
     /**
      * Limits records that belong to a case (through their "case" relation) to
      * what the signed-in user may see: the Criminal Division sees all of them,
@@ -45,7 +34,7 @@ trait AuthorizesCriminalCase
     private function visibleCaseRecords(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
     {
         $user = auth()->user();
-        if ($this->seesAllCriminalCases($user)) {
+        if (\App\Support\CrimeAccess::seesAll($user)) {
             return $query->whereHas('case');
         }
         abort_unless($user->hasRole('user'), 403);
@@ -58,7 +47,7 @@ trait AuthorizesCriminalCase
     {
         $user = auth()->user();
         abort_unless(
-            $this->seesAllCriminalCases($user) || ($user->hasRole('user') && $case && (int) $case->lawyer_id === (int) $user->id),
+            \App\Support\CrimeAccess::seesAll($user) || ($user->hasRole('user') && $case && (int) $case->lawyer_id === (int) $user->id),
             403
         );
     }

@@ -18,8 +18,8 @@ use Illuminate\Support\Collection;
  * the signed-in user at their step, and a working quick search.
  *
  * Case rows come from CriminalCaseRepository::getForDataTable(), so the
- * same visibility rule applies as on the case list (a lawyer who is not
- * also DPP/super_admin sees only unassigned + own cases) and the same derived status.
+ * same visibility rule applies as on the case list (a lawyer sees only
+ * their own cases) and the same derived status.
  */
 class CrimeBoardController extends Controller
 {
@@ -65,7 +65,7 @@ class CrimeBoardController extends Controller
             'recent' => $recent,
             'attention' => CrimeAttention::for($user, $rows),
             'lawyerCount' => User::role('user')->count(),
-            'scopedToOwn' => $user->hasRole('user') && ! $user->hasAnyRole(['dpp', 'super_admin']),
+            'scopedToOwn' => \App\Support\CrimeAccess::ownOnly($user),
             'search' => $this->search(trim((string) $request->query('q')), $rows),
             'q' => trim((string) $request->query('q')),
         ]);

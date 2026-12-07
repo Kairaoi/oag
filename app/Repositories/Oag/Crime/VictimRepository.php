@@ -73,6 +73,8 @@ class VictimRepository extends CustomBaseRepository
         $dataTableQuery->leftJoin('users', 'victims.created_by', '=', 'users.id')
                        ->select('victims.*', 'users.name as created_by_name');
     
+        \App\Support\CrimeAccess::limit($dataTableQuery, 'victims.case_id');
+
         // Apply search filters
         if (!empty($search)) {
             $search = '%' . strtolower($search) . '%';

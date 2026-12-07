@@ -62,13 +62,13 @@ class CaseReviewController extends Controller
     /**
      * Cases with a review, or accepted and waiting for one, with the next step
      * for the assigned lawyer; what is waiting on the signed-in user first.
-     * A lawyer who is not also DPP/super_admin sees only their own cases.
+     * A lawyer sees only their own cases.
      */
     private function reviewRows(): \Illuminate\Support\Collection
     {
         $user = auth()->user();
         $isLawyer = $user->hasRole('user');
-        $ownOnly = $isLawyer && ! $user->hasAnyRole(['dpp', 'super_admin']);
+        $ownOnly = \App\Support\CrimeAccess::ownOnly($user);
         $mayView = $user->hasAnyRole(['user', 'dpp', 'super_admin']);
 
         $cases = $this->criminalCaseRepository->getForDataTable()

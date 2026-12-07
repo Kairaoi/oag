@@ -31,8 +31,7 @@ class CourtOfAppealController extends Controller
 
     public function index()
     {
-        $appeals = $this->courtOfAppealRepository->all();
-        // dd($appeals);
+        $appeals = \App\Support\CrimeAccess::limit(\App\Models\OAG\Crime\CourtOfAppeal::query(), 'court_of_appeals.case_id')->get();
         return view('oag.crime.court_of_appeals.index', compact('appeals'));
     }
 

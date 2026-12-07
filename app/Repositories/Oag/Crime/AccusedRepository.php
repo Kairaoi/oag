@@ -86,6 +86,8 @@ class AccusedRepository extends CustomBaseRepository
                         WHERE case_offence.case_id = accused.case_id) as category_name"),
         ]);
 
+    \App\Support\CrimeAccess::limit($dataTableQuery, 'accused.case_id');
+
     if (!empty($search)) {
         $search = '%' . strtolower($search) . '%';
         $dataTableQuery->where(function ($query) use ($search) {

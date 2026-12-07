@@ -75,7 +75,7 @@ class CourtCaseController extends Controller
     /** A lawyer (without DPP/admin oversight) works only on their own cases. */
     private function seesOwnOnly($user): bool
     {
-        return $user->hasRole('user') && !$user->hasAnyRole(['dpp', 'ag', 'registrar', 'super_admin']);
+        return \App\Support\CrimeAccess::ownOnly($user);
     }
 
     private function findViewable($id): CourtCase

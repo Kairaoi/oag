@@ -88,7 +88,7 @@ class AgReviewController extends Controller
     {
         $user = auth()->user();
         $rows = $this->agReviewRepository->getForDataTable($search);
-        if ($user->hasRole('user') && !$user->hasAnyRole(['dpp', 'ag', 'registrar', 'super_admin'])) {
+        if (\App\Support\CrimeAccess::ownOnly($user)) {
             $rows = $rows->filter(fn ($r) => (int) $r->lawyer_id === (int) $user->id || (int) $r->submitted_by === (int) $user->id)->values();
         }
 

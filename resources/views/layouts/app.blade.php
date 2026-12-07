@@ -66,10 +66,10 @@
                                     Case Management
                                 </a>
                                 <div class="dropdown-menu" aria-labelledby="caseManagementDropdown">
-                                    @unless(auth()->user()->hasRole('staff'))
+                                    @if (\App\Support\CrimeAccess::allowed(auth()->user()))
                                         <a class="dropdown-item" href="{{ route('crime.boards.index') }}">Crime Board</a>
                                         <a class="dropdown-item" href="{{ route('crime.criminalCase.index') }}">Criminal Case List</a>
-                                    @endunless
+                                    @endif
                                     @if (auth()->user()->hasRole('user') || auth()->user()->can('Review:Case'))
                                         <a class="dropdown-item" href="{{ route('crime.CaseReview.index') }}">Case Reviews</a>
                                     @endif

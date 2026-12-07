@@ -132,6 +132,11 @@ class CourtHearingTest extends TestCase
             $this->get(route('crime.court-hearings.edit', $hearing->id))->assertForbidden();
             $this->put(route('crime.court-hearings.update', $hearing->id), $data)->assertForbidden();
             $this->delete(route('crime.court-hearings.destroy', $hearing->id))->assertForbidden();
+            // Another lawyer or an outsider cannot see it either.
+            if (! $user->hasAnyRole(['registrar', 'ag'])) {
+                $this->get(route('crime.court-hearings.show', $hearing->id))->assertForbidden();
+                continue;
+            }
             $this->get(route('crime.court-hearings.index'))->assertOk();
             $this->get(route('crime.court-hearings.show', $hearing->id))->assertOk()
                 ->assertDontSee(route('crime.court-hearings.edit', $hearing->id));

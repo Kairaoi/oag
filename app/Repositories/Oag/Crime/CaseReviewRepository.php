@@ -101,10 +101,7 @@ class CaseReviewRepository extends CustomBaseRepository
         ->distinct();
 
     // Role-based restriction
-    $user = auth()->user();
-    if ($user && $user->hasRole('user')) {
-        $query->where('cases.lawyer_id', $user->id);
-    }
+    \App\Support\CrimeAccess::limit($query, 'cases.id');
 
     if (!empty($search)) {
         $search = '%' . strtolower($search) . '%';

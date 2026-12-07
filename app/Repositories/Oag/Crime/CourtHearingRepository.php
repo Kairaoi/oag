@@ -83,6 +83,8 @@ class CourtHearingRepository extends CustomBaseRepository
         
         ->distinct();
 
+    \App\Support\CrimeAccess::limit($dataTableQuery, 'court_hearings.case_id');
+
     // Handle soft deletes
     if ($trashed) {
         $dataTableQuery->onlyTrashed();

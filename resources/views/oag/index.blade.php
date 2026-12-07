@@ -55,7 +55,7 @@
             <h1 class="h3 fw-bold mb-0" style="color: #0a2463;">Crime Board</h1>
             <div class="text-muted">
                 {{ $totalCount }} {{ \Illuminate\Support\Str::plural('case', $totalCount) }}
-                @if ($scopedToOwn) assigned to you or unassigned @else across the office @endif
+                @if ($scopedToOwn) assigned to you @else across the office @endif
                 &middot; {{ $lawyerCount }} {{ \Illuminate\Support\Str::plural('lawyer', $lawyerCount) }}
             </div>
         </div>

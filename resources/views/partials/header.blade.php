@@ -23,6 +23,9 @@
         ['route' => 'legal.boards.index', 'match' => 'legal.*',   'icon' => 'fa-comments',      'label' => 'Legal Advice'],
         ['route' => 'draft.boards.index', 'match' => 'draft.*',   'icon' => 'fa-pen-nib',       'label' => 'Drafting'],
     ];
+    if (! auth()->user() || ! \App\Support\CrimeAccess::allowed(auth()->user())) {
+        unset($moduleNav[1]); // Criminal
+    }
 @endphp
 
 <nav class="module-nav no-print" aria-label="Divisions">

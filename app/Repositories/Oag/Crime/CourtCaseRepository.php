@@ -96,6 +96,8 @@ class CourtCaseRepository extends CustomBaseRepository
                 'court_cases.deleted_at'
             ]);
 
+        \App\Support\CrimeAccess::limit($query, 'court_cases.case_id');
+
         if (!empty($search)) {
             $search = '%' . strtolower($search) . '%';
             $query->where(function ($q) use ($search) {

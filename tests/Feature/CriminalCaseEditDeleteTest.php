@@ -57,7 +57,8 @@ class CriminalCaseEditDeleteTest extends TestCase
             $this->case->update(['status' => $status, 'lawyer_id' => $status === 'pending' ? null : $this->users['lawyer']->id]);
             $this->actingAs($this->users['hod'])->get($edit)->assertOk();
             $this->actingAs($this->users['lawyer'])->get($edit)->assertForbidden();
-            $this->get(route('crime.criminalCase.show', $this->case->id))->assertOk()->assertDontSee($edit, false);
+            $show = $this->get(route('crime.criminalCase.show', $this->case->id));
+            $status === 'pending' ? $show->assertForbidden() : $show->assertOk()->assertDontSee($edit, false);
         }
         $this->get(route('crime.criminalCase.index'))->assertOk()->assertSee('canEditAnyCase: false', false);
     }
@@ -162,6 +163,11 @@ class CriminalCaseEditDeleteTest extends TestCase
                 $this->get(route("crime.$kind.edit", $record->id))->assertForbidden();
                 $this->put(route("crime.$kind.update", $record->id), ['first_name' => 'Hijacked'] + $person)->assertForbidden();
                 $this->delete(route("crime.$kind.destroy", $record->id))->assertForbidden();
+                if ($who === 'otherLawyer') {
+                    $this->get(route("crime.$kind.show", $record->id))->assertForbidden();
+                    $this->getJson(route("crime.$kind.datatables"))->assertOk()->assertJsonCount(0, 'data');
+                    continue;
+                }
                 $this->get(route("crime.$kind.show", $record->id))->assertOk();
                 $this->assertFalse($canEdit());
             }

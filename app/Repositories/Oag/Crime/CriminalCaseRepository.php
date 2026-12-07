@@ -140,15 +140,8 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.status IN ('pending_hod','pending_ag','returned','advised_by_ag')) as open_assessment_count"),
         ]);
 
-    // 🔐 Role-based filtering: a plain lawyer (user role) can see only unassigned +
-    // self-assigned cases. The DPP and super_admin (even if they also hold
-    // the user role) always see every case.
-    if ($user->hasRole('user') && !$user->hasAnyRole(['dpp', 'super_admin'])) {
-        $query->where(function ($q) use ($user) {
-            $q->whereNull('cases.lawyer_id')
-              ->orWhere('cases.lawyer_id', $user->id);
-        });
-    }
+    // 🔐 A lawyer sees only their own cases; the Criminal Division sees every case.
+    \App\Support\CrimeAccess::limit($query, 'cases.id');
 
     // 🔍 Search functionality
     if (!empty($search)) {
@@ -350,7 +343,7 @@ private function determineCaseStatus($row): string
     
     public function pluck(): \Illuminate\Support\Collection
     {
-        return $this->getModelInstance()->pluck('case_name', 'id');
+        return \App\Support\CrimeAccess::limit($this->getModelInstance()->newQuery(), 'cases.id')->pluck('case_name', 'id');
     }
   
     /**
@@ -360,7 +353,7 @@ private function determineCaseStatus($row): string
  */
 public function getNonAppealCases()
 {
-    return $this->model
+    return \App\Support\CrimeAccess::limit($this->getModelInstance()->newQuery(), 'cases.id')
         ->where('is_appeal_case', false)
         ->where('is_on_appeal', false)
         ->pluck('case_name', 'id')

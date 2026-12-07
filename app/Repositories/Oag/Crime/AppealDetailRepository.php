@@ -79,6 +79,8 @@ class AppealDetailRepository extends CustomBaseRepository
                 'updater.name as updated_by_name',
             ]);
 
+        \App\Support\CrimeAccess::limit($query, 'appeal_details.case_id');
+
         if ($search) {
             $search = '%' . strtolower($search) . '%';
             $query->where(function ($q) use ($search) {
