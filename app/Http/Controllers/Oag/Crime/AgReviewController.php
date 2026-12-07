@@ -208,6 +208,11 @@ class AgReviewController extends Controller
     {
         $agReview = $this->agReviewRepository->getById($id);
         abort_if(!$agReview, 404);
+        // As in the list: a lawyer also keeps sight of a submission they made.
+        $user = auth()->user();
+        if (! ($user->hasRole('user') && (int) $agReview->submitted_by === (int) $user->id)) {
+            $this->assertCanViewCaseRecord($agReview->case);
+        }
 
         $agReview->load(['case.lawyer', 'case.accused', 'case.victims', 'case.offences', 'case.island', 'submittedBy', 'dpp']);
         $caseReview = $this->caseReviewRepository->getReviewsByCaseId($agReview->case_id)->first();

@@ -120,6 +120,24 @@ class AgReviewPermissionsTest extends TestCase
         }
     }
 
+    public function test_submission_page_is_for_the_criminal_division_and_its_own_lawyers(): void
+    {
+        $url = route('crime.ag-reviews.show', $this->makeReview()->id);
+        $newLawyer = User::factory()->create()->assignRole('user');
+
+        foreach ([User::factory()->create(), User::factory()->create()->assignRole('staff'), $newLawyer] as $user) {
+            $this->actingAs($user)->get($url)->assertForbidden();
+        }
+        foreach ($this->users as $user) {
+            $this->actingAs($user)->get($url)->assertOk();
+        }
+
+        // Moved to another lawyer: they can read it, and so can the one who submitted it.
+        $this->case->update(['lawyer_id' => $newLawyer->id]);
+        $this->actingAs($newLawyer)->get($url)->assertOk();
+        $this->actingAs($this->users['lawyer'])->get($url)->assertOk();
+    }
+
     public function test_show_page_offers_record_decision_only_to_the_ag_while_pending(): void
     {
         $review = $this->makeReview();
