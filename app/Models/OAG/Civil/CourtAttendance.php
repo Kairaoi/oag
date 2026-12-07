@@ -26,6 +26,10 @@ class CourtAttendance extends Model
         'updated_by',
     ];
 
+    protected $casts = [
+        'hearing_date' => 'date:Y-m-d',
+    ];
+
     /**
      * Relationships
      */
@@ -34,6 +38,12 @@ class CourtAttendance extends Model
     public function civilCase()
     {
         return $this->belongsTo(CivilCase::class);
+    }
+
+    // opposing_counsel_name holds a user id, despite its name
+    public function opposingCounsel()
+    {
+        return $this->belongsTo(User::class, 'opposing_counsel_name');
     }
 
     // Relation to User model for created_by

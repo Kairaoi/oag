@@ -49,6 +49,17 @@ class CounselController extends Controller
         return redirect()->route('draft.counsels.index')->with('success', 'Counsel created successfully.');
     }
 
+    public function show($id)
+    {
+        $counsel = $this->counselRepository->getById($id);
+
+        if (!$counsel) {
+            return redirect()->route('draft.counsels.index')->with('error', 'Counsel not found.');
+        }
+
+        return view('oag.draft.counsel.show', compact('counsel'));
+    }
+
     public function edit($id)
     {
         $counsel = $this->counselRepository->getById($id);

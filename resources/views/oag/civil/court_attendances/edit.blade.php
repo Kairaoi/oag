@@ -4,7 +4,7 @@
     <div class="container">
         <h1>Edit Court Attendance</h1>
 
-        <form action="{{ route('court_attendances.update', $courtAttendance->id) }}" method="POST">
+        <form action="{{ route('civil.courtattendance.update', $courtAttendance->id) }}" method="POST">
             @csrf
             @method('PUT')
             <div class="card">
@@ -27,7 +27,12 @@
                     <!-- Opposing Counsel Name -->
                     <div class="form-group">
                         <label for="opposing_counsel_name">Opposing Counsel Name</label>
-                        <input type="text" name="opposing_counsel_name" class="form-control" id="opposing_counsel_name" value="{{ old('opposing_counsel_name', $courtAttendance->opposing_counsel_name) }}" required>
+                        <select name="opposing_counsel_name" class="form-control" id="opposing_counsel_name" required>
+                            <option value="">Select Opposing Counsel</option>
+                            @foreach($lawyers as $id => $name)
+                                <option value="{{ $id }}" {{ old('opposing_counsel_name', $courtAttendance->opposing_counsel_name) == $id ? 'selected' : '' }}>{{ $name }}</option>
+                            @endforeach
+                        </select>
                         @error('opposing_counsel_name')
                             <div class="text-danger">{{ $message }}</div>
                         @enderror
@@ -36,7 +41,7 @@
                     <!-- Hearing Date -->
                     <div class="form-group">
                         <label for="hearing_date">Hearing Date</label>
-                        <input type="date" name="hearing_date" class="form-control" id="hearing_date" value="{{ old('hearing_date', $courtAttendance->hearing_date) }}" required>
+                        <input type="date" name="hearing_date" class="form-control" id="hearing_date" value="{{ old('hearing_date', $courtAttendance->hearing_date?->format('Y-m-d')) }}" required>
                         @error('hearing_date')
                             <div class="text-danger">{{ $message }}</div>
                         @enderror
@@ -51,7 +56,10 @@
                     <!-- Hearing Time -->
                     <div class="form-group">
                         <label for="hearing_time">Hearing Time</label>
-                        <input type="time" name="hearing_time" class="form-control" id="hearing_time" value="{{ old('hearing_time', $courtAttendance->hearing_time) }}">
+                        <input type="time" name="hearing_time" class="form-control" id="hearing_time" value="{{ old('hearing_time', $courtAttendance->hearing_time ? substr($courtAttendance->hearing_time, 0, 5) : '') }}">
+                        @error('hearing_time')
+                            <div class="text-danger">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <!-- Case Status -->
@@ -73,7 +81,7 @@
                 </div>
                 <div class="card-footer">
                     <button type="submit" class="btn btn-success">Update Court Attendance</button>
-                    <a href="{{ route('court_attendances.index') }}" class="btn btn-secondary">Cancel</a>
+                    <a href="{{ route('civil.courtattendance.index') }}" class="btn btn-secondary">Cancel</a>
                 </div>
             </div>
         </form>

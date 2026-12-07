@@ -64,13 +64,24 @@ class BillController extends Controller
         return redirect()->route('draft.bills.index')->with('success', 'Bill created successfully.');
     }
 
+    public function show($id)
+    {
+        $bill = $this->billRepository->getById($id);
+
+        if (!$bill) {
+            return redirect()->route('draft.bills.index')->with('error', 'Bill not found.');
+        }
+
+        return view('oag.draft.bill.show', compact('bill'));
+    }
+
     public function edit($id)
     {
         $bill = $this->billRepository->getById($id);
         $ministries = $this->ministryRepository->pluck();
 
         if (!$bill) {
-            return redirect()->route('bills.index')->with('error', 'Bill not found.');
+            return redirect()->route('draft.bills.index')->with('error', 'Bill not found.');
         }
 
         return view('oag.draft.bill.edit', compact('bill'))->with('ministries', $ministries);

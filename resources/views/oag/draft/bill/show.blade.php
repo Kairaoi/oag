@@ -5,7 +5,7 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('bills.index') }}">Bills</a></li>
+            <li class="breadcrumb-item"><a href="{{ route('draft.bills.index') }}">Bills</a></li>
             <li class="breadcrumb-item active" aria-current="page">Show Bill</li>
         </ol>
     </nav>
@@ -27,6 +27,6 @@
         </div>
     </div>
 
-    <a href="{{ route('bills.index') }}" class="btn btn-secondary mt-3">Back to Bills</a>
+    <a href="{{ route('draft.bills.index') }}" class="btn btn-secondary mt-3">Back to Bills</a>
 </div>
 @endsection

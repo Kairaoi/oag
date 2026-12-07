@@ -116,7 +116,7 @@ class LegalTaskController extends Controller
             return response()->json(['message' => 'Legal task not found'], Response::HTTP_NOT_FOUND);
         }
 
-        return view('oag.civil.legal_tasks.show', compact('legalTask')); // Update view path if necessary
+        return redirect()->route('legal.legal_tasks.edit', $legalTask->id); // no separate detail page yet
     }
 
     /**
@@ -130,7 +130,7 @@ class LegalTaskController extends Controller
         $legalTask = $this->legalTaskRepository->getById($id);
 
         if (!$legalTask) {
-            return redirect()->route('legal.legal_task.index')->with('error', 'Legal task not found.');
+            return redirect()->route('legal.legal_tasks.index')->with('error', 'Legal task not found.');
         }
 
         return view('oag.legal.tasks.edit', compact('legalTask')); // Update view path if necessary

@@ -221,7 +221,7 @@
                                 </optgroup>
                                 <optgroup label="External (Opposing Party)">
                                     @foreach($externalCounsels as $id => $name)
-                                        <option value="{{ $id }}" data-type="external" {{ $counsel->counsel_id == $id && $counsel->counsel_type == \App\Models\Oag\Civil2\ExternalCounsel::class ? 'selected' : '' }}>{{ $name }}</option>
+                                        <option value="{{ $id }}" data-type="external" {{ $counsel->counsel_id == $id && $counsel->counsel_type == \App\Models\OAG\Civil2\ExternalCounsel::class ? 'selected' : '' }}>{{ $name }}</option>
                                     @endforeach
                                 </optgroup>
                             </select>
@@ -231,7 +231,7 @@
                                 <option value="plaintiff" {{ $counsel->role == 'plaintiff' ? 'selected' : '' }}>Plaintiff</option>
                                 <option value="defendant" {{ $counsel->role == 'defendant' ? 'selected' : '' }}>Defendant</option>
                             </select>
-                            <input type="hidden" class="counsel-type" name="counsels[{{ $index }}][type]" value="{{ $counsel->counsel_type == \App\Models\Oag\Civil2\ExternalCounsel::class ? 'external' : 'user' }}">
+                            <input type="hidden" class="counsel-type" name="counsels[{{ $index }}][type]" value="{{ $counsel->counsel_type == \App\Models\OAG\Civil2\ExternalCounsel::class ? 'external' : 'user' }}">
                         </div>
                     </div>
                 @endforeach

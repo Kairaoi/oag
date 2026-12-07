@@ -104,9 +104,19 @@ class CourtAttendanceController extends Controller
     public function edit($id)
     {
         $courtAttendance = $this->courtAttendanceRepository->getById($id);
-        $civilCases = $this->civilCaseRepository->pluck();
 
-        return view('oag.civil.court_attendances.edit', compact('courtAttendance', 'civilCases'));
+        if (!$courtAttendance) {
+            return redirect()->route('civil.courtattendance.index')->with('error', 'Court attendance not found.');
+        }
+
+        $civilCases = $this->civilCaseRepository->pluck();
+        $lawyers = $this->userRepository->pluck();
+        // Keep the recorded person selectable even if they are no longer a lawyer here.
+        if ($courtAttendance->opposingCounsel) {
+            $lawyers->put($courtAttendance->opposingCounsel->id, $courtAttendance->opposingCounsel->name);
+        }
+
+        return view('oag.civil.court_attendances.edit', compact('courtAttendance', 'civilCases', 'lawyers'));
     }
 
     /**
@@ -121,7 +131,7 @@ class CourtAttendanceController extends Controller
     // Validate incoming data based on the schema provided
     $data = $request->validate([
         'civil_case_id' => 'required|exists:civil_cases,id',  // Ensure the civil_case_id exists in the 'civil_cases' table
-        'opposing_counsel_name' => 'required|string|max:255',
+        'opposing_counsel_name' => 'required|exists:users,id',  // A user id, as on the create form
         'hearing_date' => 'required|date',  // Validates the date format
         'hearing_type' => 'nullable|string|max:255',  // Optional field for hearing type
         'hearing_time' => 'nullable|date_format:H:i',  // Validates time format (HH:MM)
@@ -133,7 +143,7 @@ class CourtAttendanceController extends Controller
     $this->courtAttendanceRepository->update($id, $data);
 
     // Redirect back to the index page with a success message
-    return redirect()->route('court_attendances.index')->with('success', 'Court attendance updated successfully.');
+    return redirect()->route('civil.courtattendance.index')->with('success', 'Court attendance updated successfully.');
 }
 
 public function show($id)
@@ -143,11 +153,11 @@ public function show($id)
 
     // If the record does not exist, redirect back with an error message
     if (!$courtAttendance) {
-        return redirect()->route('court_attendances.index')->with('error', 'Court attendance not found.');
+        return redirect()->route('civil.courtattendance.index')->with('error', 'Court attendance not found.');
     }
 
     // Pass the retrieved record to the view
-    return view('court_attendances.show', compact('courtAttendance'));
+    return view('oag.civil.court_attendances.show', compact('courtAttendance'));
 }
 
     /**

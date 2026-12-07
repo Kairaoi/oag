@@ -7,7 +7,7 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('counsels.index') }}">Counsels</a></li>
+            <li class="breadcrumb-item"><a href="{{ route('draft.counsels.index') }}">Counsels</a></li>
             <li class="breadcrumb-item active" aria-current="page">View Counsel</li>
         </ol>
     </nav>
@@ -22,6 +22,6 @@
         <p><strong>Is Active:</strong> {{ $counsel->is_active ? 'Yes' : 'No' }}</p>
     </div>
 
-    <a href="{{ route('counsels.index') }}" class="btn btn-secondary btn-block mt-4">Back to List</a>
+    <a href="{{ route('draft.counsels.index') }}" class="btn btn-secondary btn-block mt-4">Back to List</a>
 </div>
 @endsection

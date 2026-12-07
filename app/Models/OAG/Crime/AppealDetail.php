@@ -8,8 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Models\User;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\OAG\Crime\CourtCase;
-use App\Models\Lookup\Island; // Assumed Island model
-use App\Models\Oag\Crime\Lawyer; // Assumed Lawyer model
+use App\Models\OAG\Crime\Island;
 
 class AppealDetail extends Model
 {
@@ -95,7 +94,7 @@ class AppealDetail extends Model
      */
     public function lawyer()
     {
-        return $this->belongsTo(Lawyer::class, 'lawyer_id');
+        return $this->belongsTo(User::class, 'lawyer_id'); // lawyers are users, as on CriminalCase
     }
 
     /**
