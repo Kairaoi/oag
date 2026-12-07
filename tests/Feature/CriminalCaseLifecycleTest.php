@@ -251,7 +251,7 @@ class CriminalCaseLifecycleTest extends TestCase
 
         $this->actingAs($this->registrar)->get(route('crime.criminalCase.create'))->assertOk()
             ->assertSee('Register a new case')->assertSee('DPP allocates')
-            ->assertSee('value="' . now()->format('Y-m-d') . '"', false);
+            ->assertSee('value="' . now('Pacific/Tarawa')->format('Y-m-d') . '"', false);
 
         // The form's starting text is not a name; dates must make sense.
         $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);
@@ -259,10 +259,10 @@ class CriminalCaseLifecycleTest extends TestCase
         $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $file + ['case_name' => 'Republic vs '])
             ->assertSessionHasErrors(['case_name' => 'Add the accused\'s name after "Republic vs".']);
         $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $file + [
-            'case_name' => 'Republic vs Tom', 'date_of_incident' => now()->addDay()->toDateString(),
+            'case_name' => 'Republic vs Tom', 'date_of_incident' => now('Pacific/Tarawa')->addDay()->toDateString(),
         ])->assertSessionHasErrors('date_of_incident');
         $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), array_merge($file, [
-            'case_name' => 'Republic vs Tom', 'date_file_received' => now()->addDay()->toDateString(),
+            'case_name' => 'Republic vs Tom', 'date_file_received' => now('Pacific/Tarawa')->addDay()->toDateString(),
         ]))->assertSessionHasErrors('date_file_received');
         $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $file + [
             'case_name' => 'Republic vs Tom', 'date_of_incident' => now()->subWeek()->toDateString(),
@@ -407,7 +407,7 @@ class CriminalCaseLifecycleTest extends TestCase
             ->assertDontSee('linear-gradient', false);
         $this->actingAs($this->registrar)->put(route('crime.criminalCase.update', $case->id), [
             'case_file_number' => $case->case_file_number, 'case_name' => $case->case_name, 'island_id' => $islandId,
-            'date_file_received' => $case->date_file_received->toDateString(), 'date_of_incident' => now()->addDay()->toDateString(),
+            'date_file_received' => $case->date_file_received->toDateString(), 'date_of_incident' => now('Pacific/Tarawa')->addDay()->toDateString(),
         ])->assertSessionHasErrors('date_of_incident');
         $this->actingAs($this->registrar)->put(route('crime.criminalCase.update', $case->id), [
             'case_file_number' => $case->case_file_number, 'case_name' => $case->case_name, 'island_id' => $islandId,

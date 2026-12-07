@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Oag\Crime;
 
 use App\Http\Controllers\Controller;
 use App\Models\OAG\Crime\Accused;
-use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\Victim;
 use App\Models\User;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
+use App\Support\CaseResult;
 use App\Support\CrimeAttention;
 use App\Support\CrimeWorkflow;
 use Illuminate\Http\Request;
@@ -42,8 +42,8 @@ class CrimeBoardController extends Controller
         // guilty / dismissed, unless an appeal changed it. Covers every case with that outcome,
         // whether still open, on appeal, returned to the Police or closed.
         $outcomes = [
-            'won' => fn ($r) => ($r->final_result ?? CourtCase::OUTCOME_FOR_VERDICT[$r->latest_verdict] ?? null) === 'win',
-            'lost' => fn ($r) => ($r->final_result ?? CourtCase::OUTCOME_FOR_VERDICT[$r->latest_verdict] ?? null) === 'lose',
+            'won' => fn ($r) => CaseResult::current($r) === 'win',
+            'lost' => fn ($r) => CaseResult::current($r) === 'lose',
         ];
         $outcome = array_key_exists($request->query('outcome'), $outcomes) ? $request->query('outcome') : null;
         $outcomeCounts = collect($outcomes)->map(fn ($test) => $rows->filter($test)->count());

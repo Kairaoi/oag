@@ -36,6 +36,12 @@ class CaseResult
         return $r->latest_appeal_judged && $r->latest_appeal_status !== 'appealed' ? $r->latest_appeal_outcome : null;
     }
 
+    /** The result as it stands now: until an appeal is decided, the trial's. */
+    public static function current(object $r): ?string
+    {
+        return self::final($r) ?? CourtCase::OUTCOME_FOR_VERDICT[$r->latest_verdict] ?? null;
+    }
+
     /** What a dismissed or withdrawn appeal means for the OAG, by who appealed. */
     public static function ofFailedAppeal(?string $filedBy): ?string
     {

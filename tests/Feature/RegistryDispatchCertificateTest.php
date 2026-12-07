@@ -138,7 +138,7 @@ class RegistryDispatchCertificateTest extends TestCase
             ->assertSee('Information by the Attorney-General')
             ->assertSee(self::SIGNATURE, false);
         $this->actingAs($lawClerk)->post(route('crime.registry-dispatches.store'), [
-            'case_id' => $case->id, 'date_dispatched' => now()->addDay()->toDateString(), 'dispatched_to' => 'High Court Registry',
+            'case_id' => $case->id, 'date_dispatched' => now('Pacific/Tarawa')->addDay()->toDateString(), 'dispatched_to' => 'High Court Registry',
         ])->assertSessionHasErrors('date_dispatched');
         $response = $this->actingAs($lawClerk)->post(route('crime.registry-dispatches.store'), [
             'case_id' => $case->id,

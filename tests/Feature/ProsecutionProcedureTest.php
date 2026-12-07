@@ -606,7 +606,7 @@ class ProsecutionProcedureTest extends TestCase
 
         // A genuine .docx that the server can only read as binary data: accepted.
         $this->submit($case, 'prosecute', [
-            'charge_files' => [$this->realUpload('charge.docx', random_bytes(2048))],
+            'charge_files' => [$this->realUpload('charge.docx', str_repeat("\x9f\x03\x77\x00\xe1", 2048 / 4))],
             'brief_files' => [$this->realUpload('brief.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")],
         ])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertCount(1, $this->latest($case)->documentsOf('charge'));
@@ -657,6 +657,8 @@ class ProsecutionProcedureTest extends TestCase
 
     public function test_related_records_lists_each_stage_of_the_case(): void
     {
+        // Midday in Tarawa, when the UTC and Tarawa dates are the same.
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-07 00:30', 'UTC'));
         $case = $this->reviewedCase('sufficient_evidence');
         $url = route('crime.relatedRecords', $case->id);
 
@@ -693,7 +695,7 @@ class ProsecutionProcedureTest extends TestCase
             ->assertSee('Register of Proceedings')
             // The certification is pre-filled with who issued it and when.
             ->assertSee($this->dpp->name . ', Director of Public Prosecutions')
-            ->assertSee(now()->format('d F Y'))
+            ->assertSee(now('Pacific/Tarawa')->format('d F Y'))
             ->assertDontSee('Check date');
 
         // A judgment typed with a date years before the filing is flagged;

@@ -60,7 +60,7 @@ class CaseAllocatorRoleTest extends TestCase
             ->assertDontSee('Not A Lawyer')
             ->assertSee('Lightest workload first');
         $this->actingAs($this->allocator)->post(route('crime.criminalCase.allocateLawyer', $case->id), [
-            'to_lawyer_id' => $this->lawyer->id, 'reallocation_date' => now()->addDay()->toDateString(),
+            'to_lawyer_id' => $this->lawyer->id, 'reallocation_date' => now('Pacific/Tarawa')->addDay()->toDateString(),
         ])->assertSessionHasErrors('reallocation_date');
         $this->actingAs($this->allocator)->post(route('crime.criminalCase.allocateLawyer', $case->id), [
             'to_lawyer_id' => $this->lawyer->id,

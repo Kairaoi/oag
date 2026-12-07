@@ -88,6 +88,45 @@ class CrimeReportsTest extends TestCase
         $this->assertSame('Pre-Trial Conference (PTC)', $this->figures('hearings')['rows'][0]['type']);
     }
 
+    public function test_appeal_results_count_in_the_reports(): void
+    {
+        $this->actingAs($this->dpp);
+        $won = CriminalCase::where('case_file_number', 'F-1')->value('id');
+        $lost = CriminalCase::where('case_file_number', 'F-2')->value('id');
+        $appeal = \App\Models\OAG\Crime\AppealDetail::create(['case_id' => $won, 'appeal_case_number' => 'A-1', 'appeal_filing_date' => '2026-06-01',
+            'filing_date_source' => 'defendant', 'appeal_status' => 'pending', 'created_by' => $this->dpp->id]);
+
+        // Waiting: the trial result still counts.
+        $row = fn (string $file) => collect($this->figures('outcomes')['rows'])->firstWhere('file', $file);
+        $this->assertSame('50%', $this->figures('outcomes')['stats'][3][1]);
+        $this->assertSame(['Guilty', 'Waiting', 'Won (guilty)'], [$row('F-1')['verdict'], $row('F-1')['appeal'], $row('F-1')['outcome']]);
+        $this->assertSame('None', $row('F-2')['appeal']);
+        $this->assertSame([['Appeals', 1], ['Won', 0], ['Lost', 0], ['No result yet', 1]], $this->figures('appeals')['stats']);
+
+        // The accused wins: lost everywhere.
+        $appeal->update(['judgment_delivered_date' => '2026-07-01', 'court_outcome' => 'lose']);
+        $this->assertSame([['Judgments', 2], ['Won', 0], ['Lost', 2], ['Success rate', '0%']], $this->figures('outcomes')['stats']);
+        $this->assertSame(['Guilty', 'Decided', 'Lost on appeal'], [$row('F-1')['verdict'], $row('F-1')['appeal'], $row('F-1')['outcome']]);
+        $this->assertSame(2, $this->figures('monthly')['stats'][3][1]);
+        $this->assertSame([0, 2], [$this->figures('islands')['rows'][0]['won'], $this->figures('islands')['rows'][0]['lost']]);
+
+        // The Republic wins the lost case in the Court of Appeal (same id, other table).
+        \App\Models\OAG\Crime\CourtOfAppeal::forceCreate(['id' => $appeal->id, 'case_id' => $lost, 'appeal_filing_date' => '2026-08-01', 'filing_date_source' => 'court',
+            'judgment_delivered_date' => '2026-09-01', 'court_outcome' => 'win', 'created_by' => $this->dpp->id, 'updated_by' => $this->dpp->id]);
+        $this->assertSame('Won on appeal', $row('F-2')['outcome']);
+        $report = $this->figures('appeals');
+        $this->assertSame([['Appeals', 2], ['Won', 1], ['Lost', 1], ['No result yet', 0]], $report['stats']);
+        $this->assertSame(['Court of Appeal', 'First appeal'], array_column($report['rows'], 'court'));
+        $this->assertSame(['The Republic', 'The accused'], array_column($report['rows'], 'by'));
+        $this->assertCount(1, $this->figures('appeals', ['to' => '2026-06-30'])['rows']);
+
+        // A dismissed appeal by the accused leaves the case won.
+        $appeal->update(['appeal_status' => 'dismissed', 'judgment_delivered_date' => null, 'court_outcome' => null]);
+        $this->assertSame('Won (guilty)', $row('F-1')['outcome']);
+        $this->assertSame('100%', $this->figures('outcomes')['stats'][3][1]);
+        $this->actingAs($this->lawyer)->get(route('crime.reports.show', 'appeals'))->assertOk()->assertDontSee('Republic vs Lost');
+    }
+
     public function test_offences_count_a_case_once(): void
     {
         $category = DB::table('offence_categories')->insertGetId(['category_name' => 'Test category', 'created_by' => $this->dpp->id]);

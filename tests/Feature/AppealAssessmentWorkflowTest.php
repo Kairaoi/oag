@@ -84,7 +84,7 @@ class AppealAssessmentWorkflowTest extends TestCase
         // A Word judgment the server can only read as binary data is accepted.
         $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $courtCase->id), [
             'grounds' => ['Judge misdirected on the law of self-defence', '', 'Verdict unsupported by the evidence'],
-            'judgment_file' => $real('judgment.docx', random_bytes(2048)),
+            'judgment_file' => $real('judgment.docx', str_repeat("\x9f\x03\x77\x00\xe1", 2048 / 4)),
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $assessment = AppealAssessment::where('court_case_id', $courtCase->id)->firstOrFail();

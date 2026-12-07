@@ -3,8 +3,10 @@
 namespace App\Support;
 
 use App\Models\OAG\Crime\Accused;
+use App\Models\OAG\Crime\AppealDetail;
 use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\CourtHearing;
+use App\Models\OAG\Crime\CourtOfAppeal;
 use App\Models\OAG\Crime\Victim;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
 use Carbon\Carbon;
@@ -25,6 +27,7 @@ class CrimeReports
     public const REPORTS = [
         'monthly' => ['Monthly summary', 'Files received and judgments delivered, month by month.', 'fa-calendar-alt', 'date received for files, and the judgment date for judgments', 'Statistics'],
         'outcomes' => ['Court outcomes', 'Judgments delivered, cases won and lost, and the success rate.', 'fa-gavel', 'judgment date', 'Statistics'],
+        'appeals' => ['Appeal results', 'Appeals by the accused and by the Republic, and who won.', 'fa-balance-scale', 'date the appeal was filed or received', 'Statistics'],
         'workload' => ['Lawyer workload', 'How many cases each lawyer has, and where they stand.', 'fa-user-tie', 'date file received', 'Statistics'],
         'offences' => ['Offences', 'How often each offence appears, and domestic violence cases.', 'fa-exclamation-triangle', 'date file received', 'Statistics'],
         'islands' => ['Cases by island', 'Open and closed cases for each island.', 'fa-map-marker-alt', 'date file received', 'Statistics'],
@@ -41,7 +44,7 @@ class CrimeReports
         'withdrawn' => 'Withdrawn',
         'other' => 'Other',
     ];
-    private const LOST = ['not_guilty', 'dismissed'];
+    private const AFTER_APPEAL = 'Won and lost include appeal results. While an appeal is waiting, the trial result counts.';
     private const UNALLOCATED = 'Not yet allocated';
 
     private Collection $all;
@@ -54,6 +57,7 @@ class CrimeReports
             $row->is_open = $row->stage !== 'closed';
             $row->lawyer = $row->lawyer_name ?: self::UNALLOCATED;
             $row->island = $row->island_name ?: 'Not recorded';
+            $row->result = CaseResult::current($row);
         });
     }
 
@@ -116,7 +120,14 @@ class CrimeReports
         return CourtCase::whereIn('case_id', $cases->keys())->whereNotNull('judgment_delivered_date')
             ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->get()
             ->filter(fn ($j) => $this->within($j->judgment_delivered_date, $f))
-            ->each(fn ($j) => $j->setRelation('row', $cases[$j->case_id]));
+            ->each(function ($j) use ($cases) {
+                $row = $cases[$j->case_id];
+                $j->setRelation('row', $row);
+                // An appeal is against the case's latest judgment.
+                $j->is_latest = (int) $row->latest_judged_court_case_id === (int) $j->id;
+                $j->trial_result = CourtCase::OUTCOME_FOR_VERDICT[$j->verdict] ?? null;
+                $j->result = $j->is_latest ? $row->result : $j->trial_result;
+            });
     }
 
     private function successRate(int $won, int $lost): string
@@ -157,12 +168,13 @@ class CrimeReports
             'month' => Carbon::parse("$m-01")->format('M Y'),
             'received' => count($received[$m] ?? []),
             'judgments' => count($judged[$m] ?? []),
-            'won' => collect($judged[$m] ?? [])->where('verdict', 'guilty')->count(),
-            'lost' => collect($judged[$m] ?? [])->whereIn('verdict', self::LOST)->count(),
+            'won' => collect($judged[$m] ?? [])->where('result', 'win')->count(),
+            'lost' => collect($judged[$m] ?? [])->where('result', 'lose')->count(),
         ]);
 
         return [
             'stats' => [['Files received', $rows->sum('received')], ['Judgments', $rows->sum('judgments')], ['Won', $rows->sum('won')], ['Lost', $rows->sum('lost')]],
+            'note' => self::AFTER_APPEAL . ' They are counted in the month of the trial judgment.',
             'chart' => ['Files received each month', $rows->pluck('received', 'month')->all()],
             'columns' => ['month' => 'Month', 'received' => 'Files received', 'judgments' => 'Judgments', 'won' => 'Won', 'lost' => 'Lost'],
             'numeric' => ['received', 'judgments', 'won', 'lost'],
@@ -173,15 +185,24 @@ class CrimeReports
     private function outcomes(array $f): array
     {
         $judgments = $this->judgments($f);
-        $label = fn ($j) => self::VERDICTS[$j->verdict] ?? 'Verdict not recorded';
-        $won = $judgments->where('verdict', 'guilty')->count();
-        $lost = $judgments->whereIn('verdict', self::LOST)->count();
+        $verdict = fn ($j) => CourtCase::VERDICTS[$j->verdict] ?? 'Not recorded';
+        $label = fn ($j) => $j->result !== $j->trial_result
+            ? ['win' => 'Won on appeal', 'lose' => 'Lost on appeal'][$j->result]
+            : (self::VERDICTS[$j->verdict] ?? 'Verdict not recorded');
+        $appeal = fn ($j) => match (true) {
+            ! $j->is_latest => 'None',
+            $j->row->open_appeal_notice_count > 0, $j->row->open_court_of_appeal_count > 0 => 'Waiting',
+            $j->row->appeal_count + $j->row->court_of_appeal_count == 0 => 'None',
+            default => $j->row->final_result ? 'Decided' : 'Waiting',
+        };
+        $won = $judgments->where('result', 'win')->count();
+        $lost = $judgments->where('result', 'lose')->count();
 
         return [
             'stats' => [['Judgments', $judgments->count()], ['Won', $won], ['Lost', $lost], ['Success rate', $this->successRate($won, $lost)]],
-            'note' => 'Success rate = won ÷ (won + lost). Withdrawn and other outcomes are not counted in it. These are the first court judgments, not appeal results.',
+            'note' => 'Success rate = won ÷ (won + lost). Withdrawn and other outcomes are not counted in it. ' . self::AFTER_APPEAL,
             'chart' => ['Judgments by outcome', $this->tally($judgments, $label)],
-            'columns' => ['date' => 'Judgment date', 'file' => 'File no.', 'case' => 'Case', 'court_no' => 'Court case no.', 'lawyer' => 'Lawyer', 'outcome' => 'Outcome'],
+            'columns' => ['date' => 'Judgment date', 'file' => 'File no.', 'case' => 'Case', 'court_no' => 'Court case no.', 'lawyer' => 'Lawyer', 'verdict' => 'Trial verdict', 'appeal' => 'Appeal', 'outcome' => 'Result now'],
             'rows' => $judgments->map(fn ($j) => [
                 '_case_id' => $j->case_id,
                 'date' => $this->day($j->judgment_delivered_date),
@@ -189,8 +210,58 @@ class CrimeReports
                 'case' => $j->row->case_name,
                 'court_no' => $j->high_court_case_number ?: $j->magistrate_court_case_number,
                 'lawyer' => $j->row->lawyer,
+                'verdict' => $verdict($j),
+                'appeal' => $appeal($j),
                 'outcome' => $label($j),
             ])->values()->all(),
+        ];
+    }
+
+    /** Every recorded appeal, at both levels; won and lost are the OAG's. */
+    private function appeals(array $f): array
+    {
+        $cases = $this->matching($f)->keyBy('id');
+        $result = function ($a) {
+            if (in_array($a->appeal_status, CaseResult::FAILED_APPEAL, true)) {
+                return CaseResult::ofFailedAppeal($a->filing_date_source);
+            }
+
+            return $a->judgment_delivered_date ? $a->court_outcome : null;
+        };
+        $load = fn (string $model, string $court) => $model::whereIn('case_id', $cases->keys())->get()
+            ->each(function ($a) use ($court, $result) {
+                $a->court = $court;
+                $a->result = $result($a);
+            });
+        // toBase(): the two tables' ids overlap, and merging models is by id.
+        $appeals = $load(AppealDetail::class, 'First appeal')->toBase()->merge($load(CourtOfAppeal::class, 'Court of Appeal'))
+            ->filter(fn ($a) => $this->within($a->appeal_filing_date, $f))
+            ->sortByDesc(fn ($a) => $this->day($a->appeal_filing_date))->values();
+        $label = fn ($a) => match (true) {
+            $a->result !== null => ['win' => 'Won', 'lose' => 'Lost'][$a->result] ?? ucfirst($a->result),
+            (bool) $a->judgment_delivered_date => 'Result not recorded',
+            $a->appeal_status === 'appealed' => 'Taken to the Court of Appeal',
+            default => 'Waiting',
+        };
+        $won = $appeals->where('result', 'win')->count();
+        $lost = $appeals->where('result', 'lose')->count();
+
+        return [
+            'stats' => [['Appeals', $appeals->count()], ['Won', $won], ['Lost', $lost], ['No result yet', $appeals->count() - $won - $lost]],
+            'note' => 'Won and lost are for the OAG: if the accused wins an appeal, it is counted as lost. A case that went to both courts is listed twice.',
+            'chart' => ['Appeals by result', $this->tally($appeals, $label)],
+            'columns' => ['filed' => 'Filed', 'file' => 'File no.', 'case' => 'Case', 'court' => 'Court', 'by' => 'Who appealed', 'lawyer' => 'Lawyer', 'judged' => 'Judgment date', 'result' => 'Result'],
+            'rows' => $appeals->map(fn ($a) => [
+                '_case_id' => $a->case_id,
+                'filed' => $this->day($a->appeal_filing_date),
+                'file' => $cases[$a->case_id]->case_file_number,
+                'case' => $cases[$a->case_id]->case_name,
+                'court' => $a->court,
+                'by' => ['court' => 'The Republic', 'defendant' => 'The accused'][$a->filing_date_source] ?? 'Not recorded',
+                'lawyer' => $cases[$a->case_id]->lawyer,
+                'judged' => $this->day($a->judgment_delivered_date),
+                'result' => $label($a),
+            ])->all(),
         ];
     }
 
@@ -202,8 +273,8 @@ class CrimeReports
             'open' => $group->where('is_open', true)->count(),
             'in_court' => $group->where('stage', 'court')->count(),
             'closed' => $group->where('is_open', false)->count(),
-            'won' => $group->where('latest_verdict', 'guilty')->count(),
-            'lost' => $group->whereIn('latest_verdict', self::LOST)->count(),
+            'won' => $group->where('result', 'win')->count(),
+            'lost' => $group->where('result', 'lose')->count(),
         ])->sortByDesc('total')->values();
     }
 
@@ -221,6 +292,7 @@ class CrimeReports
                 ['Lawyers with cases', $rows->where('lawyer', '!=', self::UNALLOCATED)->count()],
                 [self::UNALLOCATED, $cases->where('lawyer', self::UNALLOCATED)->count()],
             ],
+            'note' => self::AFTER_APPEAL,
             'chart' => ['Open cases for each lawyer', $rows->sortByDesc('open')->pluck('open', 'lawyer')->all()],
             'columns' => ['lawyer' => 'Lawyer'] + self::BREAKDOWN,
             'numeric' => array_keys(self::BREAKDOWN),
@@ -235,6 +307,7 @@ class CrimeReports
 
         return [
             'stats' => [['Cases', $cases->count()], ['Open', $cases->where('is_open', true)->count()], ['Islands', $rows->where('island', '!=', 'Not recorded')->count()]],
+            'note' => self::AFTER_APPEAL,
             'chart' => ['Cases by island', $rows->pluck('total', 'island')->all()],
             'columns' => ['island' => 'Island'] + self::BREAKDOWN,
             'numeric' => array_keys(self::BREAKDOWN),
