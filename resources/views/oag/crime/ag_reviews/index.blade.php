@@ -1,29 +1,127 @@
 @extends('layouts.app')
 
+@php
+    use App\Models\OAG\Crime\AgReview;
+    $user = auth()->user();
+    $fmt = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : null;
+    $daysSince = fn ($d) => $d ? (int) \Carbon\Carbon::parse($d)->startOfDay()->diffInDays(now()->startOfDay()) : null;
+    $stageBadges = [
+        AgReview::STATUS_PENDING_DPP => 'bg-info text-dark',
+        AgReview::STATUS_PENDING_AG => 'bg-warning text-dark',
+        AgReview::STATUS_RETURNED_BY_AG => 'bg-danger',
+        AgReview::STATUS_RETURNED => 'bg-secondary',
+        AgReview::STATUS_APPROVED => 'bg-success',
+    ];
+    $total = $stageCounts->sum();
+@endphp
+
+@push('styles')
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
+<style>
+    .sb-head h1 { color: #0a2463; }
+    .sb-queue { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .9rem; }
+    .sb-item { background: #fff; border: 1px solid #e3e7ef; border-left: 4px solid #f5a623; border-radius: 12px; padding: 1rem 1.1rem;
+        display: flex; flex-direction: column; gap: .35rem; }
+    .sb-item.overdue { border-left-color: #dc3545; }
+    .sb-item .name { font-weight: 600; color: #1c2434; font-size: 1.02rem; }
+    .sb-item .sub { font-size: .82rem; color: #6b7280; }
+    .sb-item .rec { font-size: .88rem; color: #1c2434; }
+    .sb-item .wait { font-size: .8rem; font-weight: 600; color: #8a5a00; }
+    .sb-item.overdue .wait { color: #b02a37; }
+    .sb-clear { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; padding: 1.25rem; color: #5d6779; display: flex; gap: .75rem; align-items: center; }
+    .sb-clear i { font-size: 1.6rem; color: #198754; }
+    .sb-filters { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .sb-filters button { border: 1px solid #d5dbe7; background: #fff; border-radius: 999px; padding: .3rem .8rem; font-size: .85rem; color: #3b4458; }
+    .sb-filters button.active { background: #0a2463; border-color: #0a2463; color: #fff; }
+    .sb-filters .count { opacity: .7; margin-left: .2rem; }
+    .sb-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; padding: 1rem 1.25rem; }
+    #ag-review-table { width: 100% !important; }
+    #ag-review-table thead th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #5d6779; border-bottom: 1px solid #e3e7ef; }
+    #ag-review-table tbody td { vertical-align: middle; border-top: 1px solid #f0f2f6; }
+    .sb-name { font-weight: 600; color: #1c2434; text-decoration: none; }
+    .sb-name:hover { color: #0a2463; text-decoration: underline; }
+    .sb-muted { color: #b6bdc9; }
+</style>
+@endpush
+
 @section('content')
-<div class="container mt-5">
+<div class="container my-4">
     <nav aria-label="breadcrumb">
         {{ Breadcrumbs::render() }}
     </nav>
 
-    <h2 class="text-center mb-2">DPP &amp; AG Submissions</h2>
-    <p class="text-center text-muted mb-4">The lawyer submits to the DPP, the DPP forwards to the AG, and returns come back through the DPP.</p>
+    <div class="sb-head mb-4">
+        <h1 class="h3 mb-1">Submissions to the DPP and AG</h1>
+        <div class="text-muted">The lawyer submits the brief and charge to the DPP, the DPP forwards it to the AG, and returns come back through the DPP.</div>
+    </div>
 
-    <div class="table-responsive shadow-lg rounded-3">
-        <table class="table table-striped table-hover" id="ag-review-table">
-            <thead class="thead-dark">
+    {{-- What is waiting on this user --}}
+    @if ($queueTitle)
+        <div class="d-flex align-items-center gap-2 mb-2">
+            <h2 class="h5 mb-0" style="color:#0a2463;">{{ $queueTitle }}</h2>
+            <span class="badge rounded-pill {{ $queue->isEmpty() ? 'bg-light text-muted border' : 'bg-warning text-dark' }}">{{ $queue->count() }}</span>
+        </div>
+        @if ($queue->isEmpty())
+            <div class="sb-clear mb-4"><i class="fas fa-check-circle"></i><div><div class="fw-semibold text-dark">All clear</div><div class="small">Nothing is waiting on you.</div></div></div>
+        @else
+            <div class="sb-queue mb-4">
+                @foreach ($queue as $row)
+                    @php
+                        $since = $row->{$queueSince} ?? $row->submitted_at;
+                        $days = $daysSince($since);
+                        $overdue = $days !== null && $days >= 7;
+                    @endphp
+                    <div class="sb-item {{ $overdue ? 'overdue' : '' }}">
+                        <div class="d-flex justify-content-between gap-2">
+                            <div class="name">{{ $row->case_name }}</div>
+                            <span class="badge {{ $stageBadges[$row->stage] ?? 'bg-secondary' }} align-self-start">{{ AgReview::STATUSES[$row->stage] ?? $row->stage }}</span>
+                        </div>
+                        <div class="sub">{{ $row->case_file_number }} &middot; {{ $row->submitted_by_name }} &middot; submitted {{ $fmt($row->submitted_at) }}</div>
+                        <div class="rec"><i class="fas fa-gavel me-1 text-muted"></i>{{ AgReview::RECOMMENDATIONS[$row->recommendation] ?? $row->recommendation }}</div>
+                        @if ($days !== null)
+                            <div class="wait"><i class="far fa-clock me-1"></i>{{ $days === 0 ? 'Arrived today' : 'Waiting '.$days.' '.\Illuminate\Support\Str::plural('day', $days) }}</div>
+                        @endif
+                        <div class="mt-1">
+                            @if ($user->can('DecideAgReview:Case') && $row->stage === AgReview::STATUS_PENDING_AG)
+                                <a href="{{ route('crime.ag-reviews.edit', $row->id) }}" class="btn btn-primary btn-sm"><i class="fas fa-stamp me-1"></i> Review and decide</a>
+                            @elseif ($row->stage === AgReview::STATUS_RETURNED)
+                                <a href="{{ route('crime.AgReview.create', $row->case_id) }}" class="btn btn-primary btn-sm"><i class="fas fa-redo me-1"></i> Revise and resubmit</a>
+                                <a href="{{ route('crime.ag-reviews.show', $row->id) }}" class="btn btn-outline-secondary btn-sm">See comments</a>
+                            @else
+                                <a href="{{ route('crime.ag-reviews.show', $row->id) }}" class="btn btn-primary btn-sm"><i class="fas fa-user-tie me-1"></i> Review</a>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    @endif
+
+    {{-- Everything, filtered by stage --}}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h2 class="h5 mb-0 me-2" style="color:#0a2463;">All submissions</h2>
+        <div class="sb-filters" id="stage-filters">
+            <button type="button" class="active" data-stage="">All<span class="count">{{ $total }}</span></button>
+            @foreach (AgReview::STATUSES as $key => $label)
+                @if ($stageCounts->get($key))
+                    <button type="button" data-stage="{{ $key }}">{{ $label }}<span class="count">{{ $stageCounts->get($key) }}</span></button>
+                @endif
+            @endforeach
+        </div>
+    </div>
+    <div class="sb-card">
+        <table class="table mb-0" id="ag-review-table">
+            <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Case Name</th>
+                    <th>Case</th>
                     <th>Recommendation</th>
-                    <th>Submitted</th>
                     <th>Lawyer</th>
+                    <th>Submitted</th>
                     <th>Stage</th>
-                    <th>AG Decision Date</th>
-                    <th>Actions</th>
+                    <th>AG decision</th>
+                    <th class="text-end">Actions</th>
                 </tr>
             </thead>
-            <tbody></tbody>
         </table>
     </div>
 </div>
@@ -31,9 +129,7 @@
 
 @push('scripts')
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
 <script src="https://cdn.datatables.net/1.10.25/js/jquery.dataTables.min.js"></script>
-
 <script>
 $(document).ready(function () {
     const routeUrls = {
@@ -42,39 +138,42 @@ $(document).ready(function () {
         destroy: @json(route('crime.ag-reviews.destroy', ':id')),
     };
     // Mirror AgReview::canRecordDecision() / canDppAct() / canBeDeletedBy().
-    const isAg = {{ auth()->user()->hasRole('cm.ag') ? 'true' : 'false' }};
-    const isDpp = {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }};
-    const stages = @json(\App\Models\OAG\Crime\AgReview::STATUSES);
-    const recommendations = @json(\App\Models\OAG\Crime\AgReview::RECOMMENDATIONS);
-    const stageBadges = { pending_dpp: 'bg-info', pending_ag: 'bg-warning text-dark', returned_by_ag: 'bg-danger', returned: 'bg-secondary', approved: 'bg-success' };
+    const isAg = {{ $user->can('DecideAgReview:Case') ? 'true' : 'false' }};
+    const isDpp = {{ $user->can('Review:Case') ? 'true' : 'false' }};
+    const stages = @json(AgReview::STATUSES);
+    const recommendations = @json(AgReview::RECOMMENDATIONS);
+    const stageBadges = @json($stageBadges);
+    const esc = (v) => $('<div>').text(v == null ? '' : String(v)).html();
+    const date = (v) => v ? new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '<span class="sb-muted">—</span>';
+    let stageFilter = '';
 
     const table = $('#ag-review-table').DataTable({
         processing: true,
         serverSide: true,
-        ajax: '{{ route('crime.ag-reviews.datatables') }}',
+        order: [],
+        ajax: { url: @json(route('crime.ag-reviews.datatables')), data: (d) => { d.stage = stageFilter; } },
+        language: { emptyTable: 'No submissions.' },
         columns: [
-            { data: 'id' },
-            { data: 'case_name', defaultContent: '' },
-            { data: 'recommendation', render: data => recommendations[data] || data || '' },
-            { data: 'submitted_at', render: data => data ? new Date(data).toLocaleDateString() : '' },
-            { data: 'submitted_by_name', defaultContent: '' },
-            { data: 'stage', render: data => `<span class="badge ${stageBadges[data] || 'bg-secondary'}">${stages[data] || data}</span>` },
-            { data: 'decision_date', render: data => data ? new Date(data).toLocaleDateString() : '' },
+            { data: 'case_name', render: (d, t, r) => `<a class="sb-name" href="${routeUrls.show.replace(':id', r.id)}">${esc(d)}</a>`
+                + (r.case_file_number ? `<div class="small text-muted">${esc(r.case_file_number)}</div>` : '') },
+            { data: 'recommendation', render: (d) => esc(recommendations[d] || d || '') },
+            { data: 'submitted_by_name', defaultContent: '', render: (d) => esc(d) },
+            { data: 'submitted_at', render: (d) => date(d) },
+            { data: 'stage', render: (d) => `<span class="badge ${stageBadges[d] || 'bg-secondary'}">${esc(stages[d] || d)}</span>` },
+            { data: 'decision_date', render: (d) => date(d) },
             {
-                data: null,
-                orderable: false,
-                searchable: false,
+                data: null, orderable: false, searchable: false, className: 'text-end text-nowrap',
                 render: function (row) {
                     const stage = row.stage;
-                    let html = `<a href="${routeUrls.show.replace(':id', row.id)}" class="btn btn-sm btn-info">Show</a>`;
+                    let html = `<a href="${routeUrls.show.replace(':id', row.id)}" class="btn btn-sm btn-outline-primary">View</a>`;
                     if (isDpp && (stage === 'pending_dpp' || stage === 'returned_by_ag')) {
-                        html += ` <a href="${routeUrls.show.replace(':id', row.id)}" class="btn btn-sm btn-primary">DPP Review</a>`;
+                        html += ` <a href="${routeUrls.show.replace(':id', row.id)}" class="btn btn-sm btn-primary">Review</a>`;
                     }
                     if (isAg && stage === 'pending_ag') {
-                        html += ` <a href="${routeUrls.edit.replace(':id', row.id)}" class="btn btn-sm btn-primary">Record Decision</a>`;
+                        html += ` <a href="${routeUrls.edit.replace(':id', row.id)}" class="btn btn-sm btn-primary">Decide</a>`;
                     }
                     if (isDpp && (stage === 'pending_dpp' || stage === 'pending_ag')) {
-                        html += ` <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteAgReview(${row.id})">Withdraw</button>`;
+                        html += ` <button type="button" class="btn btn-sm btn-light border text-danger" title="Withdraw" onclick="deleteAgReview(${row.id})"><i class="fas fa-undo"></i></button>`;
                     }
                     return html;
                 }
@@ -82,18 +181,23 @@ $(document).ready(function () {
         ]
     });
 
+    document.querySelectorAll('#stage-filters button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('#stage-filters button').forEach((b) => b.classList.toggle('active', b === btn));
+            stageFilter = btn.dataset.stage;
+            table.ajax.reload();
+        });
+    });
+
     window.deleteAgReview = function (id) {
         if (!confirm('Withdraw this submission? The lawyer will need to submit the file again.')) {
             return;
         }
-
         $.ajax({
             url: routeUrls.destroy.replace(':id', id),
             method: 'POST',
             data: { _method: 'DELETE', _token: '{{ csrf_token() }}' },
-            success: function () {
-                table.ajax.reload(null, false);
-            },
+            success: function () { window.location.reload(); },
             error: function () {
                 alert('Could not withdraw this submission. Only the DPP can withdraw one, and only before the AG has decided.');
             }

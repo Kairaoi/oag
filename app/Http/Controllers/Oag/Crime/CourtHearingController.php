@@ -56,7 +56,7 @@ class CourtHearingController extends Controller
     {
         $user = auth()->user();
 
-        return $user->hasRole('cm.admin')
+        return $user->hasAnyRole(['dpp', 'super_admin'])
             ? $this->criminalCaseRepository->pluck()
             : CriminalCase::where('lawyer_id', $user->id)->pluck('case_name', 'id');
     }
@@ -82,7 +82,7 @@ class CourtHearingController extends Controller
 
     public function create()
     {
-        abort_unless(auth()->user()->hasAnyRole(['cm.user', 'cm.admin']), 403);
+        abort_unless(auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']), 403);
 
         $cases = $this->selectableCases();
         return view('oag.court_hearing.create', compact('cases'));

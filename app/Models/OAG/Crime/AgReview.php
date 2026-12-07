@@ -32,6 +32,9 @@ class AgReview extends Model
         'decision_date',
         'ag_comments',
         'charge_signed_at',
+        'ag_signature_path',
+        'ag_signed_by',
+        'ag_signed_at',
         'brief_file_path',
         'brief_file_name',
         'charge_file_path',
@@ -48,6 +51,7 @@ class AgReview extends Model
         'dpp_decided_at' => 'datetime',
         'forwarded_to_ag_at' => 'date',
         'charge_signed_at' => 'date',
+        'ag_signed_at' => 'datetime',
     ];
 
     /*
@@ -157,10 +161,10 @@ class AgReview extends Model
      */
     public function canRecordDecision(User $user): bool
     {
-        return $this->isPending() && $user->hasRole('cm.ag');
+        return $this->isPending() && $user->can('DecideAgReview:Case');
     }
 
-    /** The DPP (cm.admin) reviews new submissions and AG returns. */
+    /** The DPP (Review:Case) reviews new submissions and AG returns. */
     public function awaitsDpp(): bool
     {
         return in_array($this->stage(), [self::STATUS_PENDING_DPP, self::STATUS_RETURNED_BY_AG], true);
@@ -168,7 +172,7 @@ class AgReview extends Model
 
     public function canDppAct(User $user): bool
     {
-        return $this->awaitsDpp() && $user->hasRole('cm.admin');
+        return $this->awaitsDpp() && $user->can('Review:Case');
     }
 
     /**
@@ -179,7 +183,7 @@ class AgReview extends Model
     public function canBeDeletedBy(User $user): bool
     {
         return in_array($this->stage(), [self::STATUS_PENDING_DPP, self::STATUS_PENDING_AG], true)
-            && $user->hasRole('cm.admin');
+            && $user->can('Review:Case');
     }
 
     public function documents()
@@ -216,5 +220,29 @@ class AgReview extends Model
     public function updatedBy()
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function signedBy()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'ag_signed_by');
+    }
+
+    public function isSigned(): bool
+    {
+        return (bool) $this->ag_signature_path;
+    }
+
+    /**
+     * The AG's signature as an inline image, so it prints on the charge in
+     * every view (including the public certificate link) without a separate
+     * authorised request.
+     */
+    public function signatureDataUri(): ?string
+    {
+        if (!$this->ag_signature_path || !\Illuminate\Support\Facades\Storage::disk('local')->exists($this->ag_signature_path)) {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode(\Illuminate\Support\Facades\Storage::disk('local')->get($this->ag_signature_path));
     }
 }

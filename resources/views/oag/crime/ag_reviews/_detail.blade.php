@@ -121,7 +121,7 @@
                     <div class="note-block mb-4">{{ $agReview->submission_notes ?: 'None provided' }}</div>
 
                     <div class="detail-label mb-2">Documents</div>
-                    @php $docs = $agReview->documents; @endphp
+                    @php $docs = $agReview->documents()->withCount('comments')->get(); @endphp
                     @if ($docs->isEmpty())
                         <p class="text-muted mb-0">None attached (paper file).</p>
                     @else
@@ -132,16 +132,16 @@
                                 <div class="row g-2 mb-3">
                                     @foreach ($ofType as $doc)
                                         <div class="col-md-6">
-                                            <a class="doc-link" href="{{ route('crime.ag-reviews.download', [$agReview->id, $doc->id]) }}">
-                                                <i class="fas {{ $fileIcon($doc->original_name) }}"></i>
-                                                <span class="text-truncate">{{ $doc->original_name }}</span>
-                                                <i class="fas fa-download ms-auto text-muted small"></i>
-                                            </a>
+                                            @include('oag.crime.ag_reviews._document_card', ['agReview' => $agReview, 'doc' => $doc, 'icon' => $fileIcon($doc->original_name)])
                                         </div>
                                     @endforeach
                                 </div>
                             @endif
                         @endforeach
+                    @endif
+                    @if ($docs->isNotEmpty())
+                        <div class="small text-muted"><i class="fas fa-eye me-1"></i> Hover a document for a quick look, or click it to open it and add comments.</div>
+                        @include('oag.crime.ag_reviews._document_viewer')
                     @endif
                 </div>
             </div>
@@ -188,13 +188,39 @@
                             <div class="col-sm-6"><div class="detail-label">Review date</div><div class="detail-value">{{ $caseReview->review_date ? \Carbon\Carbon::parse($caseReview->review_date)->format('j M Y') : '—' }}</div></div>
                             <div class="col-sm-6"><div class="detail-label">Offences charged</div><div class="detail-value">{{ $caseReview->offence_names ?: '—' }}</div></div>
                             <div class="col-sm-6"><div class="detail-label">Offence category</div><div class="detail-value">{{ $caseReview->category_names ?: '—' }}</div></div>
-                            <div class="col-12"><div class="detail-label">Offence particulars</div><div class="detail-value">{{ $caseReview->offence_particulars ?: '—' }}</div></div>
+                            @if ($caseReview->offence_particulars)
+                                <div class="col-12"><div class="detail-label">Offence particulars</div><div class="detail-value">{{ $caseReview->offence_particulars }}</div></div>
+                            @endif
                         @else
                             <div class="col-12 text-muted">No case review found for this case.</div>
                         @endif
                     </div>
                 </div>
             </div>
+
+            <!-- The charge as it will be filed: "Information by the Attorney-General" -->
+            @if ($agReview->isProsecution() && $case->offences->isNotEmpty())
+                <div class="card mb-4">
+                    <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                        @if ($agReview->isSigned())
+                            <span>Charge <span class="badge bg-success ms-1"><i class="fas fa-signature me-1"></i>Signed by the AG</span></span>
+                            <span class="small text-muted fw-normal">Court and date are added when the Registry files it</span>
+                        @else
+                            <span>Charge (draft)</span>
+                            <span class="small text-muted fw-normal">From the lawyer's Case Review &middot; the AG signs it on approval</span>
+                        @endif
+                    </div>
+                    <div class="card-body">
+                        @include('oag.crime.partials._charge_document', [
+                            'case' => $case, 'showFooter' => false, 'class' => 'charge-doc--preview',
+                            'signature' => $agReview->signatureDataUri(),
+                            'signedAt' => $agReview->ag_signed_at,
+                            'signerName' => $agReview->signedBy?->name,
+                        ])
+                    </div>
+                </div>
+                @include('oag.crime.partials._charge_document_styles')
+            @endif
 
             <!-- Earlier rounds -->
             @if ($priorSubmissions->isNotEmpty())

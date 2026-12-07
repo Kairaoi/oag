@@ -60,7 +60,7 @@ class CaseReviewController extends Controller
 
     public function create($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.user'), 403);
+        abort_unless(auth()->user()->hasRole('user'), 403);
 
         $case = $this->criminalCaseRepository->getById($id);
         abort_if(!$case, 404);
@@ -76,6 +76,7 @@ class CaseReviewController extends Controller
             return redirect()->route('crime.CaseReview.edit', $existingReview->id);
         }
 
+        $case->loadMissing(['accused', 'victims', 'island']);
         $reasonsForClosure = $this->reasonsForClosureRepository->pluck();
         $councils = $this->userRepository->pluck();
         $offences = $this->offenceRepository->pluck2();
@@ -215,6 +216,11 @@ class CaseReviewController extends Controller
             $syncData[$offence->id] = [
                 'category_id' => $categoryId,
                 'is_domestic_violence' => !empty($row['domestic_violence']),
+                // The charge document's per-count "Statement of Offence"
+                // ("... contrary to [statute_reference]") and "Particulars
+                // of Offence" narrative.
+                'statute_reference' => trim($row['statute_reference'] ?? '') ?: null,
+                'particulars' => trim($row['particulars'] ?? '') ?: null,
             ];
         }
 
@@ -244,9 +250,9 @@ class CaseReviewController extends Controller
         // The assigned lawyer revises the review (not while the file is with
         // the DPP/AG or approved); the DPP may open it to reallocate.
         $user = auth()->user();
-        $isLawyer = $user->hasRole('cm.user') && ($case->lawyer_id === null || (int) $case->lawyer_id === (int) $user->id);
-        abort_unless($isLawyer || $user->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES), 403, 'Only the assigned lawyer can change the case review.');
-        abort_if($isLawyer && !$user->hasRole('cm.admin') && \App\Support\DppSubmission::isLocked($case->id), 403,
+        $isLawyer = $user->hasRole('user') && ($case->lawyer_id === null || (int) $case->lawyer_id === (int) $user->id);
+        abort_unless($isLawyer || $user->can('Reallocate:Case'), 403, 'Only the assigned lawyer can change the case review.');
+        abort_if($isLawyer && !$user->hasAnyRole(['dpp', 'super_admin']) && \App\Support\DppSubmission::isLocked($case->id), 403,
             'The file is with the DPP or AG (or approved); the review can be revised only after it is returned.');
 
         $reasonsForClosure = $this->reasonsForClosureRepository->pluck();
@@ -397,6 +403,9 @@ class CaseReviewController extends Controller
 
     public function destroy($id)
     {
+        // Deleting a review isn't part of the procedure; super_admin only.
+        abort_unless(auth()->user()->hasRole('super_admin'), 403);
+
         $deleted = $this->caseReviewRepository->deleteById($id);
 
         if (!$deleted) {

@@ -7,7 +7,7 @@ use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -17,7 +17,7 @@ use Tests\TestCase;
  */
 class CriminalCaseLifecycleTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private User $lawyer;
     private User $hod;
@@ -28,15 +28,13 @@ class CriminalCaseLifecycleTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->lawyer = User::factory()->create()->assignRole('cm.user');
-        $this->hod = User::factory()->create()->assignRole('cm.admin');
-        $this->ag = User::factory()->create()->assignRole('cm.ag');
-        $this->registrar = User::factory()->create()->assignRole('cm.registrar');
+        $this->lawyer = User::factory()->create()->assignRole('user');
+        $this->hod = User::factory()->create()->assignRole('dpp');
+        $this->ag = User::factory()->create()->assignRole('ag');
+        $this->registrar = User::factory()->create()->assignRole('registrar');
     }
 
     private function makeCase(): CriminalCase
@@ -199,6 +197,39 @@ class CriminalCaseLifecycleTest extends TestCase
         $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), ['case_id' => $case->id])
             ->assertStatus(302); // passes authorization, fails ordinary validation
 
+        // The form opens on this case (no case to pick again) and shows the
+        // appeal decision being taken further.
+        $this->actingAs($this->lawyer)->get(route('crime.courtOfAppeal.create', $case->id))->assertOk()
+            ->assertSee('Take a case to the Court of Appeal')
+            ->assertSee('<input type="hidden" name="case_id" value="' . $case->id . '">', false)
+            ->assertSee('The appeal decision is what goes to the Court of Appeal.')
+            ->assertDontSee('Choose the case');
+        $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), [
+            'case_id' => $case->id, 'filing_date_source' => 'someone', 'appeal_filing_date' => now()->toDateString(),
+        ])->assertSessionHasErrors('filing_date_source');
+        $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), [
+            'case_id' => $case->id, 'filing_date_source' => 'defendant', 'appeal_filing_date' => now()->toDateString(),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseHas('court_of_appeals', ['case_id' => $case->id, 'filing_date_source' => 'defendant']);
+
+        // The record page reads in words, with Edit only for those allowed.
+        $coa = \App\Models\OAG\Crime\CourtOfAppeal::where('case_id', $case->id)->firstOrFail();
+        $this->actingAs($this->lawyer)->get(route('crime.courtOfAppeal.show', $coa->id))->assertOk()
+            ->assertSee('The accused (OAG responding)')
+            ->assertSee('Awaiting decision')
+            ->assertSee('How it got here')
+            ->assertSee(route('crime.courtOfAppeal.edit', $coa->id), false)
+            ->assertDontSee('Filing Date Source');
+        $this->actingAs($this->registrar)->get(route('crime.courtOfAppeal.show', $coa->id))->assertOk()
+            ->assertDontSee(route('crime.courtOfAppeal.edit', $coa->id), false);
+        $this->actingAs($this->registrar)->get(route('crime.courtOfAppeal.edit', $coa->id))->assertForbidden();
+
+        // Only the DPP can delete it.
+        foreach ([$this->registrar, $this->lawyer, $this->ag] as $user) {
+            $this->actingAs($user)->deleteJson(route('crime.courtOfAppeal.destroy', $coa->id))->assertForbidden();
+        }
+        $this->assertDatabaseHas('court_of_appeals', ['id' => $coa->id, 'deleted_at' => null]);
+
         // ...but not for a first appeal, which is against the court case's judgment.
         $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), [
             'case_id' => $case->id, 'filing_date_type' => 'defendant',
@@ -215,11 +246,176 @@ class CriminalCaseLifecycleTest extends TestCase
         foreach ([$outsider, $this->ag, $this->hod, $this->lawyer] as $user) {
             $this->actingAs($user)->get(route('crime.criminalCase.create'))->assertForbidden();
             $this->actingAs($user)->post(route('crime.criminalCase.store'), [])->assertForbidden();
-            $this->actingAs($user)->get(route('home'))->assertOk()->assertDontSee('New Case');
+            $this->actingAs($user)->get(route('home'))->assertOk()->assertDontSee('Register a case');
         }
 
-        $this->actingAs($this->registrar)->get(route('crime.criminalCase.create'))->assertOk();
-        $this->actingAs($this->registrar)->get(route('home'))->assertOk()->assertSee('New Case');
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.create'))->assertOk()
+            ->assertSee('Register a new case')->assertSee('DPP allocates')
+            ->assertSee('value="' . now()->format('Y-m-d') . '"', false);
+
+        // The form's starting text is not a name; dates must make sense.
+        $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);
+        $file = ['case_file_number' => 'NEW-' . uniqid(), 'date_file_received' => now()->toDateString(), 'island_id' => $islandId];
+        $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $file + ['case_name' => 'Republic vs '])
+            ->assertSessionHasErrors(['case_name' => 'Add the accused\'s name after "Republic vs".']);
+        $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $file + [
+            'case_name' => 'Republic vs Tom', 'date_of_incident' => now()->addDay()->toDateString(),
+        ])->assertSessionHasErrors('date_of_incident');
+        $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), array_merge($file, [
+            'case_name' => 'Republic vs Tom', 'date_file_received' => now()->addDay()->toDateString(),
+        ]))->assertSessionHasErrors('date_file_received');
+        $this->actingAs($this->registrar)->post(route('crime.criminalCase.store'), $file + [
+            'case_name' => 'Republic vs Tom', 'date_of_incident' => now()->subWeek()->toDateString(),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        // Step 2: the accused, on this case, listing who is already added.
+        $newCase = CriminalCase::where('case_file_number', $file['case_file_number'])->firstOrFail();
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.createAccused', $newCase->id))->assertOk()
+            ->assertSee('Add the accused')->assertSee('Republic vs Tom')
+            ->assertSee('Save and add victims')->assertDontSee('Already added');
+        $this->actingAs($this->registrar)->post(route('crime.accused.store'), [
+            'case_id' => $newCase->id, 'first_name' => 'Tom', 'last_name' => 'Teatao', 'gender' => 'Male',
+            'date_of_birth' => '1990-01-01', 'island_id' => $islandId, 'add_another_accused' => '1',
+        ])->assertRedirect(route('crime.criminalCase.createAccused', $newCase->id));
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.createAccused', $newCase->id))->assertOk()
+            ->assertSee('Already added')->assertSee('Tom Teatao')->assertSee('Add another accused');
+
+        // Several accused at once: an incomplete one is named in the error
+        // and nothing is saved; complete, they are saved together.
+        $two = [
+            ['first_name' => 'Mere', 'last_name' => 'Tabo', 'gender' => 'Female', 'date_of_birth' => '1995-05-05', 'island_id' => $islandId],
+            ['first_name' => 'Ioane', 'last_name' => 'Kaure', 'gender' => 'Male', 'date_of_birth' => '', 'island_id' => $islandId],
+        ];
+        $this->actingAs($this->registrar)->post(route('crime.accused.store'), ['case_id' => $newCase->id, 'accused' => $two])
+            ->assertSessionHasErrors(['accused.1.date_of_birth' => 'The Accused 2 — date of birth field is required.']);
+        $this->assertSame(1, $newCase->accused()->count());
+        $two[1]['date_of_birth'] = '2009-03-03';
+        $this->actingAs($this->registrar)->post(route('crime.accused.store'), ['case_id' => $newCase->id, 'accused' => $two, 'continue_to_victim' => '1'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('crime.criminalCase.createVictim', $newCase->id))
+            ->assertSessionHas('success', '2 accused added: Mere Tabo, Ioane Kaure. Now add the victims.');
+        $this->assertSame(3, $newCase->accused()->count());
+
+        // Step 3: the victims, several at once; then registration is done.
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.createVictim', $newCase->id))->assertOk()
+            ->assertSee('Add the victims')->assertSee('Mere Tabo')
+            ->assertSee('Add another victim')
+            ->assertSee('This case has victims')->assertSee('No victims on this file');
+
+        // A file with no victim finishes registration without anyone added.
+        $this->actingAs($this->registrar)->post(route('crime.victim.store'), ['case_id' => $newCase->id, 'no_victims' => '1'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('crime.criminalCase.show', $newCase->id))
+            ->assertSessionHas('success', 'Registration is complete, with no victims recorded; the DPP will allocate the case to a lawyer.');
+        $this->assertSame(0, $newCase->victims()->count());
+        $victims = [
+            ['first_name' => 'Tia', 'last_name' => 'Bwebwe', 'gender' => 'Female', 'date_of_birth' => now()->subYears(12)->toDateString(), 'island_id' => $islandId],
+            ['first_name' => 'Kam', 'last_name' => 'Rabwa', 'gender' => 'Male', 'date_of_birth' => '1980-01-01', 'island_id' => ''],
+        ];
+        $this->actingAs($this->registrar)->post(route('crime.victim.store'), ['case_id' => $newCase->id, 'victims' => $victims])
+            ->assertSessionHasErrors(['victims.1.island_id' => 'The Victim 2 — home island field is required.']);
+        $this->assertSame(0, $newCase->victims()->count());
+        $victims[1]['island_id'] = $islandId;
+        $this->actingAs($this->registrar)->post(route('crime.victim.store'), ['case_id' => $newCase->id, 'victims' => $victims])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('crime.criminalCase.show', $newCase->id))
+            ->assertSessionHas('success', '2 victims added: Tia Bwebwe, Kam Rabwa. Registration is complete; the DPP will allocate the case to a lawyer.');
+        $this->assertSame(['Under 13', 'Above 18'], $newCase->victims()->orderBy('id')->pluck('age_group')->all());
+        $this->actingAs($this->registrar)->get(route('home'))->assertOk()->assertSee('Register a case');
+    }
+
+    public function test_dashboard_shows_each_role_its_work_and_only_its_pages(): void
+    {
+        $case = $this->makeCase();
+        $case->update(['status' => 'allocated']);
+
+        // Lawyer: the allocated case is waiting on them; no registry or management links.
+        $this->actingAs($this->lawyer)->get(route('home'))->assertOk()
+            ->assertSee('Lawyer')
+            ->assertSee('Cases allocated to you to accept or reject')
+            ->assertSee('Your cases')
+            ->assertSee('Republic vs Test')
+            ->assertSee(route('crime.criminalCase.show', $case->id), false)
+            ->assertSee('My cases')
+            ->assertSee('Case reviews')
+            ->assertSee('Submissions')
+            ->assertSee('Court cases')
+            ->assertSee('Appeals')
+            ->assertSee('Court of Appeal')
+            ->assertDontSee('Crime board')
+            ->assertDontSee('Court hearings')
+            ->assertDontSee('Register a case')
+            ->assertDontSee('Registry dispatches')
+            ->assertDontSee('Victims')
+            ->assertDontSee('crime/reports', false)
+            ->assertDontSee('Criminal Case Management Portal');
+
+        // AG: approvals, appeals by the accused and reports; no lawyer pages.
+        $this->actingAs($this->ag)->get(route('home'))->assertOk()
+            ->assertSee('Attorney General')
+            ->assertSee('For your approval')
+            ->assertSee('Appeals by the accused')
+            ->assertSee('Reports')
+            ->assertSee('All clear')
+            ->assertSee('Recent cases')
+            ->assertDontSee('Case reviews')
+            ->assertDontSee('Register a case');
+
+        // Registry: registering, dispatching and court notices.
+        $this->actingAs($this->registrar)->get(route('home'))->assertOk()
+            ->assertSee('Registry')
+            ->assertSee('Registry dispatches')
+            ->assertSee('Court notices')
+            ->assertDontSee('For your approval');
+
+        // No criminal role: no crime links at all.
+        $this->actingAs(User::factory()->create())->get(route('home'))->assertOk()
+            ->assertSee('Use the menu above')
+            ->assertDontSee('Waiting on you');
+    }
+
+    public function test_ages_are_fixed_at_the_case_date_and_shown_with_the_date_of_birth(): void
+    {
+        // makeCase(): received a year ago, no incident date.
+        $case = $this->makeCase();
+        $case->update(['status' => 'pending']);
+        $islandId = $case->island_id;
+        $dob = now()->subYears(40)->subMonths(6)->toDateString(); // 40 today, 39 a year ago
+
+        $this->actingAs($this->registrar)->post(route('crime.accused.store'), ['case_id' => $case->id, 'accused' => [
+            ['first_name' => 'Aroi', 'last_name' => 'Teiti', 'gender' => 'Male', 'date_of_birth' => $dob, 'island_id' => $islandId],
+        ]])->assertSessionHasNoErrors();
+        $this->actingAs($this->registrar)->post(route('crime.victim.store'), ['case_id' => $case->id, 'victims' => [
+            ['first_name' => 'Nei', 'last_name' => 'Tabo', 'gender' => 'Female', 'date_of_birth' => now()->subYears(14)->subMonths(6)->toDateString(), 'island_id' => $islandId],
+        ]])->assertSessionHasNoErrors();
+
+        // Counted to when the file was received, not today.
+        $this->assertSame('39', (string) $case->accused()->first()->age);
+        $victim = $case->victims()->first();
+        $this->assertSame('13', (string) $victim->age);
+        $this->assertSame('Under 15', $victim->age_group);
+
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.show', $case->id))->assertOk()
+            ->assertSee('born ' . \Carbon\Carbon::parse($dob)->format('j M Y'))
+            ->assertSee('39 when the file was received');
+
+        // The edit form has the incident date; setting it recounts the ages
+        // to the incident, and saving returns to the case.
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.edit', $case->id))->assertOk()
+            ->assertSee('Edit case details')->assertSee('Date of incident')
+            ->assertSee('Add accused')->assertSee('Add victims')->assertSee('Aroi Teiti')
+            ->assertDontSee('linear-gradient', false);
+        $this->actingAs($this->registrar)->put(route('crime.criminalCase.update', $case->id), [
+            'case_file_number' => $case->case_file_number, 'case_name' => $case->case_name, 'island_id' => $islandId,
+            'date_file_received' => $case->date_file_received->toDateString(), 'date_of_incident' => now()->addDay()->toDateString(),
+        ])->assertSessionHasErrors('date_of_incident');
+        $this->actingAs($this->registrar)->put(route('crime.criminalCase.update', $case->id), [
+            'case_file_number' => $case->case_file_number, 'case_name' => $case->case_name, 'island_id' => $islandId,
+            'date_file_received' => $case->date_file_received->toDateString(), 'date_of_incident' => now()->subYears(3)->toDateString(),
+        ])->assertSessionHasNoErrors()->assertRedirect(route('crime.criminalCase.show', $case->id));
+        $this->assertSame('37', (string) $case->accused()->first()->age);
+        $this->assertSame('11', (string) $case->victims()->first()->age);
+        $this->assertSame('Under 13', $case->victims()->first()->age_group);
     }
 
     public function test_unused_case_statuses_are_rejected_by_the_database(): void

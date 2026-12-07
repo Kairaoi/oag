@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class CriminalCaseEditDeleteTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private array $users = [];
     private CriminalCase $case;
@@ -25,18 +25,16 @@ class CriminalCaseEditDeleteTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar', 'cm.allocator'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->users = [
-            'hod' => User::factory()->create()->assignRole('cm.admin'),
-            'registrar' => User::factory()->create()->assignRole('cm.registrar'),
-            'lawyer' => User::factory()->create()->assignRole('cm.user'),
-            'otherLawyer' => User::factory()->create()->assignRole('cm.user'),
-            'allocator' => User::factory()->create()->assignRole('cm.allocator'),
-            'ag' => User::factory()->create()->assignRole('cm.ag'),
+            'hod' => User::factory()->create()->assignRole('dpp'),
+            'registrar' => User::factory()->create()->assignRole('registrar'),
+            'lawyer' => User::factory()->create()->assignRole('user'),
+            'otherLawyer' => User::factory()->create()->assignRole('user'),
+            'allocator' => User::factory()->create()->givePermissionTo(['Allocate:Case', 'Reallocate:Case']),
+            'ag' => User::factory()->create()->assignRole('ag'),
         ];
 
         $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);

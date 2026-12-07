@@ -50,22 +50,28 @@ class AppealNoticeController extends Controller
 
     public function create($caseId)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->can('RecordCourtNotice:Case'), 403);
 
         $case = CriminalCase::find($caseId);
         abort_if(!$case, 404);
-        $courtCases = $this->assertCanRegister($case);
+        if ($reason = $this->whyCannotRegister($case)) {
+            return $this->backToCase($case, $reason);
+        }
+        $courtCases = $this->appealableJudgments($case);
 
         return view('oag.crime.appeal_notices.create', compact('case', 'courtCases'));
     }
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->can('RecordCourtNotice:Case'), 403);
 
         $case = CriminalCase::find($request->input('case_id'));
         abort_if(!$case, 404);
-        $courtCases = $this->assertCanRegister($case);
+        if ($reason = $this->whyCannotRegister($case)) {
+            return $this->backToCase($case, $reason);
+        }
+        $courtCases = $this->appealableJudgments($case);
 
         $validated = $request->validate([
             'case_id' => 'required|exists:cases,id',
@@ -79,8 +85,26 @@ class AppealNoticeController extends Controller
             'registered_by' => auth()->id(),
         ]);
 
+        $this->notifyAg($notice);
+
         return redirect()->route('crime.appeal-notices.show', $notice->id)
             ->with('success', 'Appeal by the accused recorded and brought to the AG.');
+    }
+
+    /** Procedure 15(3): "the law clerk will bring up the appeal to the AG". */
+    private function notifyAg(AppealNotice $notice): void
+    {
+        foreach (User::role('ag')->get() as $ag) {
+            try {
+                $ag->notify(new \App\Notifications\CourtCaseAppealed($notice));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Appeal-lodged notification failed', [
+                    'recipient_id' => $ag->id,
+                    'appeal_notice_id' => $notice->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     public function show($id)
@@ -88,7 +112,7 @@ class AppealNoticeController extends Controller
         $notice = AppealNotice::with(['case.lawyer', 'courtCase', 'registeredBy', 'ag', 'allocatedLawyer', 'allocatedBy'])->find($id);
         abort_if(!$notice, 404);
 
-        $lawyers = User::role('cm.user')->orderBy('name')->pluck('name', 'id');
+        $lawyers = User::role('user')->orderBy('name')->pluck('name', 'id');
 
         return view('oag.crime.appeal_notices.show', compact('notice', 'lawyers'));
     }
@@ -124,7 +148,7 @@ class AppealNoticeController extends Controller
         abort_unless($notice->canAllocate(auth()->user()), 403);
 
         $validated = $request->validate([
-            'allocated_lawyer_id' => ['required', 'exists:users,id', new UserHasRole('cm.user')],
+            'allocated_lawyer_id' => ['required', 'exists:users,id', new UserHasRole('user')],
             'ag_comments' => 'nullable|string|max:5000',
         ]);
 
@@ -160,15 +184,50 @@ class AppealNoticeController extends Controller
         return redirect()->route('crime.appeal-notices.index')->with('success', 'Appeal allocated.');
     }
 
-    /** A judged, still-open case with no appeal by the accused already in hand. */
-    private function assertCanRegister(CriminalCase $case)
+    /**
+     * Why an appeal by the accused can't be recorded on this case, in plain
+     * words for the Registry, or null when it can: the case must be active,
+     * have no appeal by the accused already in hand, and have a delivered
+     * judgment against the accused.
+     */
+    private function whyCannotRegister(CriminalCase $case): ?string
     {
-        abort_unless($case->status === 'accepted', 403, 'Only an active case can have an appeal registered.');
-        abort_if($this->hasOpenAppealNotice($case->id), 403, 'An appeal by the accused is already being handled for this case.');
+        if ($case->status !== 'accepted') {
+            return 'This case is not active, so no appeal can be recorded on it.';
+        }
+        if ($this->hasOpenAppealNotice($case->id)) {
+            return 'An appeal by the accused is already being handled for this case. You can follow it under Appeals by the Accused.';
+        }
+        $judged = CourtCase::where('case_id', $case->id)->whereNotNull('judgment_delivered_date')->exists();
+        if (!$judged) {
+            return 'No judgment has been recorded for this case yet. An appeal by the accused can be recorded once the judgment is in.';
+        }
+        if ($this->appealableJudgments($case)->isEmpty()) {
+            return 'There is nothing for the accused to appeal: the court found in their favour (not guilty, dismissed or withdrawn). '
+                . 'If the OAG wants to appeal, the AG advises it from the court case and the DPP passes it to the lawyer.';
+        }
 
-        $courtCases = CourtCase::where('case_id', $case->id)->whereNotNull('judgment_delivered_date')->orderByDesc('judgment_delivered_date')->get();
-        abort_if($courtCases->isEmpty(), 403, 'An appeal can only follow a delivered judgment.');
+        return null;
+    }
 
-        return $courtCases;
+    /** Delivered judgments against the accused (not an acquittal, dismissal or withdrawal). */
+    private function appealableJudgments(CriminalCase $case)
+    {
+        return CourtCase::where('case_id', $case->id)
+            ->whereNotNull('judgment_delivered_date')
+            ->orderByDesc('judgment_delivered_date')
+            ->get()
+            ->reject(fn ($cc) => in_array($cc->verdict, CourtCase::NOT_AGAINST_ACCUSED, true))
+            ->values();
+    }
+
+    /** Back to the case (or the case list if it can't be opened) with the reason shown. */
+    private function backToCase(CriminalCase $case, string $reason)
+    {
+        $to = $case->status === 'rejected'
+            ? route('crime.criminalCase.index')
+            : route('crime.criminalCase.show', $case->id);
+
+        return redirect($to)->with('warning', $reason);
     }
 }

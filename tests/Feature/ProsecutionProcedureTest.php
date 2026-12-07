@@ -7,7 +7,7 @@ use App\Models\OAG\Crime\CriminalCase;
 use App\Models\OAG\Crime\PoliceReturn;
 use App\Models\User;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -21,7 +21,7 @@ use Tests\TestCase;
  */
 class ProsecutionProcedureTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private User $lawyer;
     private User $dpp;
@@ -33,15 +33,13 @@ class ProsecutionProcedureTest extends TestCase
         parent::setUp();
         Storage::fake('local');
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->lawyer = User::factory()->create()->assignRole('cm.user');
-        $this->dpp = User::factory()->create()->assignRole('cm.admin');
-        $this->ag = User::factory()->create()->assignRole('cm.ag');
-        $this->registrar = User::factory()->create()->assignRole('cm.registrar');
+        $this->lawyer = User::factory()->create()->assignRole('user');
+        $this->dpp = User::factory()->create()->assignRole('dpp');
+        $this->ag = User::factory()->create()->assignRole('ag');
+        $this->registrar = User::factory()->create()->assignRole('registrar');
     }
 
     private function reviewedCase(string $evidence, ?string $recommendation = null): CriminalCase
@@ -108,6 +106,13 @@ class ProsecutionProcedureTest extends TestCase
         ])->assertRedirect();
         $round1 = $this->latest($case);
         $this->assertSame(AgReview::STATUS_PENDING_DPP, $round1->status);
+
+        // The DPP's notification opens the submission itself, not just the case.
+        $feed = $this->actingAs($this->dpp)->getJson(route('notifications.index'))->assertOk()->json();
+        $this->assertSame(1, $feed['unread_count']);
+        $this->assertSame(route('crime.ag-reviews.show', $round1->id), $feed['notifications'][0]['url']);
+        $this->actingAs($this->dpp)->get(route('home'))->assertOk()
+            ->assertSee('.navbar-utility { position: relative; z-index: 1030; }', false);
         $this->assertCount(2, $round1->documentsOf('charge'));
         $this->assertCount(2, $round1->documentsOf('brief'));
         $this->assertSame('With DPP', $this->label($case, $this->dpp));
@@ -146,6 +151,19 @@ class ProsecutionProcedureTest extends TestCase
 
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round2->id), ['action' => 'forward'])->assertRedirect();
         $this->assertSame(AgReview::STATUS_PENDING_AG, $round2->fresh()->status);
+
+        // The AG's submissions page leads with what waits for a decision;
+        // the DPP's queue is clear; another lawyer sees none of it.
+        $this->actingAs($this->ag)->get(route('crime.ag-reviews.index'))->assertOk()
+            ->assertSee('Waiting for your decision')->assertSee('Review and decide')
+            ->assertSee(route('crime.ag-reviews.edit', $round2->id), false);
+        $this->actingAs($this->dpp)->get(route('crime.ag-reviews.index'))->assertOk()
+            ->assertSee('Waiting for your review')->assertSee('Nothing is waiting on you.');
+        $this->assertCount(1, $this->actingAs($this->ag)->getJson(route('crime.ag-reviews.datatables', ['stage' => 'pending_ag']))->json('data'));
+        $this->assertCount(0, $this->actingAs($this->ag)->getJson(route('crime.ag-reviews.datatables', ['stage' => 'approved']))->json('data'));
+        $outsider = User::factory()->create()->assignRole('user');
+        $this->assertCount(0, $this->actingAs($outsider)->getJson(route('crime.ag-reviews.datatables'))->json('data'));
+        $this->assertGreaterThan(0, count($this->actingAs($this->lawyer)->getJson(route('crime.ag-reviews.datatables'))->json('data')));
         $this->assertSame('Submitted to AG', $this->label($case, $this->ag));
 
         // 9. AG returns it with comments -> to the DPP -> to the lawyer.
@@ -170,14 +188,27 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round3->id), ['action' => 'forward']);
         $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
             'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
-        ])->assertSessionHasErrors('charge_signed');
+        ])->assertSessionHasErrors(['ag_signature' => 'Sign the charge before approving.']);
         $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
-            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(), 'charge_signed' => '1',
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
+            'ag_signature' => 'data:image/png;base64,'.base64_encode('not an image'),
+        ])->assertSessionHasErrors(['ag_signature' => 'The signature could not be read. Clear it and sign again.']);
+        // No saved signature yet, so "use saved" alone is not enough.
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(), 'use_saved_signature' => '1',
+        ])->assertSessionHasErrors('ag_signature');
+        $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round3->id), [
+            'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
+            'ag_signature' => self::SIGNATURE, 'remember_signature' => '1',
             'signed_charge_file' => UploadedFile::fake()->create('signed.pdf', 10, 'application/pdf'),
         ])->assertRedirect();
         $round3->refresh();
         $this->assertSame(AgReview::STATUS_APPROVED, $round3->status);
         $this->assertNotNull($round3->charge_signed_at);
+        $this->assertTrue($round3->isSigned());
+        $this->assertSame($this->ag->id, $round3->ag_signed_by);
+        $this->assertSame(self::SIGNATURE, $round3->signatureDataUri());
+        $this->assertNotNull($this->ag->fresh()->signature_path, 'remembered for next time');
         $this->assertTrue($round3->hasDocument('signed_charge'));
         $this->assertCount(2, $round3->documentsOf('charge'), 'carried into the final round');
         $this->assertSame('AG Approved', $this->label($case, $this->registrar));
@@ -258,6 +289,175 @@ class ProsecutionProcedureTest extends TestCase
         $this->assertSame('magistrates_police', PoliceReturn::where('case_id', $case->id)->value('reason'));
     }
 
+    /** A real upload whose content type is read from the bytes, like on the server. */
+    private function realUpload(string $name, string $bytes): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'up');
+        file_put_contents($path, $bytes);
+
+        return new UploadedFile($path, $name, null, null, true);
+    }
+
+    public function test_word_files_read_as_generic_binary_are_accepted_but_other_files_are_not(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+
+        // Not a document at all: rejected, naming the file.
+        $this->submit($case, 'prosecute', ['charge_files' => [$this->realUpload('notes.txt', 'plain text')]])
+            ->assertSessionHasErrors(['charge_files.0' => 'notes.txt is not a PDF, Word document or image (pdf, doc, docx, jpg, png).']);
+
+        // Called .pdf but the content is plain text: rejected.
+        $this->submit($case, 'prosecute', ['charge_files' => [$this->realUpload('charge.pdf', 'not really a pdf')]])
+            ->assertSessionHasErrors('charge_files.0');
+
+        // A genuine .docx that the server can only read as binary data: accepted.
+        $this->submit($case, 'prosecute', [
+            'charge_files' => [$this->realUpload('charge.docx', random_bytes(2048))],
+            'brief_files' => [$this->realUpload('brief.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertCount(1, $this->latest($case)->documentsOf('charge'));
+    }
+
+    public function test_documents_can_be_previewed_and_commented_on_by_the_reviewers(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+        $this->submit($case, 'prosecute', [
+            'charge_files' => [UploadedFile::fake()->create('charge.pdf', 10, 'application/pdf')],
+            'brief_files' => [UploadedFile::fake()->create('old-brief.doc', 10, 'application/msword')],
+        ])->assertRedirect();
+        $round = $this->latest($case);
+        $charge = $round->documentsOf('charge')->first();
+        $doc = $round->documentsOf('brief')->first();
+        $outsider = User::factory()->create()->assignRole('user');
+
+        // Shown inside the page, not downloaded; old .doc files have no preview.
+        $preview = $this->actingAs($this->dpp)->get(route('crime.ag-reviews.preview', [$round->id, $charge->id]));
+        $preview->assertOk();
+        $this->assertStringStartsWith('inline', $preview->headers->get('Content-Disposition'));
+        $this->assertSame('application/pdf', $preview->headers->get('Content-Type'));
+        $this->actingAs($this->dpp)->get(route('crime.ag-reviews.preview', [$round->id, $doc->id]))->assertNotFound();
+        $this->actingAs($outsider)->get(route('crime.ag-reviews.preview', [$round->id, $charge->id]))->assertForbidden();
+
+        // The page lists the documents with the viewer.
+        $this->actingAs($this->dpp)->get(route('crime.ag-reviews.show', $round->id))
+            ->assertOk()->assertSee('docViewer', false)->assertSee('charge.pdf');
+
+        // DPP and lawyer comment; both see the thread with role labels.
+        $commentsUrl = route('crime.ag-reviews.document-comments', [$round->id, $charge->id]);
+        $this->actingAs($this->dpp)->postJson($commentsUrl, ['body' => 'Count 1: add the date.'])
+            ->assertCreated()->assertJsonPath('comment.role', 'DPP')->assertJsonPath('comment.mine', true);
+        $this->actingAs($this->lawyer)->postJson($commentsUrl, ['body' => 'Done.'])->assertCreated();
+        $this->actingAs($this->lawyer)->postJson($commentsUrl, ['body' => ''])->assertUnprocessable();
+        $this->actingAs($outsider)->postJson($commentsUrl, ['body' => 'Hi'])->assertForbidden();
+
+        $thread = $this->actingAs($this->ag)->getJson($commentsUrl)->assertOk()->json('comments');
+        $this->assertSame(['Count 1: add the date.', 'Done.'], array_column($thread, 'body'));
+        $this->assertSame(['DPP', 'Lawyer'], array_column($thread, 'role'));
+
+        // Only the author can delete a comment.
+        $dppComment = $thread[0]['id'];
+        $this->actingAs($this->lawyer)->deleteJson($commentsUrl.'/'.$dppComment)->assertForbidden();
+        $this->actingAs($this->dpp)->deleteJson($commentsUrl.'/'.$dppComment)->assertNoContent();
+        $this->assertCount(1, $this->actingAs($this->ag)->getJson($commentsUrl)->json('comments'));
+    }
+
+    public function test_related_records_lists_each_stage_of_the_case(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+        $url = route('crime.relatedRecords', $case->id);
+
+        // Nothing past the review yet: empty states, not empty tables.
+        $this->actingAs($this->lawyer)->get($url)->assertOk()
+            ->assertSee('Republic vs Procedure')
+            ->assertSee('Not submitted to the DPP yet.')
+            ->assertSee('No court case recorded yet.')
+            ->assertDontSee('dataTables', false);
+
+        $this->submit($case, 'prosecute', ['charge_files' => [UploadedFile::fake()->create('charge.pdf', 10, 'application/pdf')]]);
+        $round = $this->latest($case);
+        \App\Models\OAG\Crime\CourtCase::create([
+            'case_id' => $case->id,
+            'high_court_case_number' => 'HCCrC 12/2026',
+            'charge_file_dated' => now(),
+            'created_by' => $this->lawyer->id,
+        ]);
+
+        $this->actingAs($this->dpp)->get($url)->assertOk()
+            ->assertSee('Submissions to the DPP / AG')
+            ->assertSee($round->stageLabel())
+            ->assertSee(route('crime.ag-reviews.show', $round->id), false)
+            ->assertSee('HCCrC 12/2026')
+            ->assertDontSee('Not submitted to the DPP yet.')
+            ->assertSee('No appeal.');
+
+        // The timeline leads with the events grouped by phase; the certified
+        // record is still on the page for printing.
+        $this->actingAs($this->dpp)->get(route('crime.caseTimeline', $case->id))->assertOk()
+            ->assertSeeInOrder(['Case review', 'Case Reviewed', 'DPP and AG', 'Submitted to DPP', 'Court', 'Court Case Filed'])
+            ->assertSee('Latest')
+            ->assertSee('Certified Record of Case Proceedings')
+            ->assertSee('Register of Proceedings')
+            // The certification is pre-filled with who issued it and when.
+            ->assertSee($this->dpp->name . ', Director of Public Prosecutions')
+            ->assertSee(now()->format('d F Y'))
+            ->assertDontSee('Check date');
+
+        // A judgment typed with a date years before the filing is flagged;
+        // verdict and outcome read as words; court notices are on the record.
+        \App\Models\OAG\Crime\CourtCase::where('case_id', $case->id)->update([
+            'judgment_delivered_date' => '1990-02-12', 'verdict' => 'not_guilty', 'court_outcome' => 'lose',
+        ]);
+        \App\Models\OAG\Crime\CourtNotice::create([
+            'case_id' => $case->id, 'notice_type' => 'PTC', 'notice_details' => 'PTC on 10 January',
+            'received_at' => now(), 'received_by' => $this->registrar->id, 'created_by' => $this->registrar->id,
+        ]);
+        $this->actingAs($this->dpp)->get(route('crime.caseTimeline', $case->id))->assertOk()
+            ->assertSee('Check date')
+            ->assertSee('1 date is earlier than a step that came before it')
+            ->assertSee('Verdict: Not guilty. Outcome: Lost.')
+            ->assertSee('Court Notice Received')
+            ->assertSee('PTC: PTC on 10 January.');
+    }
+
+    public function test_case_review_form_labels_its_recommendations(): void
+    {
+        $case = $this->reviewedCase('sufficient_evidence');
+        DB::table('case_reviews')->where('case_id', $case->id)->delete();
+
+        $page = $this->actingAs($this->lawyer)->get(route('crime.CaseReview.create', $case->id))->assertOk();
+        // Each option is labelled in normal text, not white-on-white.
+        foreach (AgReview::RECOMMENDATIONS as $value => $label) {
+            $page->assertSee('for="rec_' . $value . '"', false)->assertSee($label);
+        }
+        $this->assertStringNotContainsString('form-check-label text-white', $page->getContent());
+        $this->assertStringNotContainsString('for="closure_decision" class="text-white"', $page->getContent());
+        $page->assertSee('Your finding on the evidence')->assertSee('Still reviewing')->assertSee('Counts to charge');
+
+        // A count typed on a save that fails comes back, not blank.
+        $this->actingAs($this->lawyer)->from(route('crime.CaseReview.create', $case->id))->followingRedirects()
+            ->post(route('crime.CaseReview.store'), [
+                'case_id' => $case->id, 'evidence_status' => 'sufficient_evidence', 'review_date' => now()->format('Y-m-d\TH:i'),
+                'recommendation' => 'prosecute',
+                'offences' => [['offence_name' => 'Assault occasioning harm', 'category_id' => '', 'statute_reference' => 'section 236 of the Penal Code']],
+            ])
+            ->assertSee('The review was not saved.')
+            ->assertSee('value="Assault occasioning harm"', false)
+            ->assertSee('value="section 236 of the Penal Code"', false);
+
+        // The edit form keeps typed counts after a failed save too.
+        $review = DB::table('case_reviews')->insertGetId([
+            'case_id' => $case->id, 'evidence_status' => 'pending_review', 'review_date' => now(),
+            'created_by' => $this->lawyer->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($this->lawyer)->from(route('crime.CaseReview.edit', $review))->followingRedirects()
+            ->put(route('crime.CaseReview.update', $review), [
+                'case_id' => $case->id, 'evidence_status' => 'sufficient_evidence', 'review_date' => now()->format('Y-m-d\TH:i'),
+                'offences' => [['offence_name' => 'Burglary', 'category_id' => '', 'particulars' => 'Entered the store at night']],
+            ])
+            ->assertSee('value="Burglary"', false)
+            ->assertSee('Entered the store at night');
+    }
+
     public function test_pages_render_for_each_role(): void
     {
         $case = $this->reviewedCase('sufficient_evidence');
@@ -268,10 +468,15 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->dpp)->get(route('crime.ag-reviews.show', $review->id))->assertOk()->assertSee('Forward to AG');
         $this->actingAs($this->lawyer)->get(route('crime.ag-reviews.show', $review->id))->assertOk()->assertDontSee('Forward to AG');
         $this->actingAs($this->dpp)->get(route('crime.ag-reviews.index'))->assertOk();
-        $this->actingAs($this->dpp)->get(route('crime.boards.index'))->assertOk()->assertSee('Submissions to review');
+        $board = $this->actingAs($this->dpp)->get(route('crime.boards.index'))->assertOk()->assertSee('Submissions to review');
+        // One way to each place: no Quick actions or stage chart repeating the
+        // workflow strip; the extra lists live in a single "More" menu.
+        $board->assertDontSee('Quick actions')->assertDontSee('Cases by stage')->assertSee('Reference lists');
+        $board->assertSee('Open case list &amp; workflow actions', false);
+        $this->assertSame(1, substr_count($board->getContent(), 'href="' . route('crime.accused.index') . '"'));
 
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $review->id), ['action' => 'forward']);
-        $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $review->id))->assertOk()->assertSee('I have signed the charge');
+        $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $review->id))->assertOk()->assertSee('Sign the charge')->assertSee('sig-pad', false);
         $this->actingAs($this->ag)->get(route('crime.criminalCase.show', $case->id))->assertOk();
         $this->actingAs($this->registrar)->get(route('crime.police-returns.index'))->assertOk();
     }

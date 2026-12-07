@@ -4,18 +4,18 @@ namespace Tests\Feature;
 
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * cm.allocator (Deputy DPP): may allocate and reallocate cases to lawyers on
+ * A Deputy DPP given only Allocate:Case and Reallocate:Case: may allocate and reallocate cases to lawyers on
  * the DPP's behalf, nothing more.
  */
 class CaseAllocatorRoleTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private User $allocator;
     private User $lawyer;
@@ -25,14 +25,12 @@ class CaseAllocatorRoleTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin', 'cm.allocator'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->allocator = User::factory()->create()->assignRole('cm.allocator');
-        $this->lawyer = User::factory()->create()->assignRole('cm.user');
-        $this->otherLawyer = User::factory()->create()->assignRole('cm.user');
+        $this->allocator = User::factory()->create()->givePermissionTo(['Allocate:Case', 'Reallocate:Case']);
+        $this->lawyer = User::factory()->create()->assignRole('user');
+        $this->otherLawyer = User::factory()->create()->assignRole('user');
     }
 
     private function makeCase(array $attrs = []): CriminalCase
@@ -53,11 +51,22 @@ class CaseAllocatorRoleTest extends TestCase
     {
         $case = $this->makeCase();
 
-        $this->actingAs($this->allocator)->get(route('crime.criminalCase.allocateForm', $case->id))->assertOk();
+        // Only lawyers are offered, each with their workload.
+        $busy = $this->makeCase(['status' => 'accepted', 'lawyer_id' => $this->lawyer->id]);
+        $nonLawyer = \App\Models\User::factory()->create(['name' => 'Not A Lawyer'])->assignRole('ag');
+        $this->actingAs($this->allocator)->get(route('crime.criminalCase.allocateForm', $case->id))->assertOk()
+            ->assertSee('Allocate a lawyer')
+            ->assertSee($this->lawyer->name)->assertSee('1 in hand')
+            ->assertDontSee('Not A Lawyer')
+            ->assertSee('Lightest workload first');
+        $this->actingAs($this->allocator)->post(route('crime.criminalCase.allocateLawyer', $case->id), [
+            'to_lawyer_id' => $this->lawyer->id, 'reallocation_date' => now()->addDay()->toDateString(),
+        ])->assertSessionHasErrors('reallocation_date');
         $this->actingAs($this->allocator)->post(route('crime.criminalCase.allocateLawyer', $case->id), [
             'to_lawyer_id' => $this->lawyer->id,
             'reallocation_date' => now()->toDateString(),
         ])->assertRedirect();
+        $busy->delete();
 
         $case->refresh();
         $this->assertSame('allocated', $case->status);
@@ -104,8 +113,7 @@ class CaseAllocatorRoleTest extends TestCase
 
     public function test_the_lawyer_cannot_be_set_by_editing_or_registering_a_case(): void
     {
-        Role::firstOrCreate(['name' => 'cm.registrar', 'guard_name' => 'web']);
-        $registrar = User::factory()->create()->assignRole('cm.registrar');
+        $registrar = User::factory()->create()->assignRole('registrar');
         $case = $this->makeCase();
 
         // The edit form shows the lawyer read-only, and an update can't set it.

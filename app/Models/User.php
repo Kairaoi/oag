@@ -17,12 +17,12 @@ class User extends Authenticatable implements FilamentUser
 
     /**
      * Gate for the Filament admin panel itself — separate from any
-     * permission checked once inside it. Only cm.sysadmin may log in here;
+     * permission checked once inside it. Only super_admin may log in here;
      * everyone else gets a 403 at the panel's own auth layer.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->hasRole('cm.sysadmin');
+        return $this->hasRole('super_admin');
     }
 
     /**
@@ -34,6 +34,7 @@ class User extends Authenticatable implements FilamentUser
         'name',
         'email',
         'password',
+        'signature_path',
     ];
 
     /**

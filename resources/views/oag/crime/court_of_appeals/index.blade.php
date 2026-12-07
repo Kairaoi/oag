@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 
 <div class="container mt-5">
     <!-- Breadcrumbs -->
@@ -12,12 +13,12 @@
     </nav>
 
     <!-- Heading -->
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
+    <h2 class="page-heading mb-4">
         Court of Appeal Cases
     </h2>
 
     <!-- DataTable -->
-    <div class="table-responsive shadow-lg rounded-3 overflow-hidden" style="background: linear-gradient(145deg, #f1f1f1, #ffffff); border: 2px solid #007bff; border-radius: 20px;">
+    <div class="table-responsive shadow-lg rounded-3 overflow-hidden page-card">
         <table class="table table-striped table-hover" id="court-appeal-table">
             <thead class="thead-dark">
                 <tr>

@@ -1,10 +1,19 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container">
-    <h2>Create Court Hearing</h2>
+@include('partials.crime-page-theme')
+<div class="container mt-5">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
+            <li class="breadcrumb-item"><a href="{{ route('crime.court-hearings.index') }}">Court Hearings</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Create</li>
+        </ol>
+    </nav>
 
-    <form action="{{ route('crime.court-hearings.store') }}" method="POST">
+    <h2 class="page-heading mb-4">Create Court Hearing</h2>
+
+    <form action="{{ route('crime.court-hearings.store') }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
         @include('oag.court_hearing._form')
     </form>

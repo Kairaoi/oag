@@ -11,11 +11,11 @@ class AppealDetailUpdateRequest extends FormRequest
 
     /**
      * Closing a pre-existing gap — edit/update had no role check at all
-     * (create/store already required cm.user).
+     * (create/store already required the lawyer role).
      */
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.user'), 403);
+        abort_unless($this->user()->hasRole('user'), 403);
 
         return true;
     }

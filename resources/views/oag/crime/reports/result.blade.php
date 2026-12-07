@@ -182,7 +182,7 @@
         // Prepare data for chart from PHP $results
         // Assume $results have 'category' and 'value' columns
         const categories = @json(collect($results)->pluck('category'));
-        const dataValues = @json(collect($results)->pluck('value').map(v => Number(v)));
+        const dataValues = @json(collect($results)->pluck('value')).map(v => Number(v));
 
         Highcharts.chart('chartContainer', {
             chart: {

@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
    <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -9,17 +10,17 @@
 
 
     <!-- Heading -->
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">
+    <h1 class="page-heading mb-4">
         Edit Victim
     </h1>
 
     <!-- Edit Victim Form -->
-    <form action="{{ route('crime.victim.update', $victim->id) }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.victim.update', $victim->id) }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
         @method('PUT') <!-- This method is necessary for updating the resource -->
         
         <div class="form-group">
-            <label for="case_id" class="text-white">Case</label>
+            <label for="case_id">Case</label>
             <select class="form-control @error('case_id') is-invalid @enderror" id="case_id" name="case_id" required>
                 <option value="">Select a case</option>
                 @foreach($cases as $id => $name)
@@ -36,7 +37,7 @@
         </div>
 
         <div class="form-group">
-            <label for="council_id" class="text-white">Council</label>
+            <label for="council_id">Council</label>
             <select class="form-control @error('council_id') is-invalid @enderror" id="council_id" name="council_id" required>
                 <option value="">Select a council</option>
                 @foreach($councils as $id => $name)
@@ -53,7 +54,7 @@
         </div>
 
         <div class="form-group">
-            <label for="island_id" class="text-white">Island</label>
+            <label for="island_id">Island</label>
             <select class="form-control @error('island_id') is-invalid @enderror" id="island_id" name="island_id" required>
                 <option value="">Select an island</option>
                 @foreach($islands as $id => $name)
@@ -70,7 +71,7 @@
         </div>
 
         <div class="form-group">
-            <label for="first_name" class="text-white">First Name</label>
+            <label for="first_name">First Name</label>
             <input type="text" class="form-control @error('first_name') is-invalid @enderror" id="first_name" name="first_name" value="{{ old('first_name', $victim->first_name) }}" required>
             @error('first_name')
                 <span class="invalid-feedback" role="alert">
@@ -80,7 +81,7 @@
         </div>
 
         <div class="form-group">
-            <label for="last_name" class="text-white">Last Name</label>
+            <label for="last_name">Last Name</label>
             <input type="text" class="form-control @error('last_name') is-invalid @enderror" id="last_name" name="last_name" value="{{ old('last_name', $victim->last_name) }}" required>
             @error('last_name')
                 <span class="invalid-feedback" role="alert">
@@ -90,7 +91,7 @@
         </div>
 
         <div class="form-group">
-            <label for="victim_particulars" class="text-white">Victim Particulars</label>
+            <label for="victim_particulars">Victim Particulars</label>
             <textarea class="form-control @error('victim_particulars') is-invalid @enderror" id="victim_particulars" name="victim_particulars" rows="3" required>{{ old('victim_particulars', $victim->victim_particulars) }}</textarea>
             @error('victim_particulars')
                 <span class="invalid-feedback" role="alert">
@@ -100,7 +101,7 @@
         </div>
 
         <div class="form-group">
-            <label for="gender" class="text-white">Gender</label>
+            <label for="gender">Gender</label>
             <select class="form-control @error('gender') is-invalid @enderror" id="gender" name="gender" required>
                 <option value="">Select gender</option>
                 <option value="Male" {{ old('gender', $victim->gender) == 'Male' ? 'selected' : '' }}>Male</option>
@@ -115,7 +116,7 @@
         </div>
 
         <div class="form-group">
-            <label for="date_of_birth" class="text-white">Date of Birth</label>
+            <label for="date_of_birth">Date of Birth</label>
             <input type="date" class="form-control @error('date_of_birth') is-invalid @enderror" id="date_of_birth" name="date_of_birth" value="{{ old('date_of_birth', $victim->date_of_birth) }}" required>
             @error('date_of_birth')
                 <span class="invalid-feedback" role="alert">

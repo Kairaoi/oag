@@ -1,190 +1,218 @@
 @extends('layouts.app')
 
+@php
+    // Who is appealing: "court" = the Republic (OAG appeals a lost case),
+    // "defendant" = the accused appeals and the OAG responds.
+    $who = old('filing_date_type', $eligibility
+        ? ($eligibility['defendant'] && !$eligibility['court'] ? 'defendant' : ($eligibility['court'] && !$eligibility['defendant'] ? 'court' : ''))
+        : '');
+    $accused = $originalCase?->accused->map(fn ($a) => trim($a->first_name.' '.$a->last_name))->filter()->implode(', ');
+@endphp
+
+@push('styles')
+<style>
+    .ap-page { max-width: 860px; }
+    .ap-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
+    .ap-card .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
+    .ap-card .sec:first-child { border-top: 0; }
+    .ap-card .sec-title { font-weight: 600; color: #0a2463; margin-bottom: .75rem; }
+    .ap-step { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+        background: #0a2463; color: #fff; font-size: .75rem; margin-right: .4rem; }
+    .ap-hint { font-size: .8rem; color: #6b7280; }
+    .who-option { display: flex; gap: .75rem; align-items: flex-start; border: 1px solid #e3e7ef; border-radius: 10px; padding: .8rem 1rem; cursor: pointer; height: 100%; }
+    .who-option:hover { border-color: #c3ccdf; background: #fafbfd; }
+    .who-option:has(input:checked) { border-color: #0a2463; background: #f4f6fa; box-shadow: 0 0 0 1px #0a2463; }
+    .who-option.unavailable { opacity: .6; cursor: not-allowed; }
+    .who-option .t { font-weight: 600; color: #1c2434; }
+    .who-option .s { font-size: .82rem; color: #6b7280; }
+    .who-option .state { font-size: .78rem; margin-top: .3rem; }
+</style>
+@endpush
+
 @section('content')
-<div class="container mt-5">
-    <!-- Breadcrumb -->
+<div class="container ap-page my-4">
     <nav aria-label="breadcrumb">
-        <!-- Breadcrumbs -->
-    <nav aria-label="breadcrumb">
-    {{ Breadcrumbs::render() }}
+        {{ Breadcrumbs::render() }}
     </nav>
 
-    </nav>
-
-    <!-- Title -->
-    <h1 class="text-center mb-4 text-dark" style="font-family: 'Courier New', monospace; text-shadow: 1px 1px 2px rgba(0,0,0,0.2);">
-        Create Appeal Case
-    </h1>
-
-    <!-- Info Card -->
-    <div class="card bg-light mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Filing an Appeal</h5>
-            <p class="card-text mb-0">This form links a new appeal to an existing criminal case.</p>
-        </div>
+    <h1 class="h3 mb-1">Record an appeal</h1>
+    <div class="text-muted mb-3">
+        @if ($originalCase)
+            <strong class="text-dark">{{ $originalCase->case_name }}</strong>
+            @if ($originalCase->case_file_number) &middot; {{ $originalCase->case_file_number }}@endif
+            @if ($accused) &middot; Accused: {{ $accused }}@endif
+            @if ($courtCase?->judgment_delivered_date) &middot; Judgment {{ $courtCase->judgment_delivered_date->format('j M Y') }}@if ($courtCase->verdict) ({{ $courtCase->verdictLabel() }})@endif @endif
+        @else
+            Links a new appeal to an existing criminal case.
+        @endif
     </div>
 
-    <!-- Form -->
-    <form action="{{ route('crime.appeal.store') }}" method="POST" class="p-4 shadow rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <strong>The appeal was not recorded.</strong>
+            <ul class="mb-0 mt-1">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        </div>
+    @endif
+
+    @if (count($cases) === 0)
+        <div class="alert alert-warning">
+            No case can take an appeal right now. Every case either already has an appeal in progress or is itself an appeal case.
+            Resolve an existing appeal (mark it dismissed or withdrawn) to make its case eligible again.
+        </div>
+    @else
+    <form action="{{ route('crime.appeal.store') }}" method="POST" class="ap-card mb-4" id="appeal-form">
         @csrf
 
-        <!-- Case Selection -->
-        <div class="form-group">
-            <label for="case_id" class="text-white">Original Case</label>
-            @if(count($cases) === 0)
-                <div class="alert alert-warning mb-0">
-                    No eligible cases found. Every case either already has an unresolved appeal in progress,
-                    or is itself an appeal case. Resolve an existing appeal (mark it dismissed or withdrawn) to
-                    make its case eligible again.
-                </div>
+        {{-- 1. Who is appealing --}}
+        <div class="sec">
+            <div class="sec-title"><span class="ap-step">1</span> Who is appealing?</div>
+
+            @if ($originalCase)
+                <input type="hidden" name="case_id" value="{{ $originalCase->id }}">
             @else
-                <select id="case_id" name="case_id" class="form-control @error('case_id') is-invalid @enderror" required>
-                    <option value="">-- Select Case --</option>
-                    @foreach($cases as $id => $name)
-                        <option value="{{ $id }}" {{ old('case_id') == $id ? 'selected' : '' }}>{{ $name }}</option>
-                    @endforeach
-                </select>
+                <div class="mb-3">
+                    <label for="case_id" class="form-label">Case</label>
+                    <select id="case_id" name="case_id" class="form-select @error('case_id') is-invalid @enderror" required>
+                        <option value="">Choose the case…</option>
+                        @foreach ($cases as $id => $name)
+                            <option value="{{ $id }}" @selected(old('case_id') == $id)>{{ $name }}</option>
+                        @endforeach
+                    </select>
+                </div>
             @endif
-            @error('case_id')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
-        </div>
 
-        <!-- High Court Case Number -->
-        <div class="form-group">
-            <label for="high_court_case_number" class="text-white">High Court Case Number</label>
-            <input type="text" name="high_court_case_number" id="high_court_case_number" class="form-control @error('high_court_case_number') is-invalid @enderror" value="{{ old('high_court_case_number') }}">
-            @error('high_court_case_number')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
-        </div>
-
-        <!-- Magistrate Court Case Number -->
-        <div class="form-group">
-            <label for="magistrate_court_case_number" class="text-white">Magistrate Court Case Number</label>
-            <input type="text" name="magistrate_court_case_number" id="magistrate_court_case_number" class="form-control @error('magistrate_court_case_number') is-invalid @enderror" value="{{ old('magistrate_court_case_number') }}">
-            @error('magistrate_court_case_number')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
-        </div>
-
-        <!-- Appeal Case Number -->
-        <div class="form-group">
-            <label for="appeal_case_number" class="text-white">Appeal Case Number</label>
-            <input type="text" name="appeal_case_number" id="appeal_case_number" class="form-control @error('appeal_case_number') is-invalid @enderror" value="{{ old('appeal_case_number') }}" required>
-            @error('appeal_case_number')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
-        </div>
-
-       <!-- Date Source Dropdown -->
-<div class="form-group">
-    <label for="filing_date_type" class="text-white">Party Positions</label>
-    <select id="filing_date_type" name="filing_date_type" class="form-control @error('filing_date_type') is-invalid @enderror" onchange="toggleFilingDateInput()" required>
-        <option value="">-- Select Source --</option>
-        <option value="court" {{ old('filing_date_type') == 'court' ? 'selected' : '' }}>Appellant</option>
-        <option value="defendant" {{ old('filing_date_type') == 'defendant' ? 'selected' : '' }}>Defendant</option>
-    </select>
-    @error('filing_date_type')
-        <div class="invalid-feedback d-block">{{ $message }}</div>
-    @enderror
-    <small class="form-text text-muted">Appellant (Republic appealing) requires the AG to have confirmed grounds for appeal on the court case. Defendant (the accused appealing) requires the appeal to be recorded by the Registry and allocated by the AG or DPP first.</small>
-</div>
-
-<!-- Dynamic Date Input -->
-<div class="form-group" id="date_input_group" style="display: none;">
-    <label for="filing_date_value" class="text-white" id="filing_date_label">Filing Date</label>
-    <input type="date" name="filing_date_value" id="filing_date_value"
-           class="form-control @error('filing_date_value') is-invalid @enderror"
-           value="{{ old('filing_date_value') }}">
-    @error('filing_date_value')
-        <div class="invalid-feedback">{{ $message }}</div>
-    @enderror
-</div>
-
-
-        <!-- Appeal Status (Matches Schema Enum) -->
-        <div class="form-group">
-            <label for="appeal_status" class="text-white">Appeal Status</label>
-            <select name="appeal_status" id="appeal_status" class="form-control @error('appeal_status') is-invalid @enderror">
-                <option value="">-- Select Status --</option>
-                @foreach(['pending', 'appealed', 'dismissed', 'withdrawn'] as $status)
-                    <option value="{{ $status }}" {{ old('appeal_status') == $status ? 'selected' : '' }}>
-                        {{ ucfirst(str_replace('_', ' ', $status)) }}
-                    </option>
+            <div class="row g-2">
+                @foreach ([
+                    'court' => ['The Republic (OAG)', 'We appeal the judgment, on grounds the AG has advised.',
+                                'Ready: the AG advised an appeal and the DPP passed it to you.',
+                                'Not yet: the AG must advise an appeal and the DPP pass it to you first.'],
+                    'defendant' => ['The accused', 'The defence appealed; the OAG responds as respondent.',
+                                'Ready: the appeal was recorded by the Registry and allocated to you.',
+                                'Not yet: the Registry must record the appeal and the AG or DPP allocate it first.'],
+                ] as $value => [$title, $sub, $ready, $notYet])
+                    @php $available = $eligibility === null || $eligibility[$value]; @endphp
+                    <div class="col-md-6">
+                        <label class="who-option {{ $available ? '' : 'unavailable' }}" for="who_{{ $value }}">
+                            <input class="form-check-input mt-1" type="radio" name="filing_date_type" id="who_{{ $value }}" value="{{ $value }}"
+                                   @checked($who === $value) @disabled(!$available) required>
+                            <span>
+                                <span class="t d-block">{{ $title }}</span>
+                                <span class="s d-block">{{ $sub }}</span>
+                                @if ($eligibility !== null)
+                                    <span class="state d-block {{ $available ? 'text-success' : 'text-muted' }}">
+                                        <i class="fas {{ $available ? 'fa-check-circle' : 'fa-clock' }} me-1"></i>{{ $available ? $ready : $notYet }}
+                                    </span>
+                                @endif
+                            </span>
+                        </label>
+                    </div>
                 @endforeach
-            </select>
-            @error('appeal_status')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
-        </div>
-
-        <!-- Judgment Delivered Date -->
-        <div class="form-group">
-            <label for="judgment_delivered_date" class="text-white">Judgment Delivered Date</label>
-            <input type="date" name="judgment_delivered_date" id="judgment_delivered_date" class="form-control @error('judgment_delivered_date') is-invalid @enderror" value="{{ old('judgment_delivered_date') }}">
-            @error('judgment_delivered_date')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
-        </div>
-
-        <!-- Court Outcome (Matches Schema Enum) -->
-        <div class="form-group">
-            <label for="court_outcome" class="text-white">Court Outcome</label>
-            <select name="court_outcome" id="court_outcome" class="form-control @error('court_outcome') is-invalid @enderror">
-                <option value="">-- Select Outcome --</option>
-                @foreach(['win', 'lose'] as $outcome)
-                    <option value="{{ $outcome }}" {{ old('court_outcome') == $outcome ? 'selected' : '' }}>
-                        {{ ucfirst($outcome) }}
-                    </option>
-                @endforeach
-            </select>
-            @error('court_outcome')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
-        </div>
-
-        <!-- Decision Principle -->
-        <div class="form-group">
-            <label for="decision_principle_established" class="text-white">Decision Principle Established</label>
-            <textarea name="decision_principle_established" id="decision_principle_established" class="form-control @error('decision_principle_established') is-invalid @enderror" rows="3">{{ old('decision_principle_established') }}</textarea>
-            @error('decision_principle_established')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
-        </div>
-
-        <!-- Submit -->
-        <div class="row mt-4">
-            <div class="col-md-6 mb-2">
-                <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-light btn-lg btn-block rounded-pill font-weight-bold">Cancel</a>
             </div>
-            <div class="col-md-6">
-                <button type="submit" class="btn btn-light btn-lg btn-block rounded-pill font-weight-bold">Submit Appeal</button>
+            @error('filing_date_type')
+                <div class="text-danger small mt-2">{{ $message }}</div>
+            @enderror
+        </div>
+
+        {{-- 2. The appeal --}}
+        <div class="sec">
+            <div class="sec-title"><span class="ap-step">2</span> The appeal</div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label for="appeal_case_number" class="form-label">Appeal case number</label>
+                    <input type="text" name="appeal_case_number" id="appeal_case_number" required maxlength="255"
+                           class="form-control @error('appeal_case_number') is-invalid @enderror" value="{{ old('appeal_case_number') }}">
+                    @error('appeal_case_number')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-md-6">
+                    <label for="filing_date_value" class="form-label" id="filing_date_label">Date filed</label>
+                    <input type="date" name="filing_date_value" id="filing_date_value" required max="{{ now()->format('Y-m-d') }}"
+                           class="form-control @error('filing_date_value') is-invalid @enderror" value="{{ old('filing_date_value', now()->format('Y-m-d')) }}">
+                    <div class="ap-hint" id="filing_date_hint">The date the OAG filed the appeal.</div>
+                    @error('filing_date_value')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-md-6">
+                    <label for="high_court_case_number" class="form-label">High Court case no.</label>
+                    <input type="text" name="high_court_case_number" id="high_court_case_number" maxlength="255"
+                           class="form-control @error('high_court_case_number') is-invalid @enderror"
+                           value="{{ old('high_court_case_number', $suggestedValues['high_court_case_number'] ?? '') }}">
+                    <div class="ap-hint">Of the judgment being appealed.</div>
+                </div>
+                <div class="col-md-6">
+                    <label for="magistrate_court_case_number" class="form-label">Magistrate's Court case no.</label>
+                    <input type="text" name="magistrate_court_case_number" id="magistrate_court_case_number" maxlength="255"
+                           class="form-control @error('magistrate_court_case_number') is-invalid @enderror"
+                           value="{{ old('magistrate_court_case_number', $suggestedValues['magistrate_court_case_number'] ?? '') }}">
+                    <div class="ap-hint">If it was heard there.</div>
+                </div>
+                <div class="col-md-6">
+                    <label for="appeal_status" class="form-label">Status</label>
+                    <select name="appeal_status" id="appeal_status" class="form-select @error('appeal_status') is-invalid @enderror" required>
+                        @foreach (['pending' => 'Pending — not yet heard', 'appealed' => 'Appealed — heard', 'dismissed' => 'Dismissed', 'withdrawn' => 'Withdrawn'] as $value => $label)
+                            <option value="{{ $value }}" @selected(old('appeal_status', 'pending') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
+        </div>
+
+        {{-- 3. Outcome, usually filled in later --}}
+        <div class="sec">
+            <div class="sec-title"><span class="ap-step">3</span> Outcome <span class="text-muted fw-normal small">(leave blank until the appeal is decided)</span></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label for="judgment_delivered_date" class="form-label">Appeal judgment delivered</label>
+                    <input type="date" name="judgment_delivered_date" id="judgment_delivered_date"
+                           class="form-control @error('judgment_delivered_date') is-invalid @enderror" value="{{ old('judgment_delivered_date') }}">
+                </div>
+                <div class="col-md-6">
+                    <label for="court_outcome" class="form-label">Outcome for the OAG</label>
+                    <select name="court_outcome" id="court_outcome" class="form-select @error('court_outcome') is-invalid @enderror">
+                        <option value="">Not decided yet</option>
+                        <option value="win" @selected(old('court_outcome') === 'win')>Won</option>
+                        <option value="lose" @selected(old('court_outcome') === 'lose')>Lost</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label for="decision_principle_established" class="form-label">Decision principle established</label>
+                    <textarea name="decision_principle_established" id="decision_principle_established" rows="3"
+                              class="form-control @error('decision_principle_established') is-invalid @enderror">{{ old('decision_principle_established') }}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="sec d-flex justify-content-end gap-2">
+            <a href="{{ $originalCase ? route('crime.criminalCase.show', $originalCase->id) : route('crime.criminalCase.index') }}" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary" id="appeal-submit"><i class="fas fa-balance-scale me-1"></i> Record appeal</button>
         </div>
     </form>
+    @endif
 </div>
 @endsection
+
 @push('scripts')
 <script>
-    function toggleFilingDateInput() {
-        const typeSelect = document.getElementById('filing_date_type');
-        const selectedType = typeSelect.value;
-        const dateGroup = document.getElementById('date_input_group');
-        const dateLabel = document.getElementById('filing_date_label');
-
-        if (selectedType === 'court') {
-            dateLabel.innerText = 'Appellant';
-            dateGroup.style.display = 'block';
-        } else if (selectedType === 'defendant') {
-            dateLabel.innerText = 'Defendant';
-            dateGroup.style.display = 'block';
-        } else {
-            dateGroup.style.display = 'none';
+    (function () {
+        const form = document.getElementById('appeal-form');
+        if (!form) return;
+        const label = document.getElementById('filing_date_label');
+        const hint = document.getElementById('filing_date_hint');
+        function sync() {
+            const who = (form.querySelector('input[name="filing_date_type"]:checked') || {}).value;
+            if (who === 'defendant') {
+                label.textContent = 'Date received';
+                hint.textContent = "The date the accused's appeal was received.";
+            } else {
+                label.textContent = 'Date filed';
+                hint.textContent = 'The date the OAG filed the appeal.';
+            }
         }
-    }
-
-    // On load, restore visibility if old input exists
-    document.addEventListener('DOMContentLoaded', toggleFilingDateInput);
+        form.querySelectorAll('input[name="filing_date_type"]').forEach((r) => r.addEventListener('change', sync));
+        sync();
+        form.addEventListener('submit', function () {
+            const btn = document.getElementById('appeal-submit');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving…';
+        });
+    })();
 </script>
 @endpush

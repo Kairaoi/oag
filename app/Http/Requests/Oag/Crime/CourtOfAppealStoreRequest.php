@@ -12,7 +12,7 @@ class CourtOfAppealStoreRequest extends FormRequest
 
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.user'), 403);
+        abort_unless($this->user()->can('RecordCourtOfAppeal:Case'), 403);
 
         $case = app(CriminalCaseRepository::class)->getById($this->input('case_id'));
 
@@ -37,9 +37,10 @@ class CourtOfAppealStoreRequest extends FormRequest
     {
         return [
             'case_id' => 'required|exists:cases,id',
-            'appeal_case_number' => 'nullable|string',
+            'appeal_case_number' => 'nullable|string|max:255',
             'appeal_filing_date' => 'required|date',
-            'filing_date_source' => 'required|string',
+            // Who took it to the Court of Appeal: the Republic or the accused.
+            'filing_date_source' => 'required|in:court,defendant',
             'judgment_delivered_date' => 'nullable|date',
             'court_outcome' => 'nullable|in:win,lose',
             'decision_principle_established' => 'nullable|string',

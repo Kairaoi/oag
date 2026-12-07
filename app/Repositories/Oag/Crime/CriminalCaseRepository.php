@@ -99,6 +99,8 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw("(SELECT GROUP_CONCAT(CONCAT(first_name, ' ', last_name) SEPARATOR ', ') FROM victims WHERE victims.case_id = cases.id AND victims.deleted_at IS NULL) as victim_names"),
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NULL) as open_court_case_count'),
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL) as judged_court_case_count'),
+            // Judgments the accused can appeal: not an acquittal, dismissal or withdrawal.
+            DB::raw("(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL AND (court_cases.verdict IS NULL OR court_cases.verdict NOT IN ('not_guilty','dismissed','withdrawn'))) as appealable_by_accused_count"),
             DB::raw('(SELECT appeal_status FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_status'),
             DB::raw('(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.judgment_delivered_date IS NOT NULL) as judged_appeal_count'),
             DB::raw('(SELECT COUNT(*) FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.judgment_delivered_date IS NULL) as open_court_of_appeal_count'),
@@ -132,10 +134,10 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.status IN ('pending_hod','pending_ag','returned','advised_by_ag')) as open_assessment_count"),
         ]);
 
-    // 🔐 Role-based filtering: a plain cm.user (lawyer) can see only unassigned +
-    // self-assigned cases. cm.admin accounts (even if they also hold cm.user)
-    // always see every case.
-    if ($user->hasRole('cm.user') && !$user->hasRole('cm.admin')) {
+    // 🔐 Role-based filtering: a plain lawyer (user role) can see only unassigned +
+    // self-assigned cases. The DPP and super_admin (even if they also hold
+    // the user role) always see every case.
+    if ($user->hasRole('user') && !$user->hasAnyRole(['dpp', 'super_admin'])) {
         $query->where(function ($q) use ($user) {
             $q->whereNull('cases.lawyer_id')
               ->orWhere('cases.lawyer_id', $user->id);

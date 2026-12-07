@@ -69,14 +69,19 @@ class RegistryDispatchController extends Controller
 
     public function create($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->can('FileCourtCase:Case'), 403);
 
         $case = $this->criminalCaseRepository->getById($id);
         abort_if(!$case, 404);
         $this->assertCaseIsActionable($case);
         $this->assertReadyForDispatch($case);
 
-        return view('oag.crime.registry_dispatches.create', compact('case'));
+        // The approved charge, for the Registry to check before filing it.
+        $case->loadMissing(['accused', 'offences', 'lawyer']);
+        $agReview = $this->agReviewRepository->getLatestForCase($case->id);
+        $agReview?->loadMissing(['signedBy', 'documents']);
+
+        return view('oag.crime.registry_dispatches.create', compact('case', 'agReview'));
     }
 
     public function store(\App\Http\Requests\Oag\Crime\RegistryDispatchStoreRequest $request)
@@ -90,10 +95,46 @@ class RegistryDispatchController extends Controller
         $data['created_by'] = auth()->id();
         $data['updated_by'] = null;
 
-        $this->registryDispatchRepository->create($data);
+        $dispatch = $this->registryDispatchRepository->create($data);
 
-        return redirect()->route('crime.criminalCase.index')
-            ->with('success', 'Case dispatched to the High Court Registry.');
+        $this->notifyChargeFiledInCourt($case, $dispatch);
+
+        return redirect()->route('crime.registry-dispatches.show', $dispatch->id)
+            ->with('success', 'Charge filed in court. Print the filing certificate or share it with the High Court Registry.');
+    }
+
+    /**
+     * Tells the AG who approved this case, the DPP who submitted it, and the
+     * lawyer it's allocated to that the Law Clerk has filed the signed
+     * charge in Court — the point where their attention naturally shifts to
+     * the case's Court Case record.
+     */
+    private function notifyChargeFiledInCourt($case, \App\Models\OAG\Crime\RegistryDispatch $dispatch): void
+    {
+        $agReview = $this->agReviewRepository->getLatestForCase($case->id);
+
+        $recipients = collect([
+            $agReview?->updatedBy,   // the AG who recorded the approval
+            $agReview?->submittedBy, // the lawyer who submitted the file
+            $case->lawyer,           // the allocated lawyer
+        ])->filter()->unique('id');
+
+        foreach ($recipients as $recipient) {
+            try {
+                $recipient->notify(new \App\Notifications\ChargeFiledInCourt($dispatch));
+            } catch (\Throwable $e) {
+                // Never let a mail failure (e.g. no SMTP server reachable)
+                // block the filing itself or stop the remaining recipients
+                // from being notified — via() already puts 'database' first
+                // so the in-app notification is saved before mail is even
+                // attempted, but this catches anything that still escapes.
+                \Illuminate\Support\Facades\Log::warning('Charge-filed-in-Court notification failed', [
+                    'recipient_id' => $recipient->id,
+                    'case_id' => $case->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     public function show($id)
@@ -101,7 +142,60 @@ class RegistryDispatchController extends Controller
         $dispatch = $this->registryDispatchRepository->getById($id);
         abort_if(!$dispatch, 404);
 
-        return view('oag.crime.registry_dispatches.show', compact('dispatch'));
+        $dispatch->load(['case.lawyer', 'case.accused', 'dispatchedBy']);
+        $agReview = $this->agReviewRepository->getLatestForCase($dispatch->case_id);
+        $agReview?->loadMissing('signedBy');
+        // What has happened since: notices from the court and the court case.
+        $notices = \App\Models\OAG\Crime\CourtNotice::where('case_id', $dispatch->case_id)->orderByDesc('received_at')->get();
+        $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $dispatch->case_id)->orderByDesc('id')->first();
+
+        return view('oag.crime.registry_dispatches.show', compact('dispatch', 'agReview', 'notices', 'courtCase'));
+    }
+
+    /**
+     * The other half of the filing loop: the Registry collects the stamped
+     * copy of the signed charge back from Court and hands it to the
+     * responsible lawyer — recorded as one step since that's how it
+     * actually happens in practice.
+     */
+    public function recordCopyReceived($id)
+    {
+        abort_unless(auth()->user()->can('RecordCourtNotice:Case'), 403);
+
+        $dispatch = $this->registryDispatchRepository->getById($id);
+        abort_if(!$dispatch, 404);
+
+        abort_if($dispatch->copy_returned_at !== null, 403, 'The signed charge copy has already been recorded as received.');
+
+        $now = now();
+        $updated = $this->registryDispatchRepository->update($id, [
+            'copy_returned_at' => $now,
+            'given_to_lawyer_at' => $now,
+            'updated_by' => auth()->id(),
+        ]);
+
+        $this->notifySignedChargeCopyGivenToLawyer($updated);
+
+        return redirect()->back()->with('success', 'Signed charge copy recorded as received and given to the lawyer.');
+    }
+
+    private function notifySignedChargeCopyGivenToLawyer(\App\Models\OAG\Crime\RegistryDispatch $dispatch): void
+    {
+        $lawyer = $dispatch->case?->lawyer;
+
+        if (!$lawyer) {
+            return;
+        }
+
+        try {
+            $lawyer->notify(new \App\Notifications\SignedChargeCopyGivenToLawyer($dispatch));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Signed-charge-copy-given-to-lawyer notification failed', [
+                'recipient_id' => $lawyer->id,
+                'dispatch_id' => $dispatch->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -115,8 +209,9 @@ class RegistryDispatchController extends Controller
         $dispatch = $this->registryDispatchRepository->getById($id);
         abort_if(!$dispatch, 404);
 
-        $dispatch->load(['case.island', 'case.lawyer', 'dispatchedBy']);
+        $dispatch->load(['case.island', 'case.lawyer', 'case.accused', 'case.offences', 'dispatchedBy']);
         $agReview = $this->agReviewRepository->getLatestForCase($dispatch->case_id);
+        $agReview?->loadMissing(['updatedBy', 'signedBy']);
 
         $shareUrlExpiresAt = now()->addDays(30);
         $shareUrl = URL::temporarySignedRoute(
@@ -140,24 +235,25 @@ class RegistryDispatchController extends Controller
         $dispatch = $this->registryDispatchRepository->getById($id);
         abort_if(!$dispatch, 404);
 
-        $dispatch->load(['case.island', 'case.lawyer', 'dispatchedBy']);
+        $dispatch->load(['case.island', 'case.lawyer', 'case.accused', 'case.offences', 'dispatchedBy']);
         $agReview = $this->agReviewRepository->getLatestForCase($dispatch->case_id);
+        $agReview?->loadMissing(['updatedBy', 'signedBy']);
 
         return view('oag.crime.registry_dispatches.certificate_public', compact('dispatch', 'agReview'));
     }
 
     public function destroy($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->can('FileCourtCase:Case'), 403);
 
         $deleted = $this->registryDispatchRepository->deleteById($id);
 
         if (!$deleted) {
             return redirect()->route('crime.registry-dispatches.index')
-                ->with('error', 'Registry dispatch not found or could not be deleted.');
+                ->with('error', 'Court filing record not found or could not be deleted.');
         }
 
         return redirect()->route('crime.registry-dispatches.index')
-            ->with('success', 'Registry dispatch record deleted successfully.');
+            ->with('success', 'Court filing record deleted successfully.');
     }
 }

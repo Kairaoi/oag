@@ -36,9 +36,9 @@ class CriminalCaseUpdateRequest extends FormRequest
                 'required', 'string', 'max:255',
                 Rule::unique('cases', 'case_file_number')->ignore($this->route('criminalCase')),
             ],
-            'date_file_received'    => 'required|date',
-            'case_name'             => 'required|string|max:255',
-            'date_of_incident'      => 'nullable|date',
+            'date_file_received'    => 'required|date|before_or_equal:today',
+            'case_name'             => ['required', 'string', 'max:255', 'not_regex:/^\s*republic\s+vs?\.?\s*$/i'],
+            'date_of_incident'      => 'nullable|date|before_or_equal:date_file_received',
             'date_file_closed'      => 'nullable|date',
             'reason_for_closure_id' => 'nullable|exists:reasons_for_closure,id',
             // The lawyer is assigned only by Allocate / Reallocate (DPP or
@@ -46,6 +46,16 @@ class CriminalCaseUpdateRequest extends FormRequest
             'lawyer_id'             => ['prohibited'],
             'island_id'             => 'required|exists:islands,id',
             'court_case_number'     => 'nullable|string|max:255',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'case_file_number.unique' => 'Another case already has this Police file number.',
+            'date_file_received.before_or_equal' => 'The date received cannot be in the future.',
+            'case_name.not_regex' => 'Add the accused\'s name after "Republic vs".',
+            'date_of_incident.before_or_equal' => 'The incident date cannot be after the date the file was received.',
         ];
     }
 }

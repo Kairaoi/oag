@@ -209,12 +209,6 @@ Breadcrumbs::for('crime.appeal.edit', function (BreadcrumbTrail $trail, $appeal)
     $trail->push('Edit Appeal');
 });
 
-// Incidents
-Breadcrumbs::for('crime.incident.index', function (BreadcrumbTrail $trail) {
-    $trail->parent('crime.boards.index');
-    $trail->push('Incidents', route('crime.incident.index'));
-});
-
 // Closure Reasons
 Breadcrumbs::for('crime.reason.index', function (BreadcrumbTrail $trail) {
     $trail->parent('crime.boards.index');
@@ -340,6 +334,22 @@ Breadcrumbs::for('crime.AppealNotice.create', function (BreadcrumbTrail $trail) 
 Breadcrumbs::for('crime.appeal-notices.show', function (BreadcrumbTrail $trail, $notice) {
     $trail->parent('crime.appeal-notices.index');
     $trail->push('Appeal Details');
+});
+
+// Court Notices (PTC / pigeon hole)
+Breadcrumbs::for('crime.court-notices.index', function (BreadcrumbTrail $trail) {
+    $trail->parent('crime.boards.index');
+    $trail->push('Court Notices', route('crime.court-notices.index'));
+});
+
+Breadcrumbs::for('crime.court-notices.create', function (BreadcrumbTrail $trail, $caseId) {
+    $trail->parent('crime.court-notices.index');
+    $trail->push('Log Court Notice');
+});
+
+Breadcrumbs::for('crime.court-notices.show', function (BreadcrumbTrail $trail, $id) {
+    $trail->parent('crime.court-notices.index');
+    $trail->push('Court Notice Details');
 });
 
 // Reports

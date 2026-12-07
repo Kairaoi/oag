@@ -48,7 +48,7 @@ class AppealDetailController extends Controller
 
     public function create($id = null)
     {
-        abort_unless(auth()->user()->hasRole('cm.user'), 403);
+        abort_unless(auth()->user()->hasRole('user'), 403);
 
         if ($id) {
             $originalCase = $this->criminalCaseRepository->getById($id);
@@ -61,14 +61,28 @@ class AppealDetailController extends Controller
 
             $cases = [$originalCase->id => $originalCase->case_name];
 
+            // Pre-fill the court numbers from the judgment being appealed.
+            $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $originalCase->id)
+                ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
             $suggestedValues = [
                 'case_name' => "Appeal - {$originalCase->case_name}",
                 'island_id' => $originalCase->island_id,
                 'lawyer_id' => $originalCase->lawyer_id,
+                'high_court_case_number' => $courtCase?->high_court_case_number,
+                'magistrate_court_case_number' => $courtCase?->magistrate_court_case_number,
             ];
+            // Who can be recorded as appealing right now (see AppealDetailStoreRequest).
+            $eligibility = [
+                'court' => $this->hasAgConfirmedGroundsForAppeal($originalCase->id),
+                'defendant' => $this->hasAllocatedAppealNotice($originalCase->id),
+            ];
+            $originalCase->loadMissing(['accused', 'lawyer']);
         } else {
             $cases = $this->criminalCaseRepository->getNonAppealCases();
             $suggestedValues = [];
+            $eligibility = null;
+            $originalCase = null;
+            $courtCase = null;
         }
 
         $courtsOfAppeal = $this->courtRepository->pluck();
@@ -79,7 +93,10 @@ class AppealDetailController extends Controller
             ->with('courtsOfAppeal', $courtsOfAppeal)
             ->with('islands', $islands)
             ->with('selectedCaseId', $id)
-            ->with('suggestedValues', $suggestedValues);
+            ->with('suggestedValues', $suggestedValues)
+            ->with('eligibility', $eligibility)
+            ->with('originalCase', $originalCase)
+            ->with('courtCase', $courtCase);
     }
 
 
@@ -101,7 +118,7 @@ $data = [
     'high_court_case_number' => $validatedData['high_court_case_number'] ?? null,
     'magistrate_court_case_number' => $validatedData['magistrate_court_case_number'] ?? null,
     'appeal_case_number' => $validatedData['appeal_case_number'],
-    'court_outcome' => $validatedData['court_outcome'],
+    'court_outcome' => $validatedData['court_outcome'] ?? null,
     'judgment_delivered_date' => $validatedData['judgment_delivered_date'] ?? null,
     'appeal_status' => $validatedData['appeal_status'],
     'decision_principle_established' => $validatedData['decision_principle_established'] ?? null,

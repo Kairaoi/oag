@@ -10,7 +10,7 @@ use App\Models\OAG\Crime\CriminalCase;
 use App\Models\OAG\Crime\PoliceReturn;
 use App\Models\User;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -22,7 +22,7 @@ use Tests\TestCase;
  */
 class EndToEndWorkflowTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private User $registrar;
     private User $dpp;
@@ -37,17 +37,15 @@ class EndToEndWorkflowTest extends TestCase
         parent::setUp();
         \Illuminate\Support\Facades\Storage::fake('local');
 
-        foreach (['cm.registrar', 'cm.admin', 'cm.allocator', 'cm.user', 'cm.ag'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->registrar = User::factory()->create()->assignRole('cm.registrar');
-        $this->dpp = User::factory()->create()->assignRole('cm.admin');
-        $this->allocator = User::factory()->create()->assignRole('cm.allocator');
-        $this->lawyer = User::factory()->create()->assignRole('cm.user');
-        $this->lawyer2 = User::factory()->create()->assignRole('cm.user');
-        $this->ag = User::factory()->create()->assignRole('cm.ag');
+        $this->registrar = User::factory()->create()->assignRole('registrar');
+        $this->dpp = User::factory()->create()->assignRole('dpp');
+        $this->allocator = User::factory()->create()->givePermissionTo(['Allocate:Case', 'Reallocate:Case']);
+        $this->lawyer = User::factory()->create()->assignRole('user');
+        $this->lawyer2 = User::factory()->create()->assignRole('user');
+        $this->ag = User::factory()->create()->assignRole('ag');
         $this->outsider = User::factory()->create();
     }
 
@@ -176,7 +174,7 @@ class EndToEndWorkflowTest extends TestCase
         // 10 / 11 / 12. AG approves (signing the charge for a prosecution).
         $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round->id), array_filter([
             'ag_decision' => 'approved', 'decision_date' => now()->toDateString(),
-            'charge_signed' => $recommendation === 'prosecute' ? '1' : null,
+            'ag_signature' => $recommendation === 'prosecute' ? self::SIGNATURE : null,
         ]))->assertSessionHasNoErrors();
 
         // A decided round is locked.

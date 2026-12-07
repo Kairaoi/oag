@@ -124,9 +124,9 @@ class CriminalCaseController extends Controller
     public function create()
     {
         abort_unless(
-            auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseStoreRequest::ROLES),
+            auth()->user()->can('Create:Case'),
             403,
-            'Only criminal case-management staff can register a case.'
+            'Only the Registrar (law clerk) can register a case.'
         );
 
         $islands = $this->islandRepository->pluck();
@@ -165,6 +165,9 @@ class CriminalCaseController extends Controller
         return view('oag.accused.create', [
             'cases' => $cases,
             'selected_case_id' => $id,
+            'case' => $criminalCase,
+            // Accused already added, so "add another" shows progress.
+            'existingAccused' => $criminalCase->accused()->orderBy('id')->get(),
             'islands' => $islands,
             'offencesByCategory' => $offencesByCategory,
         ]);
@@ -244,6 +247,7 @@ class CriminalCaseController extends Controller
         $islands = $this->islandRepository->pluck();
         $lawyers = $this->userRepository->pluck();
         $reasons = $this->reasonsForClosureRepository->pluck();
+        $criminalCase->load(['accused', 'victims', 'lawyer', 'allocatedBy']);
     
         return view('oag.crime.edit')
             ->with('criminalCase', $criminalCase)
@@ -302,12 +306,30 @@ class CriminalCaseController extends Controller
         // which also keep the reallocation history.
         unset($data['lawyer_id'], $data['status']);
 
-        // Update the criminal case with the validated data
-        // Ensure the status is updated correctly here
+        $before = $criminalCase->ageReferenceDate()->toDateString();
         $this->criminalCaseRepository->update($id, $data);
-    
-        return redirect()->route('crime.criminalCase.index')
-            ->with('success', 'Case updated successfully.');
+
+        // Ages are counted to the incident (or received) date; if that date
+        // was corrected, recount everyone's age to the corrected date.
+        $case = $criminalCase->fresh();
+        if ($case->ageReferenceDate()->toDateString() !== $before) {
+            foreach ($case->accused as $person) {
+                if ($person->date_of_birth) {
+                    $person->update(['age' => (string) $case->ageAtCase($person->date_of_birth)]);
+                }
+            }
+            foreach ($case->victims as $person) {
+                if ($person->date_of_birth) {
+                    $age = $case->ageAtCase($person->date_of_birth);
+                    $person->update(['age' => (string) $age, 'age_group' => match (true) {
+                        $age < 13 => 'Under 13', $age < 15 => 'Under 15', $age < 18 => 'Under 18', default => 'Above 18',
+                    }]);
+                }
+            }
+        }
+
+        return redirect()->route('crime.criminalCase.show', $id)
+            ->with('success', 'Case details updated.');
     }
     
 
@@ -432,7 +454,7 @@ public function reject(\App\Http\Requests\Oag\Crime\CriminalCaseRejectRequest $r
 
 public function showReallocationForm($id)
 {
-    abort_unless(auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES), 403);
+    abort_unless(auth()->user()->can('Reallocate:Case'), 403);
     $case = $this->criminalCaseRepository->getById($id);
     $lawyers = $this->userRepository->pluck();
     return view('oag.crime.reallocate', compact('case', 'lawyers'));
@@ -569,9 +591,17 @@ public function showRelatedRecords($id)
     $courtCases = $this->courtCaseRepository->getCourtCasesByCaseId($id);
     $appealDetails = $this->appealDetailRepository->getAppealDetailsByCaseId($id);
     $courtOfAppeals = $this->courtOfAppealRepository->getCourtOfAppealByCaseId($id);
+    // Each round of the brief/charge going to the DPP and AG (procedure 5-10).
+    $submissions = \App\Models\OAG\Crime\AgReview::where('case_id', $id)
+        ->with(['submittedBy', 'signedBy'])
+        ->withCount('documents')
+        ->orderByDesc('id')
+        ->get();
+    $case->loadMissing(['lawyer', 'island', 'accused']);
 
     return view('oag.crime.related_records.index', compact(
         'case',
+        'submissions',
         'caseReviews',
         'courtCases',
         'appealDetails',
@@ -630,6 +660,11 @@ public function showCaseTimeline($id)
         'Appeal Filed' => 10,
         'Court of Appeal Filed' => 11,
         'Court of Appeal Judgment' => 12,
+        'Signed Copy Received' => 8,
+        'Court Notice Received' => 8,
+        'Appeal Advised by AG' => 10,
+        'OAG Appeal Outcome' => 10,
+        'Case Closed' => 13,
     ];
 
     $events = [];
@@ -734,7 +769,9 @@ public function showCaseTimeline($id)
                 'icon' => 'fa-stamp',
                 'color' => 'success',
                 'summary' => $agReview->isProsecution()
-                    ? 'Approved by the Attorney General' . ($agReview->charge_signed_at ? ', who signed the charge.' : '.')
+                    ? 'Approved by the Attorney General' . ($agReview->isSigned()
+                        ? ', who signed the charge electronically.'
+                        : ($agReview->charge_signed_at ? ', who signed the charge.' : '.'))
                     : 'The Attorney General approved: ' . $agReview->recommendationLabel() . '.',
             ];
         } elseif ($agReview->ag_decision === 'rejected') {
@@ -758,6 +795,63 @@ public function showCaseTimeline($id)
             'color' => 'primary',
             'summary' => trim('Dispatched to ' . $dispatch->dispatched_to . '.'
                 . ($dispatch->dispatchedBy ? ' Dispatched by ' . $dispatch->dispatchedBy->name . '.' : '')),
+        ];
+    }
+
+    // The court's signed copy of the charge back at the Registry, and the
+    // notices collected from the court's pigeon hole (PTC, hearings).
+    foreach ($this->registryDispatchRepository->getByCaseId($id) as $dispatch) {
+        if ($dispatch->copy_returned_at) {
+            $events[] = [
+                'date' => $dispatch->copy_returned_at,
+                'stage' => 'Signed Copy Received',
+                'icon' => 'fa-reply',
+                'color' => 'primary',
+                'summary' => 'Signed copy of the charge received from the court'
+                    . ($dispatch->given_to_lawyer_at && $case->lawyer ? ' and given to ' . $case->lawyer->name : '') . '.',
+            ];
+        }
+    }
+    foreach (\App\Models\OAG\Crime\CourtNotice::where('case_id', $id)->orderBy('received_at')->get() as $notice) {
+        $events[] = [
+            'date' => $notice->received_at,
+            'stage' => 'Court Notice Received',
+            'icon' => 'fa-envelope-open-text',
+            'color' => 'secondary',
+            'summary' => trim($notice->notice_type . ($notice->notice_details ? ': ' . \Illuminate\Support\Str::limit($notice->notice_details, 160) : '') . '.'
+                . ($notice->given_to_lawyer_at ? ' Given to the lawyer.' : '')),
+        ];
+    }
+
+    // Procedure 16: the AG advises an OAG appeal on a lost case, and its outcome.
+    foreach (\App\Models\OAG\Crime\AppealAssessment::where('case_id', $id)->whereNotNull('ag_decided_at')->orderBy('ag_decided_at')->get() as $assessment) {
+        $events[] = [
+            'date' => $assessment->ag_decided_at,
+            'stage' => 'Appeal Advised by AG',
+            'icon' => 'fa-balance-scale',
+            'color' => 'warning',
+            'summary' => trim('The Attorney General advised an appeal.' . ($assessment->ag_comments ? ' ' . $assessment->ag_comments : '')),
+        ];
+        if ($assessment->appeal_outcome) {
+            $events[] = [
+                'date' => $assessment->appeal_outcome_date,
+                'stage' => 'OAG Appeal Outcome',
+                'icon' => 'fa-gavel',
+                'color' => $assessment->appeal_outcome === 'dismissed' ? 'danger' : 'success',
+                'summary' => (\App\Models\OAG\Crime\AppealAssessment::OUTCOMES[$assessment->appeal_outcome] ?? ucfirst($assessment->appeal_outcome)) . '.'
+                    . ($assessment->appeal_outcome_notes ? ' ' . $assessment->appeal_outcome_notes : ''),
+            ];
+        }
+    }
+
+    if ($case->status === 'closed' && $case->closed_at) {
+        $closedBy = $case->closed_by ? \App\Models\User::find($case->closed_by) : null;
+        $events[] = [
+            'date' => $case->closed_at,
+            'stage' => 'Case Closed',
+            'icon' => 'fa-lock',
+            'color' => 'success',
+            'summary' => trim('Case closed' . ($closedBy ? ' by ' . $closedBy->name : '') . '.' . ($case->closure_notes ? ' ' . $case->closure_notes : '')),
         ];
     }
 
@@ -819,8 +913,8 @@ public function showCaseTimeline($id)
                 'stage' => 'Court Case Judgment',
                 'icon' => 'fa-gavel',
                 'color' => 'warning',
-                'summary' => trim(($courtCase->verdict ? 'Verdict: ' . ucfirst(str_replace('_', ' ', $courtCase->verdict)) . '. ' : '')
-                    . ($courtCase->court_outcome ? 'Outcome: ' . ucfirst($courtCase->court_outcome) . '.' : '')) ?: null,
+                'summary' => trim(($courtCase->verdict ? 'Verdict: ' . (\App\Models\OAG\Crime\CourtCase::VERDICTS[$courtCase->verdict] ?? ucfirst(str_replace('_', ' ', $courtCase->verdict))) . '. ' : '')
+                    . ($courtCase->court_outcome ? 'Outcome: ' . (\App\Models\OAG\Crime\CourtCase::OUTCOMES[$courtCase->court_outcome] ?? ucfirst($courtCase->court_outcome)) . '.' : '')) ?: null,
             ];
         }
     }
@@ -879,6 +973,33 @@ public function showCaseTimeline($id)
         return strtotime($a['date'] ?? 'now') <=> strtotime($b['date'] ?? 'now');
     });
 
+    // Group the register into the procedure's phases for the on-screen timeline.
+    $phaseByRank = [
+        1 => 'Registration', 2 => 'Registration', 3 => 'Registration',
+        4 => 'Case review',
+        5 => 'DPP and AG', 6 => 'DPP and AG',
+        7 => 'Registry',
+        8 => 'Court', 9 => 'Court',
+        10 => 'Appeal',
+        11 => 'Court of Appeal', 12 => 'Court of Appeal',
+        13 => 'Closed',
+    ];
+    // A date earlier than an earlier step's is almost always a typing error
+    // (e.g. a judgment dated years before the charge was filed): flag it.
+    $latestSoFar = null;
+    foreach ($events as &$event) {
+        $d = $event['date'] ? \Carbon\Carbon::parse($event['date'])->startOfDay() : null;
+        $event['date_out_of_order'] = $d && $latestSoFar && $d->lt($latestSoFar);
+        if ($d && (!$latestSoFar || $d->gt($latestSoFar))) {
+            $latestSoFar = $d;
+        }
+    }
+    unset($event);
+    foreach ($events as &$event) {
+        $event['phase'] = $phaseByRank[$stageRank[$event['stage']] ?? 99] ?? 'Other';
+    }
+    unset($event);
+
     return view('oag.crime.related_records.timeline', compact('case', 'events', 'closureReasonDescription', 'dateFileClosed', 'appealDetails'));
 }
 
@@ -890,7 +1011,7 @@ public function showCaseTimeline($id)
  */
 public function showAllocationForm($id)
 {
-    abort_unless(auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES), 403);
+    abort_unless(auth()->user()->can('Allocate:Case'), 403);
     // Attempt to find the criminal case
     $criminalCase = $this->criminalCaseRepository->getById($id);
     
@@ -900,10 +1021,24 @@ public function showAllocationForm($id)
             ->with('error', 'Criminal Case not found');
     }
     
-    // Get all lawyers
-    $lawyers = $this->userRepository->pluck();
-    
-    // Return view with case and lawyers data
+    $criminalCase->loadMissing(['accused', 'victims', 'offences', 'island']);
+
+    // Only lawyers can be allocated (CriminalCaseAllocateRequest), shown
+    // with how many cases each already holds, lightest load first.
+    $active = \App\Models\OAG\Crime\CriminalCase::whereIn('status', ['allocated', 'reallocated', 'accepted'])
+        ->whereNotNull('lawyer_id')
+        ->selectRaw('lawyer_id, status, COUNT(*) as n')
+        ->groupBy('lawyer_id', 'status')
+        ->get()
+        ->groupBy('lawyer_id');
+    $lawyers = \App\Models\User::role('user')->orderBy('name')->get()->map(function ($lawyer) use ($active) {
+        $rows = $active->get($lawyer->id, collect());
+        $lawyer->awaiting_acceptance = (int) $rows->whereIn('status', ['allocated', 'reallocated'])->sum('n');
+        $lawyer->in_hand = (int) $rows->where('status', 'accepted')->sum('n');
+        $lawyer->load_total = $lawyer->awaiting_acceptance + $lawyer->in_hand;
+        return $lawyer;
+    })->sortBy([['load_total', 'asc'], ['name', 'asc']])->values();
+
     return view('oag.crime.allocate_lawyer', compact('criminalCase', 'lawyers'));
 }
 

@@ -15,7 +15,7 @@
             <h1 class="h3 mb-1">Criminal Cases</h1>
             <p class="text-muted mb-0">Every criminal case file, its current stage, and the next step for you.</p>
         </div>
-        @hasanyrole('cm.registrar')
+        @hasanyrole('registrar')
             <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-primary">
                 <i class="fas fa-plus me-1"></i> Register Case
             </a>
@@ -86,9 +86,11 @@
     .case-list-card { border: 1px solid #dfe3ea; border-radius: .75rem; overflow: visible; }
     #criminal-case-table { font-size: .9rem; }
     #criminal-case-table thead th {
-        background: #f4f6fa; color: #5d6779; font-size: .75rem; font-weight: 600;
+        /* background-color, not the background shorthand: the shorthand also
+           resets DataTables' sort arrow image settings, tiling the arrow. */
+        background-color: #f4f6fa; color: #5d6779; font-size: .75rem; font-weight: 600;
         text-transform: uppercase; letter-spacing: .03em; border-bottom: 1px solid #dfe3ea;
-        padding: .75rem 1rem; white-space: nowrap;
+        padding: .75rem 1.75rem .75rem 1rem; white-space: nowrap;
     }
     #criminal-case-table tbody td { padding: .8rem 1rem; border-color: #eef0f4; vertical-align: middle; }
     #criminal-case-table tbody tr:hover { background: #f8f9fc; }
@@ -122,25 +124,25 @@
 
 <script>
     const userRoles = {
-        canCaseReview: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canCourtCase: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canReallocate: {{ auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES) ? 'true' : 'false' }},
-        canAppeal: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canallocate: {{ auth()->user()->hasAnyRole(\App\Http\Requests\Oag\Crime\CriminalCaseAllocateRequest::ROLES) ? 'true' : 'false' }},
-        canSubmitToAg: {{ auth()->user()->hasRole('cm.user') ? 'true' : 'false' }},
-        canDispatch: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
+        canCaseReview: {{ auth()->user()->hasRole('user') ? 'true' : 'false' }},
+        canCourtCase: {{ auth()->user()->can('RecordCourtCase:Case') ? 'true' : 'false' }},
+        canReallocate: {{ auth()->user()->can('Reallocate:Case') ? 'true' : 'false' }},
+        canAppeal: {{ auth()->user()->hasRole('user') ? 'true' : 'false' }},
+        canallocate: {{ auth()->user()->can('Allocate:Case') ? 'true' : 'false' }},
+        canSubmitToAg: {{ auth()->user()->hasRole('user') ? 'true' : 'false' }},
+        canDispatch: {{ auth()->user()->can('FileCourtCase:Case') ? 'true' : 'false' }},
         // Procedure 5-12: DPP reviews submissions, AG decides, Registry returns files to Police.
-        canDppReview: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
-        canAgDecide: {{ auth()->user()->hasRole('cm.ag') ? 'true' : 'false' }},
-        canCloseCase: {{ auth()->user()->hasRole('cm.admin') ? 'true' : 'false' }},
+        canDppReview: {{ auth()->user()->can('Review:Case') ? 'true' : 'false' }},
+        canAgDecide: {{ auth()->user()->can('DecideAgReview:Case') ? 'true' : 'false' }},
+        canCloseCase: {{ auth()->user()->can('Close:Case') ? 'true' : 'false' }},
         // Mirrors CriminalCase::canBeEditedBy(). Lawyers only ever get
         // unassigned/own rows (see CriminalCaseRepository), so a role check
         // is enough for them; the Registrar is limited by status per row.
-        canEditAnyCase: {{ auth()->user()->hasAnyRole(['cm.admin', 'cm.user']) ? 'true' : 'false' }},
-        canEditBeforeAcceptance: {{ auth()->user()->hasRole('cm.registrar') ? 'true' : 'false' }},
+        canEditAnyCase: {{ auth()->user()->hasAnyRole(['dpp', 'super_admin', 'user']) ? 'true' : 'false' }},
+        canEditBeforeAcceptance: {{ auth()->user()->can('Create:Case') ? 'true' : 'false' }},
         registrarEditableStatuses: @json(\App\Models\OAG\Crime\CriminalCase::REGISTRAR_EDITABLE_STATUSES),
         canDeleteCase: {{ \App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()) ? 'true' : 'false' }},
-        canViewRelatedRecords: {{ (auth()->user()->hasRole('cm.user') || auth()->user()->hasRole('cm.admin')) ? 'true' : 'false' }},
+        canViewRelatedRecords: {{ auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']) ? 'true' : 'false' }},
     };
 
     // Define route URLs for cleaner code
@@ -259,7 +261,7 @@ $(document).ready(function () {
                         'Dispatched': 'bg-primary',
                     };
                     let html = `<span class="badge status-badge ${badgeClasses[caseStatus] || 'bg-secondary'}">${caseStatus}</span>`;
-                    @if (auth()->user()->hasRole('cm.user'))
+                    @if (auth()->user()->hasRole('user'))
                         if (row.status === 'allocated' || row.status === 'reallocated') {
                             html += `
                                 <div class="d-flex gap-2 mt-2 accept-reject">
@@ -335,7 +337,7 @@ $(document).ready(function () {
                     // Procedure 15(3): the law clerk records an appeal by the
                     // accused; the AG allocates or sends it to the DPP.
                     const canRecordAppealNoticeNow = userRoles.canDispatch && row.status === 'accepted'
-                        && row.judged_court_case_count > 0 && !row.open_appeal_notice_count && !row.police_return_count;
+                        && row.appealable_by_accused_count > 0 && !row.open_appeal_notice_count && !row.police_return_count;
                     const canAllocateAppealNow = (userRoles.canAgDecide && row.latest_appeal_notice_status === 'with_ag')
                         || (userRoles.canDppReview && row.latest_appeal_notice_status === 'with_dpp');
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow

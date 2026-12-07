@@ -102,7 +102,7 @@ class CaseReviewRepository extends CustomBaseRepository
 
     // Role-based restriction
     $user = auth()->user();
-    if ($user && $user->hasRole('cm.user')) {
+    if ($user && $user->hasRole('user')) {
         $query->where('cases.lawyer_id', $user->id);
     }
 

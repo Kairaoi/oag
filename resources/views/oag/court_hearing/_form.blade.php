@@ -37,7 +37,7 @@
     <select name="hearing_type" id="hearing_type" class="form-control" required>
         <option value="">Select Type</option>
         @foreach ($types as $key => $label)
-            <option value="{{ $key }}" @selected($value('hearing_type') === $key)>{{ $label }}</option>
+            <option value="{{ $key }}" @selected($value('hearing_type', request('hearing_type')) === $key)>{{ $label }}</option>
         @endforeach
     </select>
 </div>
@@ -93,5 +93,5 @@
     </div>
 </details>
 
-<button type="submit" class="btn btn-primary">Save</button>
+<button type="submit" class="btn btn-action">Save</button>
 <a href="{{ route('crime.court-hearings.index') }}" class="btn btn-outline-secondary">Cancel</a>

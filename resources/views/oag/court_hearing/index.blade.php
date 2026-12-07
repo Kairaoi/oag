@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb">
@@ -12,30 +13,30 @@
     </nav>
     
     <!-- Heading -->
-    <h2 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #f8f9fa; text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.4); border-bottom: 4px double #ff6f61; padding-bottom: 20px;">
-        Court Hearings DataTable
+    <h2 class="page-heading mb-4">
+        Court Hearings
     </h2>
     
-    @hasanyrole('cm.user|cm.admin')
+    @hasanyrole('user|dpp|super_admin')
     <!-- Create New Court Hearing Button -->
-    <div class="text-center mb-3">
-        <a href="{{ route('crime.court-hearings.create') }}" class="btn btn-lg px-5" style="background: radial-gradient(circle at top left, #ff6f61, #de1c1c); color: #fff; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); transition: background 0.4s, transform 0.3s;">
-            Create New Court Hearing
+    <div class="mb-3">
+        <a href="{{ route('crime.court-hearings.create') }}" class="btn btn-action">
+            <i class="fas fa-plus-circle me-2"></i> Create New Court Hearing
         </a>
     </div>
     @endhasanyrole
 
     <!-- Filter -->
-    <div class="d-flex flex-wrap justify-content-center gap-2 mb-3" id="hearing-filters">
+    <div class="d-flex flex-wrap gap-2 mb-3" id="hearing-filters">
         @foreach (['' => 'All hearings', 'upcoming' => 'Upcoming hearings', 'upcoming_ptc' => 'Upcoming PTC', 'ptc' => 'All PTC'] as $key => $label)
             <button type="button" data-filter="{{ $key }}" class="btn {{ $filter === $key ? 'btn-primary active' : 'btn-outline-primary' }}">{{ $label }}</button>
         @endforeach
     </div>
 
     <!-- DataTables Table -->
-    <div class="table-responsive shadow-lg rounded-3 overflow-hidden" style="background: linear-gradient(145deg, #f1f1f1, #ffffff); border: 2px solid #007bff; border-radius: 20px;">
-        <table class="table table-striped table-hover" id="court-hearing-table" style="border-collapse: separate; border-spacing: 0; border-radius: 20px; overflow: hidden;">
-            <thead class="thead-dark" style="background: #343a40; color: #f8f9fa; text-transform: uppercase; letter-spacing: 1px;">
+    <div class="table-responsive shadow-lg rounded-3 overflow-hidden page-card">
+        <table class="table table-striped table-hover" id="court-hearing-table">
+            <thead class="thead-dark">
                 <tr>
                     <th>Hearing Date</th>
                     <th>File No.</th>

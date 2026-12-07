@@ -8,7 +8,7 @@ use App\Models\OAG\Crime\CriminalCase;
 use App\Models\OAG\Crime\PoliceReturn;
 use App\Models\User;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -20,7 +20,7 @@ use Tests\TestCase;
  */
 class AppealProcedureTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private User $lawyer;
     private User $otherLawyer;
@@ -32,16 +32,14 @@ class AppealProcedureTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->lawyer = User::factory()->create()->assignRole('cm.user');
-        $this->otherLawyer = User::factory()->create()->assignRole('cm.user');
-        $this->dpp = User::factory()->create()->assignRole('cm.admin');
-        $this->ag = User::factory()->create()->assignRole('cm.ag');
-        $this->registrar = User::factory()->create()->assignRole('cm.registrar');
+        $this->lawyer = User::factory()->create()->assignRole('user');
+        $this->otherLawyer = User::factory()->create()->assignRole('user');
+        $this->dpp = User::factory()->create()->assignRole('dpp');
+        $this->ag = User::factory()->create()->assignRole('ag');
+        $this->registrar = User::factory()->create()->assignRole('registrar');
     }
 
     /** An AG-approved, dispatched case with a judged court case. */
@@ -140,6 +138,31 @@ class AppealProcedureTest extends TestCase
 
     // --- 15(3) Appeal by the accused -----------------------------------------
 
+    public function test_the_accused_can_only_appeal_a_judgment_against_them(): void
+    {
+        // Convicted: the form offers the judgment with a readable verdict.
+        [$convicted, $court] = $this->judgedCase('guilty');
+        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $convicted->id))->assertOk()
+            ->assertSee('Verdict: Guilty')
+            ->assertSee('What happens next')
+            ->assertDontSee('linear-gradient', false);
+        $this->assertEquals(1, $this->row($convicted, $this->registrar)->appealable_by_accused_count);
+
+        // Acquitted: nothing for the accused to appeal, and the list does not offer it.
+        [$acquitted, $acquittal] = $this->judgedCase('not_guilty');
+        $this->assertEquals(0, $this->row($acquitted, $this->registrar)->appealable_by_accused_count);
+        // Back to the case with a plain explanation, not an error page.
+        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $acquitted->id))
+            ->assertRedirect(route('crime.criminalCase.show', $acquitted->id))
+            ->assertSessionHas('warning', fn ($m) => str_contains($m, 'nothing for the accused to appeal') && str_contains($m, 'the AG advises it'));
+        $this->actingAs($this->registrar)->post(route('crime.appeal-notices.store'), [
+            'case_id' => $acquitted->id, 'court_case_id' => $acquittal->id, 'received_date' => now()->toDateString(),
+        ])->assertRedirect(route('crime.criminalCase.show', $acquitted->id));
+        $this->assertSame(0, AppealNotice::where('case_id', $acquitted->id)->count());
+        $this->followingRedirects()->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $acquitted->id))
+            ->assertOk()->assertSee('There is nothing for the accused to appeal');
+    }
+
     public function test_ag_allocates_an_appeal_by_the_accused_directly(): void
     {
         [$case, $courtCase] = $this->judgedCase('guilty');
@@ -161,7 +184,9 @@ class AppealProcedureTest extends TestCase
         $this->assertSame('with_ag', $notice->status);
         $this->assertSame('Appeal Lodged by Accused', $this->row($case, $this->ag)->case_status);
         // Only one open at a time.
-        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $case->id))->assertForbidden();
+        $this->actingAs($this->registrar)->get(route('crime.AppealNotice.create', $case->id))
+            ->assertRedirect(route('crime.criminalCase.show', $case->id))
+            ->assertSessionHas('warning', fn ($m) => str_contains($m, 'already being handled'));
 
         // The DPP can't allocate it while it is with the AG.
         $this->actingAs($this->dpp)->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->otherLawyer->id])->assertForbidden();
@@ -176,8 +201,21 @@ class AppealProcedureTest extends TestCase
         $this->assertDatabaseHas('case_reallocations', ['case_id' => $case->id, 'from_lawyer_id' => $this->lawyer->id, 'to_lawyer_id' => $this->otherLawyer->id]);
         $this->assertSame('Appeal Allocated', $this->row($case, $this->otherLawyer)->case_status);
 
-        // Now the allocated lawyer can record the defence appeal.
-        $this->actingAs($this->otherLawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionDoesntHaveErrors('filing_date_type');
+        // The form shows who can be recorded as appealing: the accused is
+        // ready (allocated), the Republic is not (no AG advice).
+        $courtCase->update(['high_court_case_number' => 'HCCrC 9/2026']);
+        $this->actingAs($this->otherLawyer)->get(route('crime.appeal.create', $case->id))->assertOk()
+            ->assertSee('Who is appealing?')
+            ->assertSee('Ready: the appeal was recorded by the Registry and allocated to you.')
+            ->assertSee('Not yet: the AG must advise an appeal')
+            ->assertSee('value="HCCrC 9/2026"', false)
+            ->assertDontSee('linear-gradient', false);
+
+        // Now the allocated lawyer can record the defence appeal - without an
+        // outcome, which is not known when the appeal is first recorded.
+        unset($appeal['court_outcome']);
+        $this->actingAs($this->otherLawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('appeal_details', ['case_id' => $case->id, 'court_outcome' => null, 'filing_date_source' => 'defendant']);
     }
 
     public function test_ag_can_send_the_appeal_to_the_dpp_for_allocation(): void

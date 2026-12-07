@@ -10,6 +10,10 @@
     'attestation' => 'This is to certify that the particulars set out below constitute a true and accurate extract of the official case record maintained by the Office of the Attorney General, Republic of Kiribati, in respect of the matter referenced herein.',
     'certificationText' => 'I certify that the foregoing particulars have been extracted from, and are consistent with, the official case management records of the Office of the Attorney General as at the date of issue of this document, and that this document may be relied upon as an accurate statement of the record for the purpose stated.',
     'watermark' => 'Official Copy',
+    // Pre-filled under the signature lines; the signature itself is by hand.
+    'issuerName' => null,
+    'issuerPosition' => null,
+    'issuedOn' => null,
 ])
 
 <div class="official-doc">
@@ -60,11 +64,11 @@
                     <div class="doc-attest-label">Signature</div>
                 </td>
                 <td class="doc-attest-cell">
-                    <div class="doc-signline"></div>
+                    <div class="doc-signline doc-signline--filled">{{ $issuerName }}@if ($issuerName && $issuerPosition), {{ $issuerPosition }}@endif</div>
                     <div class="doc-attest-label">Full Name &amp; Position</div>
                 </td>
                 <td class="doc-attest-cell">
-                    <div class="doc-signline"></div>
+                    <div class="doc-signline doc-signline--filled">{{ $issuedOn }}</div>
                     <div class="doc-attest-label">Date</div>
                 </td>
                 <td class="doc-attest-cell doc-attest-cell--seal">

@@ -8,9 +8,17 @@
     $stageKeys = $stages->keys()->all();
     $currentIndex = array_search($stage, $stageKeys, true);
     $stageInfo = CrimeWorkflow::STAGES[$stage] ?? null;
-    $canSeeRecords = auth()->user()->hasAnyRole(['cm.user', 'cm.admin']);
+    $canSeeRecords = auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']);
     $date = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : '—';
     $person = fn ($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
+    // Gender · born <date> · age at the incident (fixed when recorded) · island
+    $ageWhen = $case->date_of_incident ? 'at the incident' : 'when the file was received';
+    $personFacts = fn ($p) => collect([
+        $p->gender ?? null,
+        $p->date_of_birth ? 'born ' . \Carbon\Carbon::parse($p->date_of_birth)->format('j M Y') : null,
+        ($p->age ?? '') !== '' && $p->age !== null ? $p->age . ' ' . $ageWhen : null,
+        $p->island->island_name ?? null,
+    ])->filter()->implode(' · ');
 
     // After judgment the stage alone doesn't say who acts next (procedure
     // 15-16): work it out, with the action for the person who has it.
@@ -26,26 +34,26 @@
         if (!$assessmentId) {
             $who = 'AG';
             $nextNote = 'The case was lost. The AG decides whether to advise the DPP to appeal (procedure 16). If not, the DPP closes the case.';
-            if ($user->hasRole('cm.ag')) {
+            if ($user->can('DecideAppealGrounds:Case')) {
                 $nextAction = ['Advise appeal', route('crime.appeal-assessments.advise', $judgedId), 'fa-balance-scale'];
-            } elseif ($user->hasRole('cm.admin') && !empty($row->can_close)) {
+            } elseif ($user->can('Close:Case') && !empty($row->can_close)) {
                 $nextAction = ['Close case (no appeal)', route('crime.criminalCase.close', $case->id), 'fa-lock'];
             }
         } elseif ($assessmentStatus === 'advised_by_ag') {
             $who = 'DPP';
             $nextNote = 'The AG advised an appeal. The DPP passes the file to the lawyer to lodge it.';
-            if ($user->hasRole('cm.admin')) {
+            if ($user->can('Allocate:Case')) {
                 $nextAction = ['Pass to lawyer', route('crime.appeal-assessments.show', $assessmentId), 'fa-share'];
             }
         } elseif ($assessmentStatus === 'confirmed') {
             $who = 'Lawyer';
             $nextNote = 'The AG advised an appeal and the DPP passed it on. The lawyer lodges the appeal (Appellant).';
-            if ($user->hasRole('cm.user') && (int) $case->lawyer_id === (int) $user->id) {
+            if ($user->hasRole('user') && (int) $case->lawyer_id === (int) $user->id) {
                 $nextAction = ['Lodge the appeal', route('crime.appeal.create', $case->id), 'fa-balance-scale'];
             }
         }
     }
-    if ($assessmentId && $canSeeRecords || ($assessmentId && $user->hasRole('cm.ag'))) {
+    if ($assessmentId && $canSeeRecords || ($assessmentId && $user->hasRole('ag'))) {
         $groundsLink = route('crime.appeal-assessments.show', $assessmentId);
     }
 @endphp
@@ -154,7 +162,7 @@
                             @forelse ($case->accused as $a)
                                 <div class="person-row">
                                     <span class="fw-semibold">{{ $person($a) ?: 'Unnamed' }}</span>
-                                    <span class="text-muted small text-end">{{ collect([$a->gender, $a->age ? $a->age . ' yrs' : null, $a->island->island_name ?? null])->filter()->implode(' · ') }}</span>
+                                    <span class="text-muted small text-end">{{ $personFacts($a) }}</span>
                                 </div>
                             @empty
                                 <p class="text-danger my-2">No accused added yet.</p>
@@ -169,7 +177,7 @@
                             @forelse ($case->victims as $v)
                                 <div class="person-row">
                                     <span class="fw-semibold">{{ $person($v) ?: 'Unnamed' }}</span>
-                                    <span class="text-muted small text-end">{{ collect([$v->gender ?? null, ($v->age ?? null) ? $v->age . ' yrs' : null, $v->island->island_name ?? null])->filter()->implode(' · ') }}</span>
+                                    <span class="text-muted small text-end">{{ $personFacts($v) }}</span>
                                 </div>
                             @empty
                                 <p class="text-muted my-2">No victims recorded.</p>

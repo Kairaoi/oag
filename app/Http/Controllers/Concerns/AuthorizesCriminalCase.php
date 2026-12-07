@@ -10,13 +10,14 @@ use App\Models\User;
 trait AuthorizesCriminalCase
 {
     /**
-     * A plain cm.user (no cm.admin) may only act on cases that are unassigned
-     * or already assigned to them, mirroring the datatable visibility filter
-     * in CriminalCaseRepository::getForDataTable(). cm.admin bypasses this.
+     * A plain lawyer may only act on cases that are unassigned or already
+     * assigned to them, mirroring the datatable visibility filter in
+     * CriminalCaseRepository::getForDataTable(). The DPP and super_admin
+     * bypass this.
      */
     private function assertCanActOnCase(CriminalCase $case, User $user): void
     {
-        if ($user->hasRole('cm.admin')) {
+        if ($user->hasAnyRole(['dpp', 'super_admin'])) {
             return;
         }
 
@@ -40,12 +41,12 @@ trait AuthorizesCriminalCase
 
     /**
      * Related Records (Reviewed Cases / Court Cases / Appeal Cases / Court of
-     * Appeal Cases) is view-only case history, gated to cm.user/cm.admin —
-     * a cm.registrar (registration-only) account has neither.
+     * Appeal Cases) is view-only case history, gated to the lawyer/DPP/super_admin
+     * roles — a registrar (registration-only) account has neither.
      */
     private function assertCanViewRelatedRecords(): void
     {
-        abort_unless(auth()->user()->hasRole('cm.user') || auth()->user()->hasRole('cm.admin'), 403);
+        abort_unless(auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']), 403);
     }
 
     /**

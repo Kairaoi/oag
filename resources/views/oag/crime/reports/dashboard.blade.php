@@ -1,14 +1,15 @@
 @extends('layouts.app')
 
 @section('content')
+@include('partials.crime-page-theme')
 <div class="container mt-5">
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">Edit Council</h1>
+    <h1 class="page-heading mb-4">Edit Council</h1>
 
-    <form action="{{ route('crime.council.update', $council->id) }}" method="POST" class="p-4 shadow-lg rounded" style="background: linear-gradient(90deg, #ff416c, #ff4b2b); border-radius: 20px;">
+    <form action="{{ route('crime.council.update', $council->id) }}" method="POST" class="p-4 shadow-lg rounded page-card">
         @csrf
         @method('PUT')
         <div class="form-group">
-            <label for="council_name" class="text-white">Council Name</label>
+            <label for="council_name">Council Name</label>
             <input type="text" class="form-control @error('council_name') is-invalid @enderror" id="council_name" name="council_name" value="{{ old('council_name', $council->council_name) }}" required>
             @error('council_name')
                 <span class="invalid-feedback" role="alert">

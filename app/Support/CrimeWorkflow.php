@@ -11,7 +11,7 @@ namespace App\Support;
  *   -> Registry (file the charge, or return the file to Police) -> Court
  *   -> Appeal -> Closed      (Rejected is a side branch at Accept)
  *
- * The HOD of the Criminal Prosecution Division is the DPP (role cm.admin).
+ * The HOD of the Criminal Prosecution Division is the DPP (role dpp).
  */
 class CrimeWorkflow
 {

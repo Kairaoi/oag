@@ -129,19 +129,19 @@ class CriminalCase extends Model
         return $this->belongsTo(ReasonsForClosure::class, 'reason_for_closure_id');
     }
 
-    // User who accepted the case (may differ from the assigned lawyer when a cm.admin acts on it)
+    // User who accepted the case (may differ from the assigned lawyer when the DPP acts on it)
     public function acceptedBy()
     {
         return $this->belongsTo(User::class, 'accepted_by');
     }
 
-    // User who rejected the case (may differ from the assigned lawyer when a cm.admin acts on it)
+    // User who rejected the case (may differ from the assigned lawyer when the DPP acts on it)
     public function rejectedBy()
     {
         return $this->belongsTo(User::class, 'rejected_by');
     }
 
-    // User (cm.admin) who allocated the case to its current lawyer
+    // User (the DPP) who allocated the case to its current lawyer
     public function allocatedBy()
     {
         return $this->belongsTo(User::class, 'allocated_by');
@@ -159,12 +159,12 @@ class CriminalCase extends Model
         return $this->hasMany(Victim::class, 'case_id');
     }
 
-    // Relation with the Incident model
     public function courtHearings()
     {
         return $this->hasMany(CourtHearing::class, 'case_id')->orderBy('hearing_date');
     }
 
+    // Relation with the Incident model
     public function incidents()
     {
         return $this->hasMany(Incident::class, 'case_id');
@@ -173,7 +173,7 @@ class CriminalCase extends Model
     public function offences()
 {
     return $this->belongsToMany(Offence::class, 'case_offence', 'case_id', 'offence_id')
-                ->withPivot('category_id', 'is_domestic_violence')
+                ->withPivot('category_id', 'is_domestic_violence', 'statute_reference', 'particulars')
                 ->withTimestamps();
 }
 
@@ -185,29 +185,45 @@ class CriminalCase extends Model
     public const REGISTRAR_EDITABLE_STATUSES = ['pending', 'allocated', 'reallocated'];
 
     /**
-     * Who may edit a case's registration details: the HOD (cm.admin) at any
-     * stage, a lawyer (cm.user) on a case that is unassigned or assigned to
-     * them, or the Registrar (cm.registrar) until a lawyer accepts it.
+     * Who may edit a case's registration details: the HOD (DPP) at any
+     * stage, a lawyer on a case that is unassigned or assigned to them, or
+     * the Registrar (Create:Case) until a lawyer accepts it.
      * Allocators, the AG and anyone else may only view it.
      */
     public function canBeEditedBy(User $user): bool
     {
-        if ($user->hasRole('cm.admin')) {
+        if ($user->hasAnyRole(['dpp', 'super_admin'])) {
             return true;
         }
 
-        if ($user->hasRole('cm.user')
+        if ($user->hasRole('user')
             && ($this->lawyer_id === null || (int) $this->lawyer_id === (int) $user->id)) {
             return true;
         }
 
-        return $user->hasRole('cm.registrar')
+        return $user->can('Create:Case')
             && in_array($this->status, self::REGISTRAR_EDITABLE_STATUSES, true);
     }
 
     /** Deleting a case (and with it its history) is for the HOD only. */
     public static function canBeDeletedBy(User $user): bool
     {
-        return $user->hasRole('cm.admin');
+        return $user->can('Delete:Case');
+    }
+
+    /**
+     * The date ages on this case are counted to: the incident, or when the
+     * file was received if the incident date is not known. Fixed, so an
+     * accused's or victim's age does not count up with later birthdays.
+     */
+    public function ageReferenceDate(): \Carbon\Carbon
+    {
+        return \Carbon\Carbon::parse($this->date_of_incident ?? $this->date_file_received ?? $this->created_at ?? now())->startOfDay();
+    }
+
+    /** Whole years from a date of birth to this case's reference date. */
+    public function ageAtCase(string $dateOfBirth): int
+    {
+        return max(0, (int) \Carbon\Carbon::parse($dateOfBirth)->diffInYears($this->ageReferenceDate()));
     }
 }

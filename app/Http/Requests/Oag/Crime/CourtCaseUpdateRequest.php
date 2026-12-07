@@ -6,9 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class CourtCaseUpdateRequest extends FormRequest
 {
-    /**
-     * No role/state gate exists on Court Case edit/update today.
-     */
+    /** Who may edit is checked in CourtCaseController (CourtCase::canBeEditedBy). */
     public function authorize(): bool
     {
         return true;
@@ -20,7 +18,7 @@ class CourtCaseUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'case_id' => 'required|exists:cases,id',
+            'case_id' => 'nullable',
             'charge_file_dated' => 'required|date',
             'high_court_case_number' => 'nullable|string|max:255',
             'magistrate_court_case_number' => 'nullable|string|max:255',

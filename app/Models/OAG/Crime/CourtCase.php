@@ -63,6 +63,8 @@ class CourtCase extends Model
         'is_appealed',
         'judgment_copies_distributed_at',
         'judgment_copies_recorded_by',
+        'returned_to_police_at',
+        'returned_to_police_by',
         'created_by',
         'updated_by',
     ];
@@ -78,6 +80,7 @@ class CourtCase extends Model
         'judgment_delivered_date' => 'date',
         'is_appealed' => 'boolean',
         'judgment_copies_distributed_at' => 'date',
+        'returned_to_police_at' => 'datetime',
     ];
 
     /**
@@ -106,5 +109,59 @@ class CourtCase extends Model
     public function appealAssessment()
     {
         return $this->hasOne(AppealAssessment::class, 'court_case_id');
+    }
+
+    /** Values the court case form accepts (CourtCaseUpdateRequest). */
+    public const VERDICTS = [
+        'guilty' => 'Guilty',
+        'not_guilty' => 'Not guilty',
+        'dismissed' => 'Dismissed',
+        'withdrawn' => 'Withdrawn',
+        'other' => 'Other',
+    ];
+
+    /** Verdicts the accused has nothing to appeal against. */
+    public const NOT_AGAINST_ACCUSED = ['not_guilty', 'dismissed', 'withdrawn'];
+
+    public const OUTCOMES = [
+        'win' => 'Won',
+        'lose' => 'Lost',
+    ];
+
+    /** The outcome a verdict implies for the prosecution, if any. */
+    public const OUTCOME_FOR_VERDICT = [
+        'guilty' => 'win',
+        'not_guilty' => 'lose',
+        'dismissed' => 'lose',
+    ];
+
+    public function verdictLabel(): ?string
+    {
+        return $this->verdict ? (self::VERDICTS[$this->verdict] ?? ucfirst(str_replace('_', ' ', $this->verdict))) : null;
+    }
+
+    public function outcomeLabel(): ?string
+    {
+        return $this->court_outcome ? (self::OUTCOMES[$this->court_outcome] ?? ucfirst($this->court_outcome)) : null;
+    }
+
+    /**
+     * The lawyer on the case records and corrects the court case; the DPP
+     * and the administrator can too.
+     */
+    public function canBeEditedBy(User $user): bool
+    {
+        if ($user->hasAnyRole(['dpp', 'super_admin'])) {
+            return true;
+        }
+
+        $lawyerId = $this->case?->lawyer_id;
+
+        return $user->can('RecordCourtCase:Case') && ($lawyerId === null || (int) $lawyerId === (int) $user->id);
+    }
+
+    public function canBeDeletedBy(User $user): bool
+    {
+        return $user->can('Delete:Case');
     }
 }

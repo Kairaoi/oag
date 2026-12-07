@@ -1,71 +1,41 @@
 @php
-    $docRef = 'RD/' . str_pad($dispatch->id, 4, '0', STR_PAD_LEFT) . '/' . ($dispatch->created_at?->format('Y') ?? now()->format('Y'));
+    // The dispatch form defaults to "High Court Registry" (where the file is
+    // taken); the document is filed in the court itself, so drop "Registry":
+    // "High Court Registry" -> "IN THE HIGH COURT OF KIRIBATI". Anything else
+    // (e.g. "Magistrate's Court") is used as typed rather than guessed at.
+    $court = trim(preg_replace('/\s+registry$/i', '', trim($dispatch->dispatched_to ?: 'High Court'))) ?: 'High Court';
+    $courtHeading = 'IN THE ' . strtoupper($court) . ' OF KIRIBATI';
+    $courtCaseNumber = \App\Models\OAG\Crime\CourtCase::where('case_id', $dispatch->case_id)
+        ->whereNotNull('high_court_case_number')->orderByDesc('id')->value('high_court_case_number');
+
+    $case = $dispatch->case;
+    $agName = $agReview?->updatedBy?->name;
+    $dateIssued = \Carbon\Carbon::parse($dispatch->date_dispatched);
+    $showFooter = true;
+    $signature = $agReview?->signatureDataUri();
+    $signedAt = $agReview?->ag_signed_at;
+    $signerName = $agReview?->signedBy?->name;
 @endphp
 
-<x-official-document
-    title="Registry Dispatch Certificate"
-    subtitle="Certified Transmission of Case File to the High Court Registry"
-    :doc-ref="$docRef"
-    secondary-label="Police Case File Number"
-    :secondary-value="$dispatch->case->case_file_number ?? 'N/A'"
-    :date-issued="\Carbon\Carbon::parse($dispatch->date_dispatched)->format('d F Y')"
-    attestation="This is to certify that the charge file for the case referenced below has, following approval by the Attorney General, been formally dispatched by the Registry of the Office of the Attorney General to the High Court of the Republic of Kiribati for filing."
-    certification-text="I certify that the particulars set out below are a true and accurate record of the dispatch of this case file, extracted from the official case management records of the Office of the Attorney General as at the date of issue of this document."
->
-    <!-- 1. Case Particulars -->
-    <div class="doc-section">
-        <h2 class="doc-heading">1. Case Particulars</h2>
-        <table class="doc-table doc-table--kv">
-            <tr>
-                <th>Case Name</th>
-                <td>{{ $dispatch->case->case_name ?? 'N/A' }}</td>
-            </tr>
-            <tr>
-                <th>Police Case File Number</th>
-                <td>{{ $dispatch->case->case_file_number ?? 'N/A' }}</td>
-            </tr>
-            <tr>
-                <th>Island</th>
-                <td>{{ $dispatch->case->island->island_name ?? 'Not on record' }}</td>
-            </tr>
-            <tr>
-                <th>Counsel Responsible</th>
-                <td>{{ $dispatch->case->lawyer->name ?? 'Not on record' }}</td>
-            </tr>
-        </table>
-    </div>
+{{-- An A4 sheet, so the screen matches what prints and what the court receives. --}}
+<div class="cert-sheet">
+    @include('oag.crime.partials._charge_document', compact('case', 'courtHeading', 'courtCaseNumber', 'dateIssued', 'agName', 'showFooter', 'signature', 'signedAt', 'signerName'))
+</div>
+@include('oag.crime.partials._charge_document_styles')
 
-    <!-- 2. AG Approval -->
-    <div class="doc-section">
-        <h2 class="doc-heading">2. Attorney General Approval</h2>
-        <table class="doc-table doc-table--kv">
-            <tr>
-                <th>AG Decision</th>
-                <td>{{ $agReview ? ucfirst($agReview->ag_decision) : 'Not on record' }}</td>
-            </tr>
-            <tr>
-                <th>Decision Date</th>
-                <td>{{ $agReview && $agReview->decision_date ? \Carbon\Carbon::parse($agReview->decision_date)->format('d F Y') : 'Not on record' }}</td>
-            </tr>
-        </table>
-    </div>
-
-    <!-- 3. Dispatch Particulars -->
-    <div class="doc-section">
-        <h2 class="doc-heading">3. Dispatch Particulars</h2>
-        <table class="doc-table doc-table--kv">
-            <tr>
-                <th>Date Dispatched</th>
-                <td>{{ \Carbon\Carbon::parse($dispatch->date_dispatched)->format('d F Y') }}</td>
-            </tr>
-            <tr>
-                <th>Dispatched To</th>
-                <td>{{ $dispatch->dispatched_to }}</td>
-            </tr>
-            <tr>
-                <th>Dispatched By</th>
-                <td>{{ $dispatch->dispatchedBy->name ?? 'Not on record' }}</td>
-            </tr>
-        </table>
-    </div>
-</x-official-document>
+@push('styles')
+<style>
+    .cert-sheet { background: #fff; max-width: 794px; min-height: 1060px; margin: 0 auto; padding: 56px 64px;
+        border: 1px solid #e3e7ef; box-shadow: 0 6px 24px rgba(16, 24, 40, .10); }
+    .cert-sheet .charge-doc { padding: 0; max-width: none; }
+    .charge-doc-casenumber { text-align: center; font-size: .95rem; margin: -.25rem 0 .75rem; }
+    @media (max-width: 575.98px) { .cert-sheet { padding: 28px 20px; min-height: 0; } }
+    @media print {
+        @page { size: A4; margin: 18mm; }
+        body * { visibility: hidden !important; }
+        .cert-sheet, .cert-sheet * { visibility: visible !important; }
+        .cert-sheet { position: absolute; left: 0; top: 0; width: 100%; max-width: none; min-height: 0; margin: 0;
+            padding: 0; border: 0; box-shadow: none; }
+    }
+</style>
+@endpush

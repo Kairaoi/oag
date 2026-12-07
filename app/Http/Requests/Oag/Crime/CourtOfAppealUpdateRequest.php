@@ -11,11 +11,11 @@ class CourtOfAppealUpdateRequest extends FormRequest
 
     /**
      * Closing a pre-existing gap — edit/update had no role check at all
-     * (create/store already required cm.user).
+     * (create/store already required RecordCourtOfAppeal:Case).
      */
     public function authorize(): bool
     {
-        abort_unless($this->user()->hasRole('cm.user'), 403);
+        abort_unless($this->user()->can('RecordCourtOfAppeal:Case'), 403);
 
         // Only the lawyer on the case (or a DPP who is also a lawyer).
         $record = \App\Models\OAG\Crime\CourtOfAppeal::find($this->route('courtOfAppeal'));

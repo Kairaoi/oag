@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\OAG\Crime\AgReview;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -18,7 +18,7 @@ use Tests\TestCase;
  */
 class AgReviewPermissionsTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private array $users = [];
     private CriminalCase $case;
@@ -27,17 +27,15 @@ class AgReviewPermissionsTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['cm.user', 'cm.admin', 'cm.ag', 'cm.registrar', 'cm.allocator'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
+        $this->seed([\Database\Seeders\CriminalJusticeSystemSeeder::class, \Database\Seeders\RoleSeeder::class]);
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->users = [
-            'hod' => User::factory()->create()->assignRole('cm.admin'),
-            'lawyer' => User::factory()->create()->assignRole('cm.user'),
-            'ag' => User::factory()->create()->assignRole('cm.ag'),
-            'registrar' => User::factory()->create()->assignRole('cm.registrar'),
-            'allocator' => User::factory()->create()->assignRole('cm.allocator'),
+            'hod' => User::factory()->create()->assignRole('dpp'),
+            'lawyer' => User::factory()->create()->assignRole('user'),
+            'ag' => User::factory()->create()->assignRole('ag'),
+            'registrar' => User::factory()->create()->assignRole('registrar'),
+            'allocator' => User::factory()->create()->givePermissionTo(['Allocate:Case', 'Reallocate:Case']),
         ];
 
         $islandId = DB::table('islands')->value('id') ?? DB::table('islands')->insertGetId(['name' => 'Test Island']);
@@ -76,7 +74,7 @@ class AgReviewPermissionsTest extends TestCase
         $this->actingAs($this->users['ag'])->put(route('crime.ag-reviews.update', $review->id), [
             'ag_decision' => 'approved',
             'decision_date' => now()->toDateString(),
-            'charge_signed' => '1',
+            'ag_signature' => self::SIGNATURE,
         ])->assertRedirect(route('crime.ag-reviews.index'));
 
         $this->assertSame('approved', $review->fresh()->ag_decision);

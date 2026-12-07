@@ -74,7 +74,12 @@ class AgReviewRepository extends CustomBaseRepository
                 DB::raw("COALESCE(ag_reviews.recommendation, 'prosecute') as recommendation"),
                 'ag_reviews.decision_date',
                 'ag_reviews.ag_comments',
+                'ag_reviews.forwarded_to_ag_at',
+                'ag_reviews.dpp_decided_at',
+                'ag_reviews.submitted_by',
                 'cases.case_name',
+                'cases.case_file_number',
+                'cases.lawyer_id',
                 'submitter.name as submitted_by_name',
                 'ag_reviews.deleted_at',
             ]);

@@ -1,7 +1,8 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container">
+@include('partials.crime-page-theme')
+<div class="container mt-5">
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
@@ -10,9 +11,11 @@
         </ol>
     </nav>
 
-    <div class="card mb-4">
+    <h1 class="page-heading mb-4">Court Hearing Details</h1>
+
+    <div class="card page-card mb-4">
         <div class="card-header bg-white">
-            <h1 class="h4 mb-0">{{ $hearing->typeLabel() }} &middot; {{ $hearing->hearing_date->format('j M Y') }}</h1>
+            <h2 class="h4 mb-0">{{ $hearing->typeLabel() }} &middot; {{ $hearing->hearing_date->format('j M Y') }}</h2>
         </div>
         <div class="card-body">
             <dl class="row mb-0">
@@ -44,7 +47,7 @@
     </div>
 
     @if (\App\Models\OAG\Crime\CourtHearing::canBeManagedBy(auth()->user(), $hearing->case?->lawyer_id))
-        <a href="{{ route('crime.court-hearings.edit', $hearing->id) }}" class="btn btn-primary">Edit</a>
+        <a href="{{ route('crime.court-hearings.edit', $hearing->id) }}" class="btn btn-action">Edit</a>
     @endif
     <a href="{{ route('crime.court-hearings.index') }}" class="btn btn-outline-secondary">Back to List</a>
 </div>

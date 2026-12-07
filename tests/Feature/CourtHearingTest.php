@@ -3,16 +3,18 @@
 namespace Tests\Feature;
 
 use App\Models\OAG\Crime\CourtHearing;
+use App\Models\OAG\Crime\CourtNotice;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Database\Seeders\CriminalJusticeSystemSeeder;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class CourtHearingTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private User $lawyer;
     private CriminalCase $case;
@@ -20,10 +22,10 @@ class CourtHearingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Role::firstOrCreate(['name' => 'cm.user', 'guard_name' => 'web']);
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->seed(CriminalJusticeSystemSeeder::class);
+        $this->seed(RoleSeeder::class);
 
-        $this->lawyer = User::factory()->create()->assignRole('cm.user');
+        $this->lawyer = User::factory()->create()->assignRole('user');
         $this->case = CriminalCase::create([
             'case_file_number' => 'TEST-' . uniqid(),
             'case_name' => 'Republic vs Hearing',
@@ -120,14 +122,11 @@ class CourtHearingTest extends TestCase
 
     public function test_only_the_assigned_lawyer_and_the_dpp_can_change_hearings(): void
     {
-        foreach (['cm.admin', 'cm.registrar', 'cm.ag'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
-        }
         $hearing = $this->hearing();
         $data = ['case_id' => $this->case->id, 'hearing_date' => today()->toDateString(), 'hearing_type' => 'PTC'];
-        $otherLawyer = User::factory()->create()->assignRole('cm.user');
+        $otherLawyer = User::factory()->create()->assignRole('user');
 
-        foreach ([$otherLawyer, User::factory()->create()->assignRole('cm.registrar'), User::factory()->create()->assignRole('cm.ag'), User::factory()->create()] as $user) {
+        foreach ([$otherLawyer, User::factory()->create()->assignRole('registrar'), User::factory()->create()->assignRole('ag'), User::factory()->create()] as $user) {
             $this->actingAs($user);
             $this->post(route('crime.court-hearings.store'), $data)->assertForbidden();
             $this->get(route('crime.court-hearings.edit', $hearing->id))->assertForbidden();
@@ -150,7 +149,7 @@ class CourtHearingTest extends TestCase
         $this->assertTrue($this->canManageInList($hearing));
         $this->put(route('crime.court-hearings.update', $hearing->id), ['case_id' => $otherCase->id] + $data)->assertForbidden();
 
-        $this->actingAs(User::factory()->create()->assignRole('cm.admin'));
+        $this->actingAs(User::factory()->create()->assignRole('dpp'));
         $this->assertTrue($this->canManageInList($hearing));
         $this->post(route('crime.court-hearings.store'), $data)->assertRedirect();
         $this->put(route('crime.court-hearings.update', $hearing->id), $data)->assertRedirect();
@@ -163,5 +162,19 @@ class CourtHearingTest extends TestCase
         $rows = $this->getJson(route('crime.court-hearings.datatables', ['draw' => 1, 'start' => 0, 'length' => -1]))->assertOk()->json('data');
 
         return (bool) collect($rows)->firstWhere('id', $hearing->id)['can_manage'];
+    }
+
+    public function test_a_ptc_notice_leads_the_lawyer_to_add_the_ptc_date(): void
+    {
+        $registrar = User::factory()->create()->assignRole('registrar');
+        $notice = CourtNotice::create([
+            'case_id' => $this->case->id, 'notice_type' => 'PTC', 'received_at' => now(),
+            'received_by' => $registrar->id, 'created_by' => $registrar->id,
+        ]);
+
+        $this->get(route('crime.court-notices.show', $notice->id))->assertOk()->assertSee('Add the PTC date');
+        $this->get(route('crime.court-hearings.create', ['case_id' => $this->case->id, 'hearing_type' => 'PTC']))
+            ->assertOk()->assertSee('value="PTC" selected', false);
+        $this->actingAs($registrar)->get(route('crime.court-notices.show', $notice->id))->assertOk()->assertDontSee('Add the PTC date');
     }
 }

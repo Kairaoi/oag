@@ -14,7 +14,7 @@ class JudgmentCopyController extends Controller
 {
     public function store(Request $request, $id)
     {
-        abort_unless(auth()->user()->hasRole('cm.registrar'), 403);
+        abort_unless(auth()->user()->can('RecordCourtNotice:Case'), 403);
 
         $courtCase = CourtCase::find($id);
         abort_if(!$courtCase, 404);

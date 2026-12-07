@@ -57,8 +57,8 @@ class CourtHearing extends Model
     /** Only the DPP and the case's assigned lawyer may add or change its hearings. */
     public static function canBeManagedBy(User $user, $lawyerId): bool
     {
-        return $user->hasRole('cm.admin')
-            || ($user->hasRole('cm.user') && $lawyerId !== null && (int) $lawyerId === (int) $user->id);
+        return $user->hasAnyRole(['dpp', 'super_admin'])
+            || ($user->hasRole('user') && $lawyerId !== null && (int) $lawyerId === (int) $user->id);
     }
 
     public function typeLabel(): string

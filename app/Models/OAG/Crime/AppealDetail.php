@@ -21,6 +21,9 @@ class AppealDetail extends Model
    // In AppealDetail model
    protected $fillable = [
     'case_id',
+    'allocated_to',
+    'allocated_by',
+    'allocated_at',
     'high_court_case_number',
     'magistrate_court_case_number',
     'appeal_case_number',
@@ -58,6 +61,25 @@ class AppealDetail extends Model
     public function originalCase()
     {
         return $this->belongsTo(CriminalCase::class, 'original_case_id');
+    }
+
+    /**
+     * The real case_id-based relationship (originalCase() above references a
+     * column, original_case_id, that doesn't exist on this table).
+     */
+    public function case()
+    {
+        return $this->belongsTo(CriminalCase::class, 'case_id');
+    }
+
+    public function allocatedTo()
+    {
+        return $this->belongsTo(User::class, 'allocated_to');
+    }
+
+    public function allocatedBy()
+    {
+        return $this->belongsTo(User::class, 'allocated_by');
     }
 
     /**

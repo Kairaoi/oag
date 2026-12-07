@@ -19,6 +19,7 @@ use App\Http\Controllers\Oag\Crime\CourtCaseController;
 use App\Http\Controllers\Oag\Crime\AppealDetailController;
 use App\Http\Controllers\Oag\Crime\AgReviewController;
 use App\Http\Controllers\Oag\Crime\RegistryDispatchController;
+use App\Http\Controllers\Oag\Crime\CourtNoticeController;
 
 
 use App\Http\Controllers\Oag\Civil\CivilBoardController;
@@ -45,9 +46,16 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-Auth::routes();
+// Accounts are issued by the system administrator: no self-registration.
+Auth::routes(['register' => false]);
 
 Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('notifications', [App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/{id}/read', [App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::post('notifications/read-all', [App\Http\Controllers\NotificationController::class, 'markAllAsRead'])->name('notifications.readAll');
+});
 
 
 Route::group([
@@ -108,10 +116,19 @@ Route::resource('CaseReview', CaseReviewController::class)->except(['create', 's
     Route::get('appeal/create/{id?}', [AppealDetailController::class, 'create'])
 ->name('appeal.create');
     Route::match(['get', 'post'], 'appeal/datatables', [AppealDetailController::class, 'getDataTables'])->name('appeal.datatables');
-    Route::resource('appeal', AppealDetailController::class);
+    // 'create' is excluded: Route::resource() would otherwise register its
+    // own unscoped GET appeal/create under the same 'appeal.create' name as
+    // the explicit {id?} route above, silently winning the name and
+    // dropping the case id from every route('crime.appeal.create', $id)
+    // call in the app (including the "Allocate Appeal" workflow link) —
+    // the {id?} route already covers the no-id case on its own.
+    Route::resource('appeal', AppealDetailController::class)->except(['create']);
 
-    Route::match(['get', 'post'], 'incident/datatables', [IncidentController::class, 'getDataTables'])->name('incident.datatables');
-    Route::resource('incident', IncidentController::class);
+    // Incidents have no standalone list/edit page — they're only ever
+    // created as part of the case intake wizard (see criminalCase.createIncident
+    // above, which calls IncidentController::createForCase()), so only the
+    // store endpoint that wizard form posts to is routed.
+    Route::post('incident', [IncidentController::class, 'store'])->name('incident.store');
 
     // 🔍 Reports
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
@@ -139,8 +156,11 @@ Route::resource('court-hearings', CourtHearingController::class);
 Route::match(['get', 'post'], 'court-cases/datatables', [CourtCaseController::class, 'getDataTables'])->name('court-cases.datatables');
 Route::get('CourtCase/{id}/create', [CourtCaseController::class, 'create'])->name('CourtCase.create');
 
-// Court Case CRUD routes
-Route::resource('court-cases',CourtCaseController::class);
+// Court Case CRUD routes — 'create' is excluded: a court case is always
+// created in the context of a specific case via CourtCase.create above
+// (CourtCaseController::create() requires that $id), so the resource's
+// unscoped GET court-cases/create has no valid way to work.
+Route::resource('court-cases', CourtCaseController::class)->except(['create']);
 
 // AG Review routes
 Route::match(['get', 'post'], 'ag-reviews/datatables', [AgReviewController::class, 'getDataTables'])->name('ag-reviews.datatables');
@@ -149,6 +169,10 @@ Route::resource('ag-reviews', AgReviewController::class)->except(['create']);
 // DPP step of the submission (procedure 5-9) and attached documents.
 Route::post('ag-reviews/{id}/dpp-decision', [AgReviewController::class, 'dppDecision'])->name('ag-reviews.dpp-decision');
 Route::get('ag-reviews/{id}/documents/{document}', [AgReviewController::class, 'download'])->name('ag-reviews.download');
+Route::get('ag-reviews/{id}/documents/{document}/preview', [AgReviewController::class, 'preview'])->name('ag-reviews.preview');
+Route::get('ag-reviews/{id}/documents/{document}/comments', [AgReviewController::class, 'comments'])->name('ag-reviews.document-comments');
+Route::post('ag-reviews/{id}/documents/{document}/comments', [AgReviewController::class, 'storeComment'])->name('ag-reviews.document-comments.store');
+Route::delete('ag-reviews/{id}/documents/{document}/comments/{comment}', [AgReviewController::class, 'destroyComment'])->name('ag-reviews.document-comments.destroy');
 
 // Registry record of files returned to the Police (procedure 11-12)
 Route::match(['get', 'post'], 'police-returns/datatables', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'getDataTables'])->name('police-returns.datatables');
@@ -169,7 +193,15 @@ Route::resource('appeal-notices', \App\Http\Controllers\Oag\Crime\AppealNoticeCo
 Route::match(['get', 'post'], 'registry-dispatches/datatables', [RegistryDispatchController::class, 'getDataTables'])->name('registry-dispatches.datatables');
 Route::get('RegistryDispatch/{id}/create', [RegistryDispatchController::class, 'create'])->name('RegistryDispatch.create');
 Route::get('registry-dispatches/{id}/certificate', [RegistryDispatchController::class, 'certificate'])->name('registry-dispatches.certificate');
+Route::post('registry-dispatches/{id}/copy-received', [RegistryDispatchController::class, 'recordCopyReceived'])->name('registry-dispatches.copyReceived');
 Route::resource('registry-dispatches', RegistryDispatchController::class)->only(['index', 'store', 'show', 'destroy']);
+
+// Court Notice routes (PTC / pigeon hole notices — Registry logs receipt,
+// then hands off to the lawyer; no edit/update, only the handoff action).
+Route::match(['get', 'post'], 'court-notices/datatables', [CourtNoticeController::class, 'getDataTables'])->name('court-notices.datatables');
+Route::get('court-notices/{caseId}/create', [CourtNoticeController::class, 'create'])->name('court-notices.create');
+Route::post('court-notices/{id}/given-to-lawyer', [CourtNoticeController::class, 'givenToLawyer'])->name('court-notices.givenToLawyer');
+Route::resource('court-notices', CourtNoticeController::class)->only(['index', 'store', 'show']);
 
 
 // Court of Appeal Routes

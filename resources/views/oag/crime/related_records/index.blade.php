@@ -1,249 +1,237 @@
 @extends('layouts.app')
 
-@section('content')
-<div class="container mt-4 mb-5">
-    <nav aria-label="breadcrumb">
-        {{ Breadcrumbs::render() }}
-    </nav>
+{{-- Everything recorded on one case, in the order the procedure runs:
+     case review -> submissions to the DPP/AG -> court -> appeal -> Court of Appeal. --}}
+@php
+    use App\Models\OAG\Crime\AgReview;
+    use Carbon\Carbon;
 
-    <h2 class="mb-1">Related Records</h2>
-    <p class="text-muted mb-3">Case #{{ $case->id }} &mdash; {{ $case->case_name }}</p>
+    $date = fn ($value) => $value ? Carbon::parse($value)->format('j M Y') : null;
+    $words = fn ($value) => $value ? ucfirst(str_replace('_', ' ', $value)) : null;
 
-    <div class="mb-3">
-        <a href="{{ route('crime.caseTimeline', $case->id) }}" class="btn btn-outline-primary btn-sm">
-            <i class="fas fa-stream"></i> View Case Timeline
-        </a>
-    </div>
+    $outcomeBadge = fn ($value) => match (strtolower((string) $value)) {
+        'won', 'convicted', 'guilty', 'allowed', 'upheld' => 'bg-success',
+        'lost', 'acquitted', 'not_guilty', 'dismissed' => 'bg-danger',
+        '' => 'bg-light text-muted border',
+        default => 'bg-secondary',
+    };
+    $stageBadge = [
+        AgReview::STATUS_PENDING_DPP => 'bg-info text-dark',
+        AgReview::STATUS_RETURNED_BY_AG => 'bg-danger',
+        AgReview::STATUS_PENDING_AG => 'bg-warning text-dark',
+        AgReview::STATUS_RETURNED => 'bg-secondary',
+        AgReview::STATUS_APPROVED => 'bg-success',
+    ];
 
-    <ul class="nav nav-tabs" id="relatedRecordsTabs" role="tablist">
-        <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="reviewed-tab" data-bs-toggle="tab" data-bs-target="#reviewed-pane" type="button" role="tab">
-                <i class="fas fa-clipboard-check text-primary me-1"></i> Reviewed Cases
-                @if($caseReviews->count() > 0)<span class="badge bg-success ms-1">{{ $caseReviews->count() }}</span>@endif
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="court-tab" data-bs-toggle="tab" data-bs-target="#court-pane" type="button" role="tab">
-                <i class="fas fa-gavel text-warning me-1"></i> Court Cases
-                @if($courtCases->count() > 0)<span class="badge bg-warning ms-1">{{ $courtCases->count() }}</span>@endif
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="appeal-tab" data-bs-toggle="tab" data-bs-target="#appeal-pane" type="button" role="tab">
-                <i class="fas fa-balance-scale text-danger me-1"></i> Appeal Cases
-                @if($appealDetails->count() > 0)<span class="badge bg-danger ms-1">{{ $appealDetails->count() }}</span>@endif
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="coa-tab" data-bs-toggle="tab" data-bs-target="#coa-pane" type="button" role="tab">
-                <i class="fas fa-gavel text-success me-1"></i> Court of Appeal Cases
-                @if($courtOfAppeals->count() > 0)<span class="badge bg-success ms-1">{{ $courtOfAppeals->count() }}</span>@endif
-            </button>
-        </li>
-    </ul>
-
-    <div class="tab-content border border-top-0 p-3" id="relatedRecordsTabsContent">
-        {{-- Reviewed Cases --}}
-        <div class="tab-pane fade show active" id="reviewed-pane" role="tabpanel">
-            <table class="table table-striped table-hover" id="reviewed-table">
-                <thead>
-                    <tr>
-                        <th>Review Date</th>
-                        <th>Evidence Status</th>
-                        <th>Reviewed By</th>
-                        <th>Offences</th>
-                        <th>Date Closed</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($caseReviews as $review)
-                    <tr>
-                        <td>{{ $review->review_date ? \Carbon\Carbon::parse($review->review_date)->format('d/m/Y') : '' }}</td>
-                        <td>{{ ucfirst(str_replace('_', ' ', $review->evidence_status)) }}</td>
-                        <td>{{ $review->created_by_name }}</td>
-                        <td>{{ $review->offence_names }}</td>
-                        <td>{{ $review->date_file_closed ? \Carbon\Carbon::parse($review->date_file_closed)->format('d/m/Y') : '' }}</td>
-                        <td>
-                            <a href="{{ route('crime.CaseReview.edit', $review->id) }}" class="btn btn-outline-primary btn-sm">
-                                <i class="fas fa-edit"></i> Edit
-                            </a>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-
-        {{-- Court Cases --}}
-        <div class="tab-pane fade" id="court-pane" role="tabpanel">
-            <table class="table table-striped table-hover" id="court-table">
-                <thead>
-                    <tr>
-                        <th>Charge Filed</th>
-                        <th>High Court Case No.</th>
-                        <th>Verdict</th>
-                        <th>Outcome</th>
-                        <th>Judgment Date</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($courtCases as $courtCase)
-                    <tr>
-                        <td>{{ $courtCase->charge_file_dated ? \Carbon\Carbon::parse($courtCase->charge_file_dated)->format('d/m/Y') : '' }}</td>
-                        <td>{{ $courtCase->high_court_case_number }}</td>
-                        <td>{{ $courtCase->verdict ? ucfirst(str_replace('_', ' ', $courtCase->verdict)) : '' }}</td>
-                        <td>{{ $courtCase->court_outcome ? ucfirst($courtCase->court_outcome) : '' }}</td>
-                        <td>{{ $courtCase->judgment_delivered_date ? \Carbon\Carbon::parse($courtCase->judgment_delivered_date)->format('d/m/Y') : '' }}</td>
-                        <td>
-                            <a href="{{ route('crime.court-cases.edit', $courtCase->id) }}" class="btn btn-outline-primary btn-sm">
-                                <i class="fas fa-edit"></i> Edit
-                            </a>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-
-        {{-- Appeal Cases --}}
-        <div class="tab-pane fade" id="appeal-pane" role="tabpanel">
-            <table class="table table-striped table-hover" id="appeal-table">
-                <thead>
-                    <tr>
-                        <th>Appeal Case No.</th>
-                        <th>Filing Date</th>
-                        <th>Verdict</th>
-                        <th>Outcome</th>
-                        <th>Judgment Date</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($appealDetails as $appeal)
-                    <tr>
-                        <td>{{ $appeal->appeal_case_number }}</td>
-                        <td>{{ $appeal->appeal_filing_date ? \Carbon\Carbon::parse($appeal->appeal_filing_date)->format('d/m/Y') : '' }}</td>
-                        <td>{{ $appeal->verdict ? ucfirst(str_replace('_', ' ', $appeal->verdict)) : '' }}</td>
-                        <td>{{ $appeal->court_outcome ? ucfirst($appeal->court_outcome) : '' }}</td>
-                        <td>{{ $appeal->judgment_delivered_date ? \Carbon\Carbon::parse($appeal->judgment_delivered_date)->format('d/m/Y') : '' }}</td>
-                        <td>
-                            <a href="{{ route('crime.appeal.edit', $appeal->id) }}" class="btn btn-outline-primary btn-sm">
-                                <i class="fas fa-edit"></i> Edit
-                            </a>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-
-        {{-- Court of Appeal Cases --}}
-        <div class="tab-pane fade" id="coa-pane" role="tabpanel">
-            <table class="table table-striped table-hover" id="coa-table">
-                <thead>
-                    <tr>
-                        <th>Appeal Case No.</th>
-                        <th>Filing Date</th>
-                        <th>Outcome</th>
-                        <th>Judgment Date</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($courtOfAppeals as $coa)
-                    <tr>
-                        <td>{{ $coa->appeal_case_number }}</td>
-                        <td>{{ $coa->appeal_filing_date ? \Carbon\Carbon::parse($coa->appeal_filing_date)->format('d/m/Y') : '' }}</td>
-                        <td>{{ $coa->court_outcome ? ucfirst($coa->court_outcome) : '' }}</td>
-                        <td>{{ $coa->judgment_delivered_date ? \Carbon\Carbon::parse($coa->judgment_delivered_date)->format('d/m/Y') : '' }}</td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="mt-3">
-        <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left"></i> Back to All Cases
-        </a>
-    </div>
-</div>
-@endsection
+    $sections = [
+        ['id' => 'reviews', 'label' => 'Case Review', 'icon' => 'fa-clipboard-check', 'count' => $caseReviews->count()],
+        ['id' => 'submissions', 'label' => 'DPP / AG', 'icon' => 'fa-stamp', 'count' => $submissions->count()],
+        ['id' => 'court', 'label' => 'Court', 'icon' => 'fa-gavel', 'count' => $courtCases->count()],
+        ['id' => 'appeals', 'label' => 'Appeal', 'icon' => 'fa-balance-scale', 'count' => $appealDetails->count()],
+        ['id' => 'coa', 'label' => 'Court of Appeal', 'icon' => 'fa-landmark', 'count' => $courtOfAppeals->count()],
+    ];
+    $accused = $case->accused->map(fn ($a) => trim($a->first_name.' '.$a->last_name))->filter()->implode(', ');
+@endphp
 
 @push('styles')
-<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/1.7.1/css/buttons.dataTables.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
 <style>
-    .nav-tabs .nav-link.active {
-        font-weight: 600;
-        border-bottom-color: #fff;
+    .rr-page { max-width: 1080px; }
+    .rr-head { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; padding: 1.25rem 1.5rem; }
+    .rr-meta { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; color: #5d6779; font-size: .9rem; }
+    .rr-meta i { color: #8a93a3; width: 1rem; }
+
+    .rr-steps { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .rr-step { flex: 1 1 150px; display: flex; align-items: center; gap: .6rem; padding: .7rem .9rem; border-radius: 10px;
+        border: 1px solid #e3e7ef; background: #fff; color: #5d6779; text-decoration: none; }
+    .rr-step:hover { border-color: #0a2463; color: #0a2463; }
+    .rr-step .ico { width: 2rem; height: 2rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+        background: #eef1f6; color: #8a93a3; flex-shrink: 0; }
+    .rr-step.has .ico { background: #0a2463; color: #fff; }
+    .rr-step .lbl { font-size: .82rem; line-height: 1.15; }
+    .rr-step .num { font-weight: 700; font-size: 1.05rem; color: #1c2434; }
+    .rr-step:not(.has) .num { color: #b6bdc9; }
+
+    .rr-card { border: 1px solid #e3e7ef; border-radius: 12px; overflow: hidden; scroll-margin-top: 1rem; }
+    .rr-card > .card-header { background: #fff; border-bottom: 1px solid #eef1f6; display: flex; align-items: center; gap: .6rem; padding: .85rem 1.25rem; }
+    .rr-card > .card-header h2 { font-size: 1.05rem; margin: 0; color: #0a2463; }
+    .rr-card > .card-header .count { margin-left: auto; color: #8a93a3; font-size: .85rem; }
+    .rr-item { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) auto; gap: .5rem 1.25rem; align-items: center;
+        padding: .9rem 1.25rem; border-top: 1px solid #f0f2f6; }
+    .rr-item:first-child { border-top: 0; }
+    .rr-item:hover { background: #fafbfd; }
+    .rr-label { color: #8a93a3; font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; }
+    .rr-value { color: #1c2434; }
+    .rr-value.muted { color: #b6bdc9; }
+    .rr-actions { display: flex; gap: .4rem; justify-content: flex-end; }
+    .rr-empty { padding: 1.1rem 1.25rem; color: #8a93a3; display: flex; align-items: center; gap: .6rem; }
+    @media (max-width: 575.98px) {
+        .rr-item { grid-template-columns: 1fr 1fr; }
+        .rr-actions { grid-column: 1 / -1; justify-content: flex-start; }
     }
-    .nav-tabs .badge {
-        font-size: 0.7rem;
+    @media print {
+        .rr-noprint, nav[aria-label=breadcrumb], .navbar, footer { display: none !important; }
+        .rr-card { break-inside: avoid; }
     }
 </style>
 @endpush
 
-@push('scripts')
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.datatables.net/1.10.25/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/1.7.1/js/dataTables.buttons.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.2.2/jszip.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/1.7.1/js/buttons.html5.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/vfs_fonts.js"></script>
+@section('content')
+<div class="container rr-page my-4">
+    <nav aria-label="breadcrumb">
+        {{ Breadcrumbs::render() }}
+    </nav>
 
-<script>
-$(document).ready(function () {
-    const dtConfig = {
-        dom: 'Bfrtip',
-        buttons: [
-            { extend: 'copy', className: 'btn btn-sm btn-secondary' },
-            { extend: 'csv', className: 'btn btn-sm btn-secondary' },
-            { extend: 'excel', className: 'btn btn-sm btn-secondary' },
-            { extend: 'pdf', className: 'btn btn-sm btn-secondary' },
-        ],
-    };
+    {{-- Case header --}}
+    <div class="rr-head mb-3">
+        <div class="d-flex flex-wrap align-items-start gap-3">
+            <div class="me-auto">
+                <div class="text-muted small mb-1">Related records &middot; Case #{{ $case->id }}@if ($case->case_file_number) &middot; {{ $case->case_file_number }}@endif</div>
+                <h1 class="h3 mb-2">{{ $case->case_name }}</h1>
+                <div class="rr-meta">
+                    <span><i class="fas fa-user-tie"></i> {{ $case->lawyer->name ?? 'Unassigned' }}</span>
+                    @if ($case->island)<span><i class="fas fa-map-marker-alt"></i> {{ $case->island->island_name }}</span>@endif
+                    @if ($accused)<span><i class="fas fa-user"></i> {{ $accused }}</span>@endif
+                    @if ($case->date_file_received)<span><i class="fas fa-inbox"></i> Received {{ $date($case->date_file_received) }}</span>@endif
+                    <span><i class="fas fa-flag"></i> {{ $words($case->status) }}</span>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 rr-noprint">
+                <a href="{{ route('crime.criminalCase.show', $case->id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-folder-open me-1"></i> Case details</a>
+                <a href="{{ route('crime.caseTimeline', $case->id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-stream me-1"></i> Timeline</a>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="fas fa-print me-1"></i> Print</button>
+            </div>
+        </div>
+    </div>
 
-    // Only the active tab's table is initialized eagerly; the rest are
-    // initialized the first time their tab is shown (DataTables can't size
-    // a table correctly while its container is display:none).
-    const initialized = {};
+    {{-- Where the case has got to: a count per stage, each jumping to its section --}}
+    <div class="rr-steps mb-4 rr-noprint">
+        @foreach ($sections as $s)
+            <a href="#{{ $s['id'] }}" class="rr-step {{ $s['count'] ? 'has' : '' }}">
+                <span class="ico"><i class="fas {{ $s['icon'] }}"></i></span>
+                <span><span class="num d-block">{{ $s['count'] }}</span><span class="lbl">{{ $s['label'] }}</span></span>
+            </a>
+        @endforeach
+    </div>
 
-    function initTable(tableId, extraConfig) {
-        if (initialized[tableId]) {
-            return;
-        }
-        $('#' + tableId).DataTable($.extend(true, {}, dtConfig, extraConfig || {}));
-        initialized[tableId] = true;
-    }
+    {{-- 1. Case review --}}
+    <div class="card rr-card mb-3" id="reviews">
+        <div class="card-header"><i class="fas fa-clipboard-check text-primary"></i><h2>Case Review</h2><span class="count">{{ $caseReviews->count() }}</span></div>
+        @forelse ($caseReviews as $review)
+            <div class="rr-item">
+                <div><div class="rr-label">Reviewed</div><div class="rr-value">{{ $date($review->review_date) ?? '—' }}</div></div>
+                <div><div class="rr-label">Evidence</div><div class="rr-value">{{ $words($review->evidence_status) ?? '—' }}</div></div>
+                <div><div class="rr-label">Reviewed by</div><div class="rr-value">{{ $review->created_by_name ?: '—' }}</div></div>
+                <div><div class="rr-label">Offences</div><div class="rr-value">{{ $review->offence_names ?: '—' }}</div></div>
+                @if ($review->date_file_closed)
+                    <div><div class="rr-label">Closed</div><div class="rr-value">{{ $date($review->date_file_closed) }}</div></div>
+                @endif
+                <div class="rr-actions rr-noprint">
+                    <a href="{{ route('crime.CaseReview.show', $review->id) }}" class="btn btn-light btn-sm border">View</a>
+                    <a href="{{ route('crime.CaseReview.edit', $review->id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-edit me-1"></i>Edit</a>
+                </div>
+            </div>
+        @empty
+            <div class="rr-empty"><i class="far fa-clipboard"></i> No case review yet.</div>
+        @endforelse
+    </div>
 
-    // Both tables have a trailing Actions column of raw HTML links — excluded
-    // from sorting and from the Copy/CSV/Excel/PDF export buttons.
-    const actionsColumnConfig = {
-        columnDefs: [{ targets: -1, orderable: false }],
-        buttons: [
-            { extend: 'copy', className: 'btn btn-sm btn-secondary', exportOptions: { columns: ':not(:last-child)' } },
-            { extend: 'csv', className: 'btn btn-sm btn-secondary', exportOptions: { columns: ':not(:last-child)' } },
-            { extend: 'excel', className: 'btn btn-sm btn-secondary', exportOptions: { columns: ':not(:last-child)' } },
-            { extend: 'pdf', className: 'btn btn-sm btn-secondary', exportOptions: { columns: ':not(:last-child)' } },
-        ],
-    };
+    {{-- 2. Submissions to the DPP and AG --}}
+    <div class="card rr-card mb-3" id="submissions">
+        <div class="card-header"><i class="fas fa-stamp text-primary"></i><h2>Submissions to the DPP / AG</h2><span class="count">{{ $submissions->count() }}</span></div>
+        @forelse ($submissions as $i => $sub)
+            @php $stage = $sub->stage(); @endphp
+            <div class="rr-item">
+                <div><div class="rr-label">Round</div><div class="rr-value">{{ $submissions->count() - $i }}@if ($i === 0 && $submissions->count() > 1) <span class="text-muted small">(latest)</span>@endif</div></div>
+                <div><div class="rr-label">Submitted</div><div class="rr-value">{{ $date($sub->submitted_at) ?? '—' }}</div></div>
+                <div><div class="rr-label">Recommendation</div><div class="rr-value">{{ $sub->recommendationLabel() }}</div></div>
+                <div>
+                    <div class="rr-label">Status</div>
+                    <span class="badge {{ $stageBadge[$stage] ?? 'bg-secondary' }}">{{ $sub->stageLabel() }}</span>
+                    @if ($sub->isSigned())
+                        <span class="badge bg-light text-success border ms-1" title="Signed by {{ $sub->signedBy?->name }}"><i class="fas fa-signature"></i> Signed</span>
+                    @endif
+                </div>
+                <div><div class="rr-label">Documents</div><div class="rr-value">{{ $sub->documents_count ?: 'None' }}</div></div>
+                <div class="rr-actions rr-noprint">
+                    <a href="{{ route('crime.ag-reviews.show', $sub->id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-eye me-1"></i>Open</a>
+                </div>
+            </div>
+        @empty
+            <div class="rr-empty"><i class="far fa-paper-plane"></i> Not submitted to the DPP yet.</div>
+        @endforelse
+    </div>
 
-    initTable('reviewed-table', actionsColumnConfig);
+    {{-- 3. Court --}}
+    <div class="card rr-card mb-3" id="court">
+        <div class="card-header"><i class="fas fa-gavel text-primary"></i><h2>Court</h2><span class="count">{{ $courtCases->count() }}</span></div>
+        @forelse ($courtCases as $courtCase)
+            <div class="rr-item">
+                <div><div class="rr-label">Case no.</div><div class="rr-value">{{ $courtCase->high_court_case_number ?: '—' }}</div></div>
+                <div><div class="rr-label">Charge filed</div><div class="rr-value">{{ $date($courtCase->charge_file_dated) ?? '—' }}</div></div>
+                <div><div class="rr-label">Verdict</div><div class="rr-value {{ $courtCase->verdict ? '' : 'muted' }}">{{ $words($courtCase->verdict) ?? 'Pending' }}</div></div>
+                <div>
+                    <div class="rr-label">Outcome</div>
+                    <span class="badge {{ $outcomeBadge($courtCase->court_outcome) }}">{{ $words($courtCase->court_outcome) ?? 'Pending' }}</span>
+                </div>
+                <div><div class="rr-label">Judgment</div><div class="rr-value {{ $courtCase->judgment_delivered_date ? '' : 'muted' }}">{{ $date($courtCase->judgment_delivered_date) ?? 'Not yet' }}</div></div>
+                <div class="rr-actions rr-noprint">
+                    <a href="{{ route('crime.court-cases.show', $courtCase->id) }}" class="btn btn-light btn-sm border">View</a>
+                    <a href="{{ route('crime.court-cases.edit', $courtCase->id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-edit me-1"></i>Edit</a>
+                </div>
+            </div>
+        @empty
+            <div class="rr-empty"><i class="fas fa-gavel"></i> No court case recorded yet.</div>
+        @endforelse
+    </div>
 
-    const tablesWithActionsColumn = ['court-table', 'appeal-table'];
+    {{-- 4. Appeal --}}
+    <div class="card rr-card mb-3" id="appeals">
+        <div class="card-header"><i class="fas fa-balance-scale text-primary"></i><h2>Appeal</h2><span class="count">{{ $appealDetails->count() }}</span></div>
+        @forelse ($appealDetails as $appeal)
+            <div class="rr-item">
+                <div><div class="rr-label">Appeal no.</div><div class="rr-value">{{ $appeal->appeal_case_number ?: '—' }}</div></div>
+                <div><div class="rr-label">Filed</div><div class="rr-value">{{ $date($appeal->appeal_filing_date) ?? '—' }}</div></div>
+                <div><div class="rr-label">Verdict</div><div class="rr-value {{ $appeal->verdict ? '' : 'muted' }}">{{ $words($appeal->verdict) ?? 'Pending' }}</div></div>
+                <div>
+                    <div class="rr-label">Outcome</div>
+                    <span class="badge {{ $outcomeBadge($appeal->court_outcome) }}">{{ $words($appeal->court_outcome) ?? 'Pending' }}</span>
+                </div>
+                <div><div class="rr-label">Judgment</div><div class="rr-value {{ $appeal->judgment_delivered_date ? '' : 'muted' }}">{{ $date($appeal->judgment_delivered_date) ?? 'Not yet' }}</div></div>
+                <div class="rr-actions rr-noprint">
+                    <a href="{{ route('crime.appeal.show', $appeal->id) }}" class="btn btn-light btn-sm border">View</a>
+                    <a href="{{ route('crime.appeal.edit', $appeal->id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-edit me-1"></i>Edit</a>
+                </div>
+            </div>
+        @empty
+            <div class="rr-empty"><i class="fas fa-balance-scale"></i> No appeal.</div>
+        @endforelse
+    </div>
 
-    document.querySelectorAll('#relatedRecordsTabs button[data-bs-toggle="tab"]').forEach(function (tabEl) {
-        tabEl.addEventListener('shown.bs.tab', function (event) {
-            const paneId = event.target.getAttribute('data-bs-target').replace('#', '');
-            const tableId = paneId.replace('-pane', '-table');
-            initTable(tableId, tablesWithActionsColumn.includes(tableId) ? actionsColumnConfig : null);
-        });
-    });
-});
-</script>
-@endpush
+    {{-- 5. Court of Appeal --}}
+    <div class="card rr-card mb-4" id="coa">
+        <div class="card-header"><i class="fas fa-landmark text-primary"></i><h2>Court of Appeal</h2><span class="count">{{ $courtOfAppeals->count() }}</span></div>
+        @forelse ($courtOfAppeals as $coa)
+            <div class="rr-item">
+                <div><div class="rr-label">Appeal no.</div><div class="rr-value">{{ $coa->appeal_case_number ?: '—' }}</div></div>
+                <div><div class="rr-label">Filed</div><div class="rr-value">{{ $date($coa->appeal_filing_date) ?? '—' }}</div></div>
+                <div>
+                    <div class="rr-label">Outcome</div>
+                    <span class="badge {{ $outcomeBadge($coa->court_outcome) }}">{{ $words($coa->court_outcome) ?? 'Pending' }}</span>
+                </div>
+                <div><div class="rr-label">Judgment</div><div class="rr-value {{ $coa->judgment_delivered_date ? '' : 'muted' }}">{{ $date($coa->judgment_delivered_date) ?? 'Not yet' }}</div></div>
+                <div class="rr-actions rr-noprint">
+                    @if (!empty($coa->id))
+                        <a href="{{ route('crime.courtOfAppeal.show', $coa->id) }}" class="btn btn-light btn-sm border">View</a>
+                    @endif
+                </div>
+            </div>
+        @empty
+            <div class="rr-empty"><i class="fas fa-landmark"></i> No Court of Appeal case.</div>
+        @endforelse
+    </div>
+
+    <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-outline-secondary rr-noprint">
+        <i class="fas fa-arrow-left me-1"></i> Back to all cases
+    </a>
+</div>
+@endsection

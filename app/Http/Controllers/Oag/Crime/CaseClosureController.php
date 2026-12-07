@@ -18,7 +18,7 @@ class CaseClosureController extends Controller
 
     public function create($id)
     {
-        abort_unless(auth()->user()->hasRole('cm.admin'), 403, 'Only the Head of Department can close a case.');
+        abort_unless(auth()->user()->can('Close:Case'), 403, 'Only the DPP can close a case.');
 
         $case = CriminalCase::findOrFail($id);
 
@@ -30,7 +30,7 @@ class CaseClosureController extends Controller
 
     public function store(Request $request, $id)
     {
-        abort_unless(auth()->user()->hasRole('cm.admin'), 403, 'Only the Head of Department can close a case.');
+        abort_unless(auth()->user()->can('Close:Case'), 403, 'Only the DPP can close a case.');
 
         $case = CriminalCase::findOrFail($id);
 
