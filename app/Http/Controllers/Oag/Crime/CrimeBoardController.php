@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Oag\Crime;
 
 use App\Http\Controllers\Controller;
 use App\Models\OAG\Crime\Accused;
+use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\Victim;
 use App\Models\User;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
@@ -37,12 +38,12 @@ class CrimeBoardController extends Controller
 
         $stage = array_key_exists($request->query('stage'), CrimeWorkflow::STAGES) ? $request->query('stage') : null;
 
-        // Outcome of the latest judgment (procedure 14): won = guilty verdict,
-        // lost = not guilty / dismissed. Covers every case with that outcome,
+        // Outcome of the case (procedure 14): won = guilty verdict, lost = not
+        // guilty / dismissed, unless an appeal changed it. Covers every case with that outcome,
         // whether still open, on appeal, returned to the Police or closed.
         $outcomes = [
-            'won' => fn ($r) => $r->latest_verdict === 'guilty',
-            'lost' => fn ($r) => in_array($r->latest_verdict, ['not_guilty', 'dismissed'], true),
+            'won' => fn ($r) => ($r->final_result ?? CourtCase::OUTCOME_FOR_VERDICT[$r->latest_verdict] ?? null) === 'win',
+            'lost' => fn ($r) => ($r->final_result ?? CourtCase::OUTCOME_FOR_VERDICT[$r->latest_verdict] ?? null) === 'lose',
         ];
         $outcome = array_key_exists($request->query('outcome'), $outcomes) ? $request->query('outcome') : null;
         $outcomeCounts = collect($outcomes)->map(fn ($test) => $rows->filter($test)->count());

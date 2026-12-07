@@ -287,6 +287,85 @@ class AppealProcedureTest extends TestCase
         $this->assertNotSoftDeleted('appeal_notices', ['id' => $third->id]);
     }
 
+    public function test_a_case_the_accused_wins_on_appeal_is_not_returned_as_won(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('guilty');
+        $today = now()->toDateString();
+        AppealNotice::create([
+            'case_id' => $case->id, 'court_case_id' => $courtCase->id, 'received_date' => $today, 'status' => 'allocated',
+            'registered_by' => $this->registrar->id, 'allocated_lawyer_id' => $this->lawyer->id,
+        ]);
+        $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), [
+            'case_id' => $case->id, 'appeal_case_number' => 'CA-' . uniqid(), 'filing_date_type' => 'defendant',
+            'filing_date_value' => $today, 'appeal_status' => 'pending',
+        ])->assertSessionHasNoErrors();
+        $id = DB::table('appeal_details')->where('case_id', $case->id)->value('id');
+        $update = fn (array $data) => $this->actingAs($this->lawyer)->put(route('crime.appeal.update', $id), $data + ['appeal_status' => 'pending']);
+        $returnable = function (bool $expected) use ($case) {
+            $this->assertSame($expected, $this->row($case, $this->registrar)->can_return_after_judgment);
+            $this->get(route('crime.PoliceReturn.create', $case->id))->assertStatus($expected ? 200 : 403);
+        };
+
+        // Only the lawyer on the case updates it, and only the DPP deletes it.
+        $this->actingAs($this->otherLawyer)->get(route('crime.appeal.edit', $id))->assertForbidden();
+        $this->put(route('crime.appeal.update', $id), ['appeal_status' => 'dismissed'])->assertForbidden();
+        $this->delete(route('crime.appeal.destroy', $id))->assertForbidden();
+        $this->actingAs($this->lawyer)->get(route('crime.appeal.edit', $id))->assertOk()->assertSee('Result for the OAG');
+        $this->get(route('crime.appeal.index'))->assertOk()->assertSee('const canDelete = false', false);
+
+        // The date and the result go together.
+        $update(['judgment_delivered_date' => $today])->assertSessionHasErrors('court_outcome');
+        $update(['court_outcome' => 'lose'])->assertSessionHasErrors('judgment_delivered_date');
+        $update(['court_outcome' => 'lose', 'judgment_delivered_date' => now()->addDays(3)->toDateString()])->assertSessionHasErrors('judgment_delivered_date');
+
+        // The accused wins: not a won case; the DPP closes it.
+        $update(['court_outcome' => 'lose', 'judgment_delivered_date' => $today])->assertSessionHasNoErrors();
+        $returnable(false);
+        $this->assertTrue($this->row($case, $this->dpp)->can_close);
+        $this->get(route('crime.boards.index', ['outcome' => 'lost']))->assertOk()->assertSee('Republic vs Judgment');
+        $this->get(route('crime.boards.index', ['outcome' => 'won']))->assertOk()->assertDontSee('Republic vs Judgment');
+
+        // The OAG wins, or the accused's appeal is dismissed: still won.
+        $update(['court_outcome' => 'win', 'judgment_delivered_date' => $today])->assertSessionHasNoErrors();
+        $returnable(true);
+        $update(['appeal_status' => 'dismissed', 'court_outcome' => 'lose'])->assertSessionHasNoErrors();
+        $this->assertSame('win', DB::table('appeal_details')->where('id', $id)->value('court_outcome'));
+        $returnable(true);
+
+        // Taken higher: unknown until the Court of Appeal decides, which then counts.
+        $update(['appeal_status' => 'appealed'])->assertSessionHasNoErrors();
+        $returnable(false);
+        $higher = \App\Models\OAG\Crime\CourtOfAppeal::create([
+            'case_id' => $case->id, 'appeal_filing_date' => $today, 'filing_date_source' => 'defendant',
+            'judgment_delivered_date' => $today, 'court_outcome' => 'lose', 'created_by' => $this->lawyer->id, 'updated_by' => $this->lawyer->id,
+        ]);
+        $returnable(false);
+        $higher->update(['court_outcome' => 'win']);
+        $returnable(true);
+    }
+
+    public function test_the_dpp_and_lawyer_are_told_when_an_appeal_reaches_them(): void
+    {
+        $told = fn (User $user) => $user->notifications()->where('type', \App\Notifications\AppealNeedsAction::class)->count();
+
+        [$won, $courtCase] = $this->judgedCase('guilty');
+        $notice = AppealNotice::create([
+            'case_id' => $won->id, 'court_case_id' => $courtCase->id, 'received_date' => now()->toDateString(),
+            'status' => 'with_ag', 'registered_by' => $this->registrar->id,
+        ]);
+        $this->actingAs($this->ag)->post(route('crime.appeal-notices.send-to-dpp', $notice->id));
+        $this->assertSame([1, 0], [$told($this->dpp), $told($this->otherLawyer)]);
+        $this->actingAs($this->dpp)->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->otherLawyer->id]);
+        $this->assertSame([1, 1], [$told($this->dpp), $told($this->otherLawyer)]);
+
+        [, $lost] = $this->judgedCase('not_guilty');
+        $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $lost->id), ['grounds' => ['Misdirection']]);
+        $this->assertSame([2, 0], [$told($this->dpp), $told($this->lawyer)]);
+        $assessment = \App\Models\OAG\Crime\AppealAssessment::where('court_case_id', $lost->id)->sole();
+        $this->actingAs($this->dpp)->post(route('crime.appeal-assessments.dpp-pass', $assessment->id));
+        $this->assertSame([2, 1], [$told($this->dpp), $told($this->lawyer)]);
+    }
+
     public function test_court_of_appeal_needs_grounds_or_an_allocated_appeal(): void
     {
         [$case, $courtCase] = $this->judgedCase('not_guilty');

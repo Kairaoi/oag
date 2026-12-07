@@ -173,6 +173,11 @@ $data = [
     public function edit($id)
     {
         $appeal = $this->appealDetailRepository->getById($id);
+        abort_if(!$appeal, 404);
+        abort_unless(auth()->user()->hasRole('user'), 403, 'Only the lawyer on this case can update its appeal.');
+        if ($appeal->case) {
+            $this->assertCanActOnCase($appeal->case, auth()->user());
+        }
 
         // Grounds are now recorded on the grounds-for-appeal assessment; the
         // old free-text appeal_grounds field is shown read-only for history.
@@ -217,6 +222,8 @@ $data = [
 
     public function destroy($id)
     {
+        abort_unless(auth()->user()->can('Delete:Case'), 403, 'Only the DPP can delete an appeal.');
+
         try {
             $this->appealDetailRepository->deleteById($id);
             return response()->json(['message' => 'Appeal deleted successfully.']);

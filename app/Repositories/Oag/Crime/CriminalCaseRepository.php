@@ -103,6 +103,10 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw("(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL AND (court_cases.verdict IS NULL OR court_cases.verdict NOT IN ('not_guilty','dismissed','withdrawn'))) as appealable_by_accused_count"),
             DB::raw('(SELECT appeal_status FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_status'),
             DB::raw('(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.judgment_delivered_date IS NOT NULL) as judged_appeal_count'),
+            // For App\Support\CaseResult: did an appeal change the trial's result?
+            DB::raw('(SELECT appeal_details.judgment_delivered_date IS NOT NULL FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_judged'),
+            DB::raw('(SELECT appeal_details.court_outcome FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_outcome'),
+            DB::raw('(SELECT court_of_appeals.court_outcome FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.judgment_delivered_date IS NOT NULL ORDER BY court_of_appeals.judgment_delivered_date DESC, court_of_appeals.id DESC LIMIT 1) as latest_court_of_appeal_outcome'),
             DB::raw('(SELECT COUNT(*) FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.judgment_delivered_date IS NULL) as open_court_of_appeal_count'),
             DB::raw('(SELECT COUNT(*) FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.judgment_delivered_date IS NOT NULL) as judged_court_of_appeal_count'),
             DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.is_appealed = 1) as flagged_appealed_court_case_count'),
@@ -185,8 +189,11 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             && $row->open_assessment_count == 0
             && $row->open_appeal_notice_count == 0;
         // Procedure 15(1): a won case's file goes back to the Police via the Registry.
+        // Not when the accused won on appeal, or the appeal's result is missing.
+        $row->final_result = \App\Support\CaseResult::final($row);
         $row->can_return_after_judgment = $row->can_close
             && $row->latest_verdict === 'guilty'
+            && $row->final_result === 'win'
             && $row->police_return_count == 0;
         return $row;
     });

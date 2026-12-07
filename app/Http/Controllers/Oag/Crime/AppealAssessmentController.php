@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\OAG\Crime\AppealAssessment;
 use App\Models\OAG\Crime\CourtCase;
 use App\Models\User;
+use App\Notifications\AppealNeedsAction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -100,6 +101,8 @@ class AppealAssessmentController extends Controller
             return $assessment;
         });
         $this->storeDocuments($assessment, $request);
+        AppealNeedsAction::send(User::role('dpp')->get(), $courtCase->case,
+            'The AG advised an appeal. Pass the file to the lawyer', route('crime.appeal-assessments.show', $assessment->id));
 
         return redirect()->route('crime.appeal-assessments.show', $assessment->id)
             ->with('status', 'Appeal advised. The DPP will pass the file to the assigned lawyer.');
@@ -126,6 +129,12 @@ class AppealAssessmentController extends Controller
             'hod_decided_at' => now(),
             'updated_by' => auth()->id(),
         ]);
+
+        // The lawyer on the case now, who is the one able to lodge it.
+        if ($case = $assessment->case) {
+            AppealNeedsAction::send(User::whereKey($case->lawyer_id)->get(), $case,
+                'The DPP passed you an appeal to lodge', route('crime.criminalCase.show', $case->id));
+        }
 
         return redirect()->route('crime.appeal-assessments.show', $assessment->id)
             ->with('status', 'File passed to ' . ($assessment->lawyer->name ?? 'the assigned lawyer') . ' to lodge the appeal.');

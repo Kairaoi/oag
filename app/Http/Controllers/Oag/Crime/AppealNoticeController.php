@@ -9,6 +9,7 @@ use App\Models\OAG\Crime\CaseReallocation;
 use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
+use App\Notifications\AppealNeedsAction;
 use App\Rules\UserHasRole;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -182,6 +183,9 @@ class AppealNoticeController extends Controller
             'ag_comments' => $validated['ag_comments'] ?? null,
         ]);
 
+        AppealNeedsAction::send(User::role('dpp')->get(), $notice->case,
+            'The AG sent you an appeal by the accused to allocate to a lawyer', route('crime.appeal-notices.show', $notice->id));
+
         return redirect()->route('crime.appeal-notices.index')->with('success', 'Appeal sent to the DPP for allocation.');
     }
 
@@ -229,6 +233,9 @@ class AppealNoticeController extends Controller
                 $case->update(['lawyer_id' => $lawyerId, 'updated_by' => auth()->id()]);
             }
         });
+
+        AppealNeedsAction::send(User::whereKey($validated['allocated_lawyer_id'])->get(), $notice->case,
+            'An appeal by the accused has been allocated to you. Record it under Appeal', route('crime.criminalCase.show', $notice->case_id));
 
         return redirect()->route('crime.appeal-notices.index')->with('success', 'Appeal allocated.');
     }

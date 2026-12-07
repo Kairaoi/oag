@@ -44,6 +44,9 @@ $(document).ready(function () {
         destroy: @json(route('crime.appeal.destroy', ':id')),
     };
 
+    const canEdit = @json(auth()->user()->hasRole('user'));
+    const canDelete = @json(auth()->user()->can('Delete:Case'));
+
     const table = $('#appeal-details-table').DataTable({
         processing: true,
         serverSide: true,
@@ -61,14 +64,13 @@ $(document).ready(function () {
                 orderable: false,
                 searchable: false,
                 render: function (row) {
-                    return `
+                    return (canEdit ? `
                         <a href="${routeUrls.edit.replace(':id', row.id)}" class="btn btn-sm btn-primary">
                             <i class="fas fa-edit"></i> Edit
-                        </a>
+                        </a>` : '') + (canDelete ? `
                         <button type="button" class="btn btn-sm btn-danger" onclick="deleteAppeal(${row.id})">
                             <i class="fas fa-trash-alt"></i> Delete
-                        </button>
-                    `;
+                        </button>` : '');
                 }
             }
         ]

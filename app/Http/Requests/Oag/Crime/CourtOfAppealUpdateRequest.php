@@ -8,6 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 class CourtOfAppealUpdateRequest extends FormRequest
 {
     use AuthorizesCriminalCase;
+    use \App\Http\Requests\Concerns\ValidatesAppealResult;
 
     /**
      * Closing a pre-existing gap — edit/update had no role check at all
@@ -36,8 +37,9 @@ class CourtOfAppealUpdateRequest extends FormRequest
             'appeal_case_number' => 'nullable|string',
             'appeal_filing_date' => 'required|date',
             'filing_date_source' => 'required|string',
-            'judgment_delivered_date' => 'nullable|date',
-            'court_outcome' => 'nullable|in:win,lose',
+            'judgment_delivered_date' => $this->appealJudgmentDateRule('appeal_filing_date'),
+            // The last court's result decides whether the case was won.
+            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose',
             'decision_principle_established' => 'nullable|string',
         ];
     }

@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Oag\Crime;
 
+use App\Models\OAG\Crime\AppealDetail;
+use App\Support\CaseResult;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class AppealDetailUpdateRequest extends FormRequest
 {
     use \App\Http\Controllers\Concerns\AuthorizesCriminalCase;
+    use \App\Http\Requests\Concerns\ValidatesAppealResult;
 
     /**
      * Closing a pre-existing gap — edit/update had no role check at all
@@ -17,7 +20,21 @@ class AppealDetailUpdateRequest extends FormRequest
     {
         abort_unless($this->user()->hasRole('user'), 403);
 
+        // Only the lawyer on the case: the result decides how the case ends.
+        if ($case = AppealDetail::find($this->route('appeal'))?->case) {
+            $this->assertCanActOnCase($case, $this->user());
+        }
+
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (in_array($this->input('appeal_status'), CaseResult::FAILED_APPEAL, true)) {
+            $this->merge(['court_outcome' => CaseResult::ofFailedAppeal(
+                $this->input('filing_date_source') ?? AppealDetail::find($this->route('appeal'))?->filing_date_source
+            )]);
+        }
     }
 
     /**
@@ -61,6 +78,9 @@ class AppealDetailUpdateRequest extends FormRequest
             'filing_date_source' => 'nullable|in:court,defendant',
             'appeal_status' => 'required|in:pending,appealed,dismissed,withdrawn',
             // appeal_grounds is read-only now (see AppealAssessment grounds)
+            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose',
+            'judgment_delivered_date' => (in_array($this->input('appeal_status'), CaseResult::FAILED_APPEAL, true) ? '' : 'required_with:court_outcome|')
+                . $this->appealJudgmentDateRule('appeal_filing_date'),
             'appeal_decision' => 'nullable|string',
             'appeal_decision_date' => 'nullable|date',
         ];

@@ -147,7 +147,7 @@
                 <div class="col-md-6">
                     <label for="appeal_status" class="form-label">Status</label>
                     <select name="appeal_status" id="appeal_status" class="form-select @error('appeal_status') is-invalid @enderror" required>
-                        @foreach (['pending' => 'Pending — not yet heard', 'appealed' => 'Appealed — heard', 'dismissed' => 'Dismissed', 'withdrawn' => 'Withdrawn'] as $value => $label)
+                        @foreach (['pending' => 'In this court (waiting, or judgment delivered)', 'dismissed' => 'Dismissed: the appeal failed', 'withdrawn' => 'Withdrawn: the appeal was dropped', 'appealed' => 'Taken on to the Court of Appeal'] as $value => $label)
                             <option value="{{ $value }}" @selected(old('appeal_status', 'pending') === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
@@ -216,3 +216,5 @@
     })();
 </script>
 @endpush
+
+@include('oag.crime.appeal_details._result_script', ['filedByName' => 'filing_date_type'])

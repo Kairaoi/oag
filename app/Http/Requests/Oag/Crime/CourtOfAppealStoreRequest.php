@@ -9,6 +9,7 @@ use Illuminate\Foundation\Http\FormRequest;
 class CourtOfAppealStoreRequest extends FormRequest
 {
     use AuthorizesCriminalCase;
+    use \App\Http\Requests\Concerns\ValidatesAppealResult;
 
     public function authorize(): bool
     {
@@ -41,8 +42,9 @@ class CourtOfAppealStoreRequest extends FormRequest
             'appeal_filing_date' => 'required|date',
             // Who took it to the Court of Appeal: the Republic or the accused.
             'filing_date_source' => 'required|in:court,defendant',
-            'judgment_delivered_date' => 'nullable|date',
-            'court_outcome' => 'nullable|in:win,lose',
+            'judgment_delivered_date' => $this->appealJudgmentDateRule('appeal_filing_date'),
+            // The last court's result decides whether the case was won.
+            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose',
             'decision_principle_established' => 'nullable|string',
         ];
     }

@@ -254,7 +254,25 @@ trait AuthorizesCriminalCase
             ->orderByDesc('judgment_delivered_date')->orderByDesc('id')
             ->first();
 
-        return $latest && $latest->verdict === 'guilty' ? $latest : null;
+        if (! $latest || $latest->verdict !== 'guilty') {
+            return null;
+        }
+
+        // The accused may have won on appeal since.
+        $appeal = \App\Models\OAG\Crime\AppealDetail::where('case_id', $case->id)->latest('id')->first();
+        $higher = \App\Models\OAG\Crime\CourtOfAppeal::where('case_id', $case->id)->whereNotNull('judgment_delivered_date')
+            ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
+        $result = \App\Support\CaseResult::final((object) [
+            'latest_verdict' => $latest->verdict,
+            'judged_court_of_appeal_count' => $higher ? 1 : 0,
+            'latest_court_of_appeal_outcome' => $higher?->court_outcome,
+            'appeal_count' => $appeal ? 1 : 0,
+            'latest_appeal_status' => $appeal?->appeal_status,
+            'latest_appeal_judged' => (bool) $appeal?->judgment_delivered_date,
+            'latest_appeal_outcome' => $appeal?->court_outcome,
+        ]);
+
+        return $result === 'win' ? $latest : null;
     }
 
     private function groundsNotConfirmedMessage(): string

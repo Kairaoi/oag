@@ -4,12 +4,14 @@ namespace App\Http\Requests\Oag\Crime;
 
 use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
+use App\Support\CaseResult;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class AppealDetailStoreRequest extends FormRequest
 {
     use AuthorizesCriminalCase;
+    use \App\Http\Requests\Concerns\ValidatesAppealResult;
 
     public function authorize(): bool
     {
@@ -28,6 +30,13 @@ class AppealDetailStoreRequest extends FormRequest
         $this->assertJudgmentDeliveredForAppeal($case);
 
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (in_array($this->input('appeal_status'), CaseResult::FAILED_APPEAL, true)) {
+            $this->merge(['court_outcome' => CaseResult::ofFailedAppeal($this->input('filing_date_type'))]);
+        }
     }
 
     /**
@@ -77,8 +86,8 @@ class AppealDetailStoreRequest extends FormRequest
             'filing_date_type' => 'required|in:court,defendant',
             'filing_date_value' => 'required|date',
             // Usually not known when the appeal is first recorded.
-            'court_outcome' => 'nullable|in:win,lose',
-            'judgment_delivered_date' => 'nullable|date',
+            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose',
+            'judgment_delivered_date' => $this->appealJudgmentDateRule('filing_date_value'),
             'appeal_status' => 'required|in:pending,appealed,dismissed,withdrawn',
             'decision_principle_established' => 'nullable|string',
         ];
