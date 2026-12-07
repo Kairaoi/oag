@@ -204,7 +204,7 @@ class EndToEndWorkflowTest extends TestCase
         $this->actingAs($this->lawyer)->post(route('crime.court-cases.store'), [
             'case_id' => $case->id, 'charge_file_dated' => now()->subWeeks(3)->toDateString(),
             'high_court_case_number' => 'HC-' . uniqid(), 'verdict' => $verdict,
-            'judgment_delivered_date' => now()->subDay()->toDateString(),
+            'judgment_delivered_date' => now()->toDateString(),
         ])->assertSessionHasNoErrors();
 
         return CourtCase::where('case_id', $case->id)->latest('id')->firstOrFail();

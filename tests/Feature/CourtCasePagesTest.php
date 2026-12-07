@@ -122,4 +122,57 @@ class CourtCasePagesTest extends TestCase
         $this->actingAs($this->dpp)->delete(route('crime.court-cases.destroy', $cc->id))->assertRedirect(route('crime.court-cases.index'));
         $this->assertSoftDeleted('court_cases', ['id' => $cc->id]);
     }
+
+    public function test_recording_a_court_case_once_and_checking_the_judgment(): void
+    {
+        $old = $this->courtCase();
+        $case = $old->case;
+        $old->forceDelete();
+        DB::table('registry_dispatches')->insert([
+            'case_id' => $case->id, 'date_dispatched' => now()->subMonth()->toDateString(), 'dispatched_to' => 'High Court Registry',
+            'dispatched_by' => $this->registrar->id, 'created_by' => $this->registrar->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $create = route('crime.CourtCase.create', $case->id);
+        $save = fn (array $judgment = []) => $this->actingAs($this->lawyer)->post(route('crime.court-cases.store'),
+            $judgment + ['case_id' => $case->id, 'charge_file_dated' => now()->subMonth()->toDateString()]);
+
+        $this->actingAs($this->otherLawyer)->get($create)->assertForbidden();
+        $this->actingAs($this->lawyer)->get($create)->assertOk()->assertSee('The judgment has already been delivered');
+
+        $day = now()->subDay()->toDateString();
+        $save(['verdict' => 'guilty'])->assertSessionHasErrors('judgment_delivered_date');
+        $save(['judgment_delivered_date' => $day])->assertSessionHasErrors('verdict');
+        $save(['court_outcome' => 'win'])->assertSessionHasErrors('verdict');
+        $save(['verdict' => 'guilty', 'judgment_delivered_date' => now()->addDays(3)->toDateString()])->assertSessionHasErrors('judgment_delivered_date');
+        // Before the Registry filed the charge, whatever date the request claims.
+        $save(['verdict' => 'guilty', 'judgment_delivered_date' => now()->subMonths(2)->toDateString(), 'charge_file_dated' => '2020-01-01'])
+            ->assertSessionHasErrors('judgment_delivered_date');
+        $this->assertSame(0, CourtCase::where('case_id', $case->id)->count());
+
+        $save()->assertSessionHasNoErrors();
+        $cc = CourtCase::where('case_id', $case->id)->sole();
+        $show = route('crime.court-cases.show', $cc->id);
+        $this->get($show)->assertOk()->assertSee('Court case saved.');
+
+        // A second click or an old tab does not make another record.
+        $save()->assertRedirect($show);
+        $this->get($show)->assertSee('already has a court record');
+        $this->get($create)->assertRedirect($show);
+        $this->assertSame(1, CourtCase::where('case_id', $case->id)->count());
+
+        // The outcome follows the verdict; for "withdrawn" the lawyer chooses.
+        $edit = fn (array $judgment) => $this->put(route('crime.court-cases.update', $cc->id),
+            $judgment + ['charge_file_dated' => now()->subMonth()->toDateString(), 'judgment_delivered_date' => $day]);
+        $edit(['verdict' => 'not_guilty', 'court_outcome' => 'win'])->assertSessionHasNoErrors();
+        $this->assertSame('lose', $cc->fresh()->court_outcome);
+        $edit(['verdict' => 'withdrawn', 'court_outcome' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($cc->fresh()->court_outcome);
+        $edit(['verdict' => ''])->assertSessionHasErrors('verdict');
+
+        // Removing a judgment entered by mistake removes its outcome too.
+        $edit(['verdict' => 'guilty'])->assertSessionHasNoErrors();
+        $edit(['verdict' => '', 'judgment_delivered_date' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($cc->fresh()->verdict);
+        $this->assertNull($cc->fresh()->court_outcome);
+    }
 }

@@ -3,12 +3,15 @@
 namespace App\Http\Requests\Oag\Crime;
 
 use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
+use App\Http\Requests\Concerns\ValidatesJudgment;
+use App\Models\OAG\Crime\RegistryDispatch;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CourtCaseStoreRequest extends FormRequest
 {
-    use AuthorizesCriminalCase;
+    use AuthorizesCriminalCase, ValidatesJudgment;
 
     public function authorize(): bool
     {
@@ -33,14 +36,14 @@ class CourtCaseStoreRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        // The charge date comes from the Registry's record, not the request.
+        $filed = RegistryDispatch::where('case_id', $this->input('case_id'))->orderBy('id')->value('date_dispatched');
+
+        return $this->judgmentRules($filed ? Carbon::parse($filed)->toDateString() : 'charge_file_dated') + [
             'case_id' => 'required|exists:cases,id',
             'charge_file_dated' => 'required|date',
             'high_court_case_number' => 'nullable|string|max:255',
             'magistrate_court_case_number' => 'nullable|string|max:255',
-            'verdict' => 'nullable|in:guilty,not_guilty,dismissed,withdrawn,other',
-            'judgment_delivered_date' => 'nullable|date',
-            'court_outcome' => 'nullable|in:win,lose',
             'decision_principle_established' => 'nullable|string',
             'is_appealed' => 'nullable|boolean',
         ];

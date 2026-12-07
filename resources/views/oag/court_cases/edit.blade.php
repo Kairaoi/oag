@@ -74,7 +74,7 @@
             <div class="row g-3">
                 <div class="col-md-4">
                     <label for="judgment_delivered_date" class="form-label">Judgment delivered</label>
-                    <input type="date" name="judgment_delivered_date" id="judgment_delivered_date"
+                    <input type="date" name="judgment_delivered_date" id="judgment_delivered_date" max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}"
                            class="form-control @error('judgment_delivered_date') is-invalid @enderror"
                            value="{{ old('judgment_delivered_date', $dateVal($courtCase->judgment_delivered_date)) }}">
                 </div>
@@ -95,7 +95,7 @@
                             <option value="{{ $value }}" @selected(old('court_outcome', $courtCase->court_outcome) === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <div class="hint">Filled in from the verdict; change it if needed.</div>
+                    <div class="hint">Follows the verdict. Choose it only for Withdrawn or Other.</div>
                 </div>
                 <div class="col-12">
                     <label class="form-label d-block">Appeal</label>
@@ -121,16 +121,5 @@
     </form>
 </div>
 
-@push('scripts')
-<script>
-    (function () {
-        const map = @json(CourtCase::OUTCOME_FOR_VERDICT);
-        const verdict = document.getElementById('verdict');
-        const outcome = document.getElementById('court_outcome');
-        verdict.addEventListener('change', function () {
-            if (map[verdict.value]) outcome.value = map[verdict.value];
-        });
-    })();
-</script>
-@endpush
+@include('oag.court_cases._outcome_script')
 @endsection

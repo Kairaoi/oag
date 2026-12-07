@@ -9,8 +9,10 @@ use App\Repositories\Oag\Crime\CriminalCaseRepository;
 use App\Repositories\Oag\Crime\RegistryDispatchRepository;
 use App\Repositories\Oag\Crime\UserRepository;
 use App\Models\OAG\Crime\CourtCase;
+use App\Models\OAG\Crime\CriminalCase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use DataTables;
 
 class CourtCaseController extends Controller
@@ -96,7 +98,12 @@ class CourtCaseController extends Controller
 
         $case = $this->criminalCaseRepository->getById($id);
         abort_if(!$case, 404);
+        $this->assertCanActOnCase($case, auth()->user());
         $this->assertCaseIsDispatched($case);
+        if ($existing = CourtCase::where('case_id', $case->id)->first()) {
+            return $this->alreadyRecorded($existing);
+        }
+        $case->load(['accused', 'offences', 'lawyer']);
 
         // Charge File Dated is the same date the Law Clerk filed the signed
         // charge in Court — default it from that record instead of asking
@@ -126,10 +133,26 @@ class CourtCaseController extends Controller
         $data['created_by'] = auth()->id();
         $data['updated_by'] = null;
 
-        $this->courtCaseRepository->create($data);
+        // One court record per case. The lock makes a second click wait for
+        // the first, and then find its record.
+        [$courtCase, $created] = DB::transaction(function () use ($case, $data) {
+            CriminalCase::whereKey($case->id)->lockForUpdate()->first();
+            $existing = CourtCase::where('case_id', $case->id)->lockForUpdate()->first();
 
-        return redirect()->route('crime.criminalCase.index')
-            ->with('success', 'Court case created successfully.');
+            return $existing ? [$existing, false] : [CourtCase::create($data), true];
+        });
+        if (! $created) {
+            return $this->alreadyRecorded($courtCase);
+        }
+
+        return redirect()->route('crime.court-cases.show', $courtCase->id)
+            ->with('success', 'Court case saved.' . ($courtCase->judgment_delivered_date ? '' : ' When the judgment is delivered, add it here with Edit.'));
+    }
+
+    private function alreadyRecorded(CourtCase $courtCase)
+    {
+        return redirect()->route('crime.court-cases.show', $courtCase->id)
+            ->with('error', 'This case already has a court record. Use Edit to change it.');
     }
 
     public function show($id)

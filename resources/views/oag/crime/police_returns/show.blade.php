@@ -26,10 +26,6 @@
     </div>
     <div class="text-muted mb-3"><strong class="text-dark">{{ $case->case_name ?? 'Case deleted' }}</strong>@if ($case) &middot; {{ $case->case_file_number }}@endif</div>
 
-    @if (session('success'))
-        <div class="alert alert-success" role="status">{{ session('success') }}</div>
-    @endif
-
     <div class="row g-4">
         <div class="col-lg-8">
             @if ($policeReturn->received_back_at)
