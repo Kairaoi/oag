@@ -61,6 +61,19 @@ class DppSubmission
         };
     }
 
+    /** Why a finished review cannot go to the DPP as it stands, or null. */
+    public static function problemWith($review): ?string
+    {
+        $allowed = AgReview::RECOMMENDATIONS_BY_EVIDENCE[$review->evidence_status ?? ''] ?? [];
+
+        return match (true) {
+            ! \App\Models\OAG\Crime\ReasonsForClosure::fitsFinding($review->reason_for_closure_id ?? null, $review->evidence_status ?? null) => 'This reason does not fit the finding.',
+            empty($review->recommendation) => 'No recommendation yet.',
+            ! in_array($review->recommendation, $allowed, true) => 'The recommendation does not fit the finding.',
+            default => null,
+        };
+    }
+
     public const MESSAGES = [
         'recommendation.required' => 'Choose your recommendation for this finding.',
         'recommendation.in' => 'That recommendation does not match the evidence finding.',

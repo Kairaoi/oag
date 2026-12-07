@@ -11,6 +11,7 @@ use App\Repositories\Oag\Crime\ReasonsForClosureRepository;
 use App\Repositories\Oag\Crime\OffenceRepository;
 use App\Repositories\Oag\Crime\OffenceCategoryRepository;
 use App\Repositories\Oag\Crime\CaseReallocationRepository;
+use App\Models\OAG\Crime\CaseReview;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use DataTables;
@@ -55,7 +56,65 @@ class CaseReviewController extends Controller
 
     public function index()
     {
-        return view('oag.crime.case_reviews.index');
+        return view('oag.crime.case_reviews.index', ['rows' => $this->reviewRows()]);
+    }
+
+    /**
+     * Cases with a review, or accepted and waiting for one, with the next step
+     * for the assigned lawyer; what is waiting on the signed-in user first.
+     * A lawyer who is not also DPP/super_admin sees only their own cases.
+     */
+    private function reviewRows(): \Illuminate\Support\Collection
+    {
+        $user = auth()->user();
+        $isLawyer = $user->hasRole('user');
+        $ownOnly = $isLawyer && ! $user->hasAnyRole(['dpp', 'super_admin']);
+        $mayView = $user->hasAnyRole(['user', 'dpp', 'super_admin']);
+
+        $cases = $this->criminalCaseRepository->getForDataTable()
+            ->filter(fn ($c) => ($c->reviewed_count > 0 || $c->case_status === 'Under Review')
+                && (! $ownOnly || (int) $c->lawyer_id === (int) $user->id))
+            ->unique('id');
+        $reviews = CaseReview::query()->setEagerLoads([])->whereIn('case_id', $cases->pluck('id'))->get()->keyBy('case_id');
+        $charges = \Illuminate\Support\Facades\DB::table('case_offence')
+            ->join('offences', 'offences.id', '=', 'case_offence.offence_id')
+            ->whereIn('case_offence.case_id', $cases->pluck('id'))
+            ->get(['case_offence.case_id', 'offences.offence_name'])->groupBy('case_id');
+
+        return $cases->map(function ($c) use ($user, $isLawyer, $mayView, $reviews, $charges) {
+            $review = $reviews->get($c->id);
+            $finding = $review->evidence_status ?? 'none';
+            // The lawyer's turn: not with the DPP/AG, the Registry, the Police or a court.
+            $open = $c->status === 'accepted' && in_array($c->case_status, ['Under Review', 'Reviewed', 'Returned for Revision'], true);
+            $mine = $open && $isLawyer && (int) $c->lawyer_id === (int) $user->id;
+            $finished = \App\Support\DppSubmission::needsRecommendation($finding);
+            $problem = $open && $finished ? \App\Support\DppSubmission::problemWith($review) : null;
+
+            return (object) [
+                'case_id' => $c->id,
+                'case_name' => $c->case_name,
+                'case_file_number' => $c->case_file_number,
+                'lawyer_name' => $c->lawyer_name,
+                'case_status' => $c->case_status,
+                'review_id' => $review?->id,
+                'review_date' => $review?->review_date ? \Carbon\Carbon::parse($review->review_date) : null,
+                'finding' => $finding,
+                'why' => $finding === 'sufficient_evidence'
+                    ? ($charges->get($c->id)?->pluck('offence_name')->unique()->implode(', ') ?: null)
+                    : $review?->reasonSummary(),
+                'problem' => $problem,
+                'next' => match (true) {
+                    ! $mine => null,
+                    ! $review => ['label' => 'Start review', 'url' => route('crime.CaseReview.create', $c->id)],
+                    ! $finished => ['label' => 'Continue review', 'url' => route('crime.CaseReview.edit', $review->id)],
+                    $problem !== null => ['label' => 'Correct review', 'url' => route('crime.CaseReview.edit', $review->id)],
+                    default => ['label' => $c->latest_ag_status === 'returned' ? 'Resubmit to DPP' : 'Submit to DPP', 'url' => route('crime.AgReview.create', $c->id)],
+                },
+                'can_edit' => $mine && $finished && $problem === null,
+                'can_view' => $review && $mayView && $c->status !== 'rejected',
+                'can_reallocate' => $review && ! $mine && $c->status === 'accepted' && $user->can('Reallocate:Case'),
+            ];
+        })->sortByDesc(fn ($row) => [$row->next !== null, $row->case_id])->values();
     }
 
     public function create($id)
@@ -237,7 +296,7 @@ class CaseReviewController extends Controller
             return response()->json(['message' => 'Case review not found'], Response::HTTP_NOT_FOUND);
         }
 
-        return view('oag.crime.case_reviews.show')->with('caseReview', $caseReview);
+        return redirect()->route('crime.casereview.reviewed', $caseReview->case_id);
     }
 
     public function edit($id)

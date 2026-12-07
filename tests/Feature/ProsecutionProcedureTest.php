@@ -390,6 +390,38 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $round->id))->assertOk()->assertSee('Case resolved out of court');
     }
 
+    public function test_case_reviews_page_shows_the_next_step(): void
+    {
+        $page = route('crime.CaseReview.index');
+        $settled = DB::table('reasons_for_closure')->where('reason_description', 'Case resolved out of court')->value('id');
+        $new = $this->reviewedCase('pending_review', 'prosecute');
+        DB::table('case_reviews')->where('case_id', $new->id)->delete();
+        $this->actingAs($this->lawyer)->get($page)->assertOk()->assertSee('Not started')->assertSee('Start review');
+
+        $this->reviewedCase('pending_review', 'prosecute');
+        $wrong = $this->reviewedCase('returned_to_police', 'further_investigation');
+        DB::table('case_reviews')->where('case_id', $wrong->id)->update(['reason_for_closure_id' => $settled]);
+        $ready = $this->reviewedCase('insufficient_evidence');
+        $submit = route('crime.AgReview.create', $ready->id);
+        $this->get($page)->assertOk()->assertSee('Continue review')->assertSee('Correct review')
+            ->assertSee('This reason does not fit the finding.')->assertSee($submit, false);
+
+        // With the DPP: nothing left for the lawyer to do on it.
+        $this->submit($ready, 'closure')->assertRedirect();
+        $this->get($page)->assertOk()->assertSee('With DPP')->assertDontSee($submit, false);
+
+        // The DPP sees every review but not the lawyer's steps; another lawyer sees none.
+        $this->actingAs($this->dpp)->get($page)->assertOk()->assertSee('Case resolved out of court')
+            ->assertSee('Reallocate')->assertDontSee('Correct review');
+        $this->actingAs(\App\Models\User::factory()->create()->assignRole('user'))->get($page)->assertOk()->assertDontSee('Republic vs Procedure');
+
+        // View opens the review report, also once the case is closed.
+        $review = DB::table('case_reviews')->where('case_id', $ready->id)->value('id');
+        $ready->update(['status' => 'closed']);
+        $this->actingAs($this->lawyer)->followingRedirects()->get(route('crime.CaseReview.show', $review))->assertOk()
+            ->assertSee('Case Review Report')->assertSee('Case closed.');
+    }
+
     public function test_review_form_uses_tarawa_time(): void
     {
         $case = $this->reviewedCase('insufficient_evidence');

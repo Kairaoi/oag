@@ -1,233 +1,167 @@
 @extends('layouts.app')
 
-@section('content')
-@if(session('caseid'))
-    @php
-        $caseid = session('caseid');
-    @endphp
-@endif
+{{-- Every case that has, or needs, a lawyer's review: the finding, where the
+     file is now, and the next step for its lawyer. Rows: CaseReviewController::reviewRows(). --}}
+@php
+    use App\Models\OAG\Crime\CaseReview;
+    $user = auth()->user();
+    $findingBadges = [
+        'sufficient_evidence' => 'bg-success',
+        'insufficient_evidence' => 'bg-danger',
+        'returned_to_police' => 'bg-warning text-dark',
+        'pending_review' => 'bg-info text-dark',
+        'none' => 'bg-light text-dark border',
+    ];
+    $findingLabels = ['none' => 'Not started'] + CaseReview::FINDINGS;
+    $todo = $rows->whereNotNull('next')->count();
+    $counts = $rows->countBy('finding');
+@endphp
 
-@include('partials.crime-page-theme')
+@push('styles')
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="https://cdn.datatables.net/buttons/1.7.1/css/buttons.dataTables.min.css">
 <style>
-        /* Status badges */
-        .status-badge {
-            padding: 6px 12px;
-            border-radius: 30px;
-            font-weight: bold;
-            display: inline-block;
-            text-align: center;
-        }
-        
-        .status-pending {
-            background-color: #ffc107;
-            color: #212529;
-        }
-        
-        .status-sufficient {
-            background-color: #28a745;
-            color: white;
-        }
-        
-        .status-insufficient {
-            background-color: #dc3545;
-            color: white;
-        }
-        
-        .status-returned {
-            background-color: #6c757d;
-            color: white;
-        }
-        
-        /* Action type badges */
-        .action-badge {
-            padding: 6px 12px;
-            border-radius: 30px;
-            font-weight: bold;
-            display: inline-block;
-        }
-        
-        .action-review {
-            background-color: #17a2b8;
-            color: white;
-        }
-        
-        .action-reallocate {
-            background-color: #fd7e14;
-            color: white;
-        }
-        
-        .action-court {
-            background-color: #6610f2;
-            color: white;
-        }
-    </style>
-<div class="container mt-5">
-    <!-- Breadcrumbs -->
+    .rv-filters { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .rv-filters button { border: 1px solid #d5dbe7; background: #fff; border-radius: 999px; padding: .3rem .8rem; font-size: .85rem; color: #3b4458; }
+    .rv-filters button.active { background: #0a2463; border-color: #0a2463; color: #fff; }
+    .rv-filters .count { opacity: .7; margin-left: .3rem; }
+    .rv-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; padding: 1rem 1.25rem; }
+    #case-review-table { width: 100% !important; }
+    #case-review-table thead th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #5d6779; border-bottom: 1px solid #e3e7ef; }
+    #case-review-table, #case-review-table tbody td { border-bottom-color: #e3e7ef; }
+    #case-review-table tbody td { vertical-align: middle; border-top: 1px solid #f0f2f6; }
+    #case-review-table tbody tr.todo td:first-child { box-shadow: inset 4px 0 0 #f5a623; }
+    .rv-name { font-weight: 600; color: #1c2434; text-decoration: none; }
+    .rv-name:hover { color: #0a2463; text-decoration: underline; }
+    .rv-why { max-width: 260px; font-size: .9rem; }
+    .rv-card .dataTables_filter { margin-bottom: .75rem; }
+    .rv-card .dt-buttons { margin: .6rem 0 0 1rem; }
+    .rv-card .dt-buttons .dt-button { font-size: .8rem; padding: .25rem .7rem; border: 1px solid #d5dbe7; border-radius: 6px; background: #fff; }
+</style>
+@endpush
+
+@section('content')
+<div class="container my-4">
     <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url('/') }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('crime.CaseReview.index') }}">Case Reviews</a></li>
-            <li class="breadcrumb-item active" aria-current="page">Case Review DataTable</li>
-        </ol>
+        {{ Breadcrumbs::render() }}
     </nav>
 
-    <!-- Heading -->
-    <h2 class="page-heading mb-4">
-        Case Reviews
-    </h2>
+    <h1 class="h3 mb-1" style="color:#0a2463;">Case reviews</h1>
+    <div class="text-muted mb-3">The lawyer's finding on each case, where the file is now, and what to do next.</div>
 
-    <!-- DataTable -->
-    <div class="table-responsive shadow-lg rounded-3 overflow-hidden page-card">
-        <table class="table table-striped table-hover" id="case-review-table">
-            <thead class="thead-dark">
+    <div class="rv-filters mb-3" id="review-filters">
+        <button type="button" class="active" data-filter="">All<span class="count">{{ $rows->count() }}</span></button>
+        @if ($todo)
+            <button type="button" data-filter="todo"><i class="fas fa-bell me-1"></i>Waiting on you<span class="count">{{ $todo }}</span></button>
+        @endif
+        @foreach ($findingLabels as $key => $label)
+            @if ($counts->get($key))
+                <button type="button" data-filter="{{ $key }}">{{ $label }}<span class="count">{{ $counts->get($key) }}</span></button>
+            @endif
+        @endforeach
+    </div>
+
+    <div class="rv-card table-responsive">
+        <table class="table mb-0" id="case-review-table">
+            <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Case Name</th>
-                    <th>Current Lawyer</th>
-                    <th>Evidence Status</th>
-                 
-                    <th>Particulars</th>
-                    <!-- <th>Review Date</th> -->
-                    <th>Reallocation Details</th>
-                    <th>Actions</th>
+                    <th>Case</th>
+                    <th>Lawyer</th>
+                    <th>Finding</th>
+                    <th>Reason or charges</th>
+                    <th>Review date</th>
+                    <th>Where it is now</th>
+                    <th class="text-end">Next step</th>
                 </tr>
             </thead>
-            <tbody></tbody>
+            <tbody>
+                @foreach ($rows as $row)
+                    <tr class="{{ $row->next ? 'todo' : '' }}" data-finding="{{ $row->finding }}">
+                        <td>
+                            <a class="rv-name" href="{{ route('crime.criminalCase.show', $row->case_id) }}">{{ $row->case_name }}</a>
+                            <div class="small text-muted">{{ $row->case_file_number }}</div>
+                        </td>
+                        <td>{{ $row->lawyer_name ?? '—' }}</td>
+                        <td><span class="badge {{ $findingBadges[$row->finding] ?? 'bg-secondary' }}">{{ $findingLabels[$row->finding] ?? CaseReview::findingLabel($row->finding) }}</span></td>
+                        <td class="rv-why">
+                            {{ $row->why ?? '—' }}
+                            @if ($row->problem)
+                                <div class="small text-danger"><i class="fas fa-exclamation-triangle me-1"></i>{{ $row->problem }}</div>
+                            @endif
+                        </td>
+                        <td class="text-nowrap" data-order="{{ $row->review_date?->format('Y-m-d H:i') }}">{{ $row->review_date?->format('j M Y') ?? '—' }}</td>
+                        <td>{{ $row->case_status }}</td>
+                        <td class="text-end text-nowrap">
+                            @if ($row->next)
+                                <a href="{{ $row->next['url'] }}" class="btn btn-sm btn-primary">{{ $row->next['label'] }}</a>
+                            @endif
+                            @if ($row->can_edit)
+                                <a href="{{ route('crime.CaseReview.edit', $row->review_id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            @endif
+                            @if ($row->can_view)
+                                <a href="{{ route('crime.CaseReview.show', $row->review_id) }}" class="btn btn-sm btn-outline-primary">View</a>
+                            @endif
+                            @if ($row->can_reallocate)
+                                <a href="{{ route('crime.CaseReview.edit', $row->review_id) }}" class="btn btn-sm btn-outline-secondary">Reallocate</a>
+                            @endif
+                            @if ($row->review_id && $user->hasRole('super_admin'))
+                                <button type="button" class="btn btn-sm btn-light border text-danger delete-review" title="Delete review" aria-label="Delete review"
+                                        data-url="{{ route('crime.CaseReview.destroy', $row->review_id) }}"><i class="fas fa-trash"></i></button>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
         </table>
     </div>
 </div>
 @endsection
 
 @push('scripts')
-<!-- DataTables and Export Dependencies -->
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.datatables.net/1.10.25/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/1.7.1/js/dataTables.buttons.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.2.2/jszip.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/1.7.1/js/buttons.html5.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/pdfmake.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.70/vfs_fonts.js"></script>
-
-<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/jquery.dataTables.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/1.7.1/css/buttons.dataTables.min.css">
-
+<script src="https://cdn.datatables.net/buttons/1.7.1/js/buttons.html5.min.js"></script>
 <script>
-$(document).ready(function() {
-    $('#case-review-table').DataTable({
-        processing: true,
-        serverSide: true,
-        destroy: true,
-        ajax: '{{ route('crime.CaseReview.datatables') }}',
-        dom: 'Bfrtip',
-        buttons: ['copyHtml5', 'excelHtml5', 'csvHtml5', 'pdfHtml5'],
-        columns: [
-            { data: 'id', name: 'id' },
-            {
-                data: 'case_name', name: 'case_name',
-                render: function(data, type, row) {
-                    if (row.case && row.case.court_case_number) {
-                        return `<strong>${data}</strong><br><small class="text-muted">Court Case #: ${row.case.court_case_number}</small>`;
-                    }
-                    return data;
-                }
-            },
-            {
-                data: null, name: 'current_lawyer',
-                render: function(data, type, row) {
-                    if (row.action_type === 'reallocate' && row.new_lawyer_name) {
-                        return `<span class="text-success">${row.new_lawyer_name}</span><br><small class="text-muted">Reassigned from: ${row.created_by.name || 'N/A'}</small>`;
-                    }
-                    return row.created_by.name || 'N/A';
-                }
-            },
-            {
-                data: 'evidence_status', name: 'evidence_status',
-                render: function(data) {
-                    const statuses = {
-                        pending_review: 'status-pending',
-                        sufficient_evidence: 'status-sufficient',
-                        insufficient_evidence: 'status-insufficient',
-                        returned_to_police: 'status-returned'
-                    };
-                    const label = @json(\App\Models\OAG\Crime\CaseReview::FINDINGS);
-                    return `<span class="status-badge ${statuses[data] || ''}">${label[data] || data}</span>`;
-                }
-            },
-           
-            {
-                data: 'offence_particulars', name: 'offence_particulars',
-                render: function(data) {
-                    return data && data.length > 50 ? data.substring(0, 50) + '...' : (data || 'No particulars');
-                }
-            },
-            // {
-            //     data: 'review_date', name: 'review_date',
-            //     render: function(data) {
-            //         const date = new Date(data);
-            //         return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
-            //     }
-            // },
-            {
-                data: 'reallocation_details', name: 'reallocation_details',
-                render: function(data) {
-                    return data || '<span class="text-muted">None</span>';
-                }
-            },
-            {
-                    data: null,
-                    title: 'Actions',
-                    render: function(data, type, row) {
-                        return `
-                            <div class="dropdown">
-                                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton${row.id}" data-bs-toggle="dropdown" aria-expanded="false">
-                                    Actions
-                                </button>
-                                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton${row.id}">
-                                    <li>
-                                        <a class="dropdown-item" href="${"{{ route('crime.CaseReview.edit', ':id') }}".replace(':id', row.id)}">Edit</a>
-                                    </li>
-                                    <li>
-                                        <a class="dropdown-item" href="${"{{ route('crime.CaseReview.show', ':id') }}".replace(':id', row.id)}">Show</a>
-                                    </li>
-                                    <li>
-                                        <a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); if(confirm('Are you sure you want to delete this item?')) document.getElementById('delete-form-${row.id}').submit();">Delete</a>
-                                        <form id="delete-form-${row.id}" action="${"{{ route('crime.CaseReview.destroy', ':id') }}".replace(':id', row.id)}" method="POST" class="d-none">
-                                            @csrf
-                                            @method('DELETE')
-                                        </form>
-                                    </li>
-                                </ul>
-                            </div>
-                        `;
-                    }
-                }
-            ],
-            dom: 'lBfrtip',
-            buttons: [
-                'copy',
-                {
-                    extend: 'csv',
-                    text: '{{ __("Export to CSV") }}',
-                    exportOptions: {
-                        columns: [0, 1, 2, 3, 4, 5, 6, 7]
-                    }
-                },
-                {
-                    extend: 'excel',
-                    text: '{{ __("Export to Excel") }}',
-                    exportOptions: {
-                        columns: [0, 1, 2, 3, 4, 5, 6, 7]
-                    }
-                },
-                {
-                    extend: 'pdf',
-                    text: '{{ __("Export to PDF") }}',
-                    exportOptions: {
-                        columns: [0, 1, 2, 3, 4, 5, 6, 7]
-                    }
-                }
-            ],
-        });
+$(function () {
+    let filter = '';
+    $.fn.dataTable.ext.search.push(function (settings, data, index) {
+        const row = settings.aoData[index].nTr;
+        return !filter || (filter === 'todo' ? row.classList.contains('todo') : row.dataset.finding === filter);
     });
-    </script>
-    @endpush
+
+    // Everything except the buttons column.
+    const exportOptions = { columns: [0, 1, 2, 3, 4, 5] };
+    const table = $('#case-review-table').DataTable({
+        order: [], // the server puts what is waiting on you first
+        pageLength: 25,
+        dom: 'frtipB',
+        columnDefs: [{ targets: 6, orderable: false, searchable: false }],
+        language: { search: '', searchPlaceholder: 'Search reviews', emptyTable: 'No case reviews yet.', zeroRecords: 'No matching reviews.' },
+        buttons: [
+            { extend: 'copy', exportOptions },
+            { extend: 'csv', text: 'CSV', title: 'Case reviews', exportOptions },
+            { extend: 'excel', text: 'Excel', title: 'Case reviews', exportOptions },
+            { extend: 'pdf', text: 'PDF', title: 'Case reviews', orientation: 'landscape', exportOptions },
+        ],
+    });
+
+    $('#review-filters button').on('click', function () {
+        $('#review-filters button').removeClass('active');
+        $(this).addClass('active');
+        filter = this.dataset.filter;
+        table.draw();
+    });
+
+    $('#case-review-table').on('click', '.delete-review', function () {
+        if (!confirm('Delete this case review?')) return;
+        $.ajax({ url: this.dataset.url, method: 'POST', data: { _method: 'DELETE', _token: '{{ csrf_token() }}' } })
+            .done(() => window.location.reload())
+            .fail(() => alert('Could not delete this review.'));
+    });
+});
+</script>
+@endpush

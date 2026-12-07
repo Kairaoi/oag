@@ -483,13 +483,7 @@ class AgReviewController extends Controller
     /** The review's recommendation, if it and the reason still fit the finding. */
     private function reviewRecommendation($caseReview): ?string
     {
-        $allowed = AgReview::RECOMMENDATIONS_BY_EVIDENCE[$caseReview->evidence_status ?? ''] ?? [];
-
-        if (! \App\Models\OAG\Crime\ReasonsForClosure::fitsFinding($caseReview->reason_for_closure_id ?? null, $caseReview->evidence_status ?? null)) {
-            return null;
-        }
-
-        return in_array($caseReview->recommendation ?? null, $allowed, true) ? $caseReview->recommendation : null;
+        return \App\Support\DppSubmission::problemWith($caseReview) ? null : $caseReview->recommendation;
     }
 
     private function addDocument(AgReview $agReview, string $type, UploadedFile $file): void

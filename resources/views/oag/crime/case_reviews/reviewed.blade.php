@@ -7,26 +7,9 @@
 @endphp
 
 @if($review && $review->case_status === 'closed' && in_array($review->evidence_status, $overlayReasons))
-    <div style="
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background: rgba(0, 0, 0, 0.75);
-        z-index: 9999;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        color: white;
-        text-align: center;
-        padding: 2rem;
-    ">
-        <div>
-            <h1>Case Closed</h1>
-            <p>This case was closed. Finding: <strong>{{ \App\Models\OAG\Crime\CaseReview::findingLabel($review->evidence_status) }}</strong>.</p>
-        </div>
-    </div>
+    <div class="container mt-4 d-print-none"><div class="alert alert-secondary mb-0">
+        <strong>Case closed.</strong> Finding: {{ \App\Models\OAG\Crime\CaseReview::findingLabel($review->evidence_status) }}.
+    </div></div>
 @endif
 
 <div class="container mt-4 mb-5">
