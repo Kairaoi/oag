@@ -113,7 +113,9 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw('(SELECT ag_reviews.id FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_review_id'),
             DB::raw('(SELECT ' . \App\Models\OAG\Crime\AgReview::EFFECTIVE_STATUS_SQL . ' FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_status'),
             DB::raw("(SELECT COALESCE(ag_reviews.recommendation, 'prosecute') FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_recommendation"),
-            DB::raw('(SELECT COUNT(*) FROM police_returns WHERE police_returns.case_id = cases.id AND police_returns.deleted_at IS NULL) as police_return_count'),
+            // Files the Police have now (not ones they have sent back).
+            DB::raw('(SELECT COUNT(*) FROM police_returns WHERE police_returns.case_id = cases.id AND police_returns.deleted_at IS NULL AND police_returns.received_back_at IS NULL) as police_return_count'),
+            DB::raw("(SELECT MAX(police_returns.id) FROM police_returns WHERE police_returns.case_id = cases.id AND police_returns.deleted_at IS NULL AND police_returns.received_back_at IS NULL AND police_returns.reason = 'further_investigation') as awaiting_police_return_id"),
             // Procedure 15(1): latest judgment's verdict (guilty = won).
             DB::raw('(SELECT court_cases.verdict FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_verdict'),
             // Procedure 16: AG-confirmed grounds let the Republic appeal; the
@@ -202,7 +204,11 @@ private function determineCaseStatus($row): string
     // for appeal. Review closures (insufficient evidence) have no closed_at
     // and keep their more specific label further down.
     // Registry returned the file to the Police (procedure 11-12) — the
-    // OAG's file is closed, but say why.
+    // OAG's file is closed, but say why. For further investigation it stays
+    // open until the Police send it back.
+    if ($row->awaiting_police_return_id && $row->status !== 'closed') {
+        return 'Waiting for Police';
+    }
     if ($row->police_return_count > 0) {
         return 'Returned to Police';
     }

@@ -21,6 +21,7 @@
         AgReview::STATUS_PENDING_AG => 'bg-warning text-dark',
         AgReview::STATUS_RETURNED => 'bg-secondary',
         AgReview::STATUS_APPROVED => 'bg-success',
+        AgReview::STATUS_INVESTIGATED => 'bg-secondary',
     ];
 
     $sections = [

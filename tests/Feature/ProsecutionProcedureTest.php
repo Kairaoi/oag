@@ -336,6 +336,87 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->lawyer)->get(route('crime.CaseReview.create', $case->id))->assertOk()->assertSee('value="2026-12-07T09:31"', false);
     }
 
+    public function test_further_investigation_stays_open_until_the_police_send_the_file_back(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-07 03:00', 'UTC'));
+        $today = fn () => now('Pacific/Tarawa')->toDateString();
+        $approve = function (CriminalCase $case, string $recommendation) use ($today) {
+            $this->submit($case, $recommendation, ['submitted_at' => $today()])->assertRedirect()->assertSessionHasNoErrors();
+            $round = $this->latest($case);
+            $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $round->id), ['action' => 'forward']);
+            $this->actingAs($this->ag)->put(route('crime.ag-reviews.update', $round->id), ['ag_decision' => 'approved', 'decision_date' => $today()]);
+            $this->assertSame('Approved — Return to Police', $this->label($case, $this->registrar));
+        };
+        $return = fn (CriminalCase $case) => $this->actingAs($this->registrar)->post(route('crime.police-returns.store'), [
+            'case_id' => $case->id, 'date_returned' => $today(),
+        ])->assertRedirect(route('crime.police-returns.index'));
+
+        $case = $this->reviewedCase('returned_to_police', 'further_investigation');
+        $case->update(['date_of_allocation' => $today()]);
+        DB::table('cases')->where('id', $case->id)->update(['accepted_at' => now()]);
+        $reviewId = DB::table('case_reviews')->where('case_id', $case->id)->value('id');
+        $approve($case, 'further_investigation');
+        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertOk()->assertSee('The case stays open');
+        $return($case);
+
+        // Open, waiting, and nobody moves it on meanwhile.
+        $this->assertSame('accepted', $case->fresh()->status);
+        $this->assertNull($case->fresh()->closed_at);
+        $this->assertSame('Waiting for Police', $this->label($case, $this->registrar));
+        $this->get(route('crime.boards.index'))->assertSee('Files with the Police');
+        $this->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
+        $this->actingAs($this->lawyer)->get(route('crime.CaseReview.edit', $reviewId))->assertForbidden();
+        $this->get(route('crime.AgReview.create', $case->id))->assertForbidden();
+
+        // Only the Registrar records the file coming back, once, with a sensible date.
+        $record = PoliceReturn::where('case_id', $case->id)->firstOrFail();
+        $back = route('crime.police-returns.receive-back', $record->id);
+        foreach ([$this->lawyer, $this->dpp, $this->ag] as $user) {
+            $this->actingAs($user)->post($back, ['received_back_at' => $today()])->assertForbidden();
+        }
+        $this->travel(30)->days();
+        $this->actingAs($this->registrar)->get(route('crime.police-returns.show', $record->id))->assertOk()->assertSee('File is back from the Police');
+        $this->post($back, ['received_back_at' => '2026-12-01'])->assertSessionHasErrors('received_back_at');
+        $this->post($back, ['received_back_at' => $today(), 'received_back_notes' => 'New witness statement.'])->assertSessionHasNoErrors();
+        $this->post($back, ['received_back_at' => $today()])->assertForbidden();
+        $this->get(route('crime.police-returns.show', $record->id))->assertOk()->assertSee('New witness statement.');
+        $this->get(route('crime.police-returns.datatables'))->assertOk()->assertSee('(back 6 Jan 2027)');
+
+        // The lawyer must review again before a new submission.
+        $this->assertSame('Under Review', $this->label($case, $this->lawyer));
+        $this->actingAs($this->lawyer)->get(route('crime.AgReview.create', $case->id))->assertForbidden();
+        $this->get(route('crime.CaseReview.edit', $reviewId))->assertOk();
+        $this->get(route('crime.ag-reviews.show', $this->latest($case)->id))->assertOk()->assertSee('sent the file back');
+        $this->put(route('crime.CaseReview.update', $reviewId), [
+            'case_id' => $case->id, 'action_type' => 'review', 'evidence_status' => 'insufficient_evidence',
+            'review_date' => $today(), 'reason_for_closure_id' => DB::table('reasons_for_closure')->value('id'),
+        ])->assertSessionHasNoErrors();
+        $approve($case, 'closure');
+        $return($case);
+        $this->assertSame('closed', $case->fresh()->status);
+        $this->assertSame('Returned to Police', $this->label($case, $this->registrar));
+
+        // The history keeps the two rounds apart.
+        $this->actingAs($this->dpp)->get(route('crime.caseTimeline', $case->id))->assertOk()->assertDontSee('Check date')
+            ->assertSeeInOrder(['for further investigation', 'Back from Police', 'Finding: Insufficient evidence', 'close the file']);
+    }
+
+    /** Files returned for investigation before they were kept open can still come back. */
+    public function test_a_closed_further_investigation_file_reopens_when_it_comes_back(): void
+    {
+        $case = $this->reviewedCase('returned_to_police', 'further_investigation');
+        $case->update(['status' => 'closed', 'closed_at' => now()]);
+        $record = PoliceReturn::create(['case_id' => $case->id, 'reason' => 'further_investigation', 'date_returned' => now()->subMonth(),
+            'returned_by' => $this->registrar->id, 'created_by' => $this->registrar->id]);
+        $this->assertSame('Returned to Police', $this->label($case, $this->registrar));
+
+        $this->actingAs($this->registrar)->post(route('crime.police-returns.receive-back', $record->id), ['received_back_at' => now()->toDateString()])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('accepted', $case->fresh()->status);
+        $this->assertNull($case->fresh()->closed_at);
+        $this->assertSame('Under Review', $this->label($case, $this->lawyer));
+    }
+
     public function test_magistrates_court_file_goes_back_to_police_to_prosecute(): void
     {
         $case = $this->reviewedCase('sufficient_evidence', 'magistrates_police');

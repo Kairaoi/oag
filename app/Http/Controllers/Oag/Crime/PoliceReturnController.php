@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Oag\Crime;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\AuthorizesCriminalCase;
 use App\Models\OAG\Crime\AgReview;
+use App\Models\OAG\Crime\CaseReview;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\OAG\Crime\PoliceReturn;
 use App\Repositories\Oag\Crime\AgReviewRepository;
@@ -43,6 +44,7 @@ class PoliceReturnController extends Controller
                 'police_returns.reason',
                 'police_returns.date_returned',
                 'police_returns.received_by',
+                'police_returns.received_back_at',
                 'cases.case_file_number',
                 'cases.case_name',
                 'registrar.name as returned_by_name',
@@ -50,7 +52,11 @@ class PoliceReturnController extends Controller
             ->orderByDesc('police_returns.date_returned');
 
         return DataTables::of($query)
-            ->addColumn('reason_label', fn ($row) => PoliceReturn::REASONS[$row->reason] ?? $row->reason)
+            ->addColumn('reason_label', fn ($row) => $row->reasonLabel() . match (true) {
+                $row->received_back_at !== null => ' (back ' . $row->received_back_at->format('j M Y') . ')',
+                $row->isAwaitingPolice() => ' (waiting for Police)',
+                default => '',
+            })
             ->make(true);
     }
 
@@ -93,6 +99,11 @@ class PoliceReturnController extends Controller
                 'created_by' => auth()->id(),
             ]);
 
+            // The Police are expected to send it back, so it stays open.
+            if ($reason === PoliceReturn::FURTHER_INVESTIGATION) {
+                return;
+            }
+
             // The file has left the OAG: it is closed here.
             $case->update([
                 'status' => 'closed',
@@ -104,7 +115,51 @@ class PoliceReturnController extends Controller
         });
 
         return redirect()->route('crime.police-returns.index')
-            ->with('success', 'Return to the Police recorded. The file is now closed at the OAG.');
+            ->with('success', 'Return to the Police recorded. ' . ($reason === PoliceReturn::FURTHER_INVESTIGATION
+                ? 'The case stays open as "Waiting for Police"; record it here when the file comes back.'
+                : 'The file is now closed at the OAG.'));
+    }
+
+    /**
+     * The Police have finished investigating and sent the file back: the
+     * lawyer reviews it afresh and submits a new round to the DPP.
+     */
+    public function receiveBack(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('RecordClosure:Case'), 403);
+
+        $return = PoliceReturn::findOrFail($id);
+        abort_unless($return->isAwaitingPolice(), 403, 'This file is not waiting to come back from the Police.');
+
+        $validated = $request->validate([
+            'received_back_at' => 'required|date|after_or_equal:' . $return->date_returned->toDateString()
+                . '|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
+            'received_back_notes' => 'nullable|string|max:5000',
+        ], [], ['received_back_at' => 'date received back']);
+
+        DB::transaction(function () use ($return, $validated) {
+            $return->update($validated + ['received_back_by' => auth()->id(), 'updated_by' => auth()->id()]);
+
+            // That approval is used up, which unlocks the lawyer's review.
+            AgReview::whereKey($return->ag_review_id)->update(['status' => AgReview::STATUS_INVESTIGATED]);
+            CaseReview::where('case_id', $return->case_id)->update([
+                'evidence_status' => 'pending_review',
+                'recommendation' => null,
+                'reason_for_closure_id' => null,
+                'closure_decision' => null,
+                'date_file_closed' => null,
+                'review_date' => $validated['received_back_at'],
+            ]);
+
+            // Files returned before they were kept open were closed: reopen.
+            CriminalCase::findOrFail($return->case_id)->update([
+                'status' => 'accepted', 'closed_at' => null, 'closed_by' => null, 'closure_notes' => null,
+                'updated_by' => auth()->id(),
+            ]);
+        });
+
+        return redirect()->route('crime.police-returns.show', $return->id)
+            ->with('success', 'Recorded. The case is back with the lawyer for a new case review.');
     }
 
     public function show($id)
@@ -123,7 +178,7 @@ class PoliceReturnController extends Controller
     private function assertReadyForReturn(CriminalCase $case): array
     {
         abort_if(
-            PoliceReturn::where('case_id', $case->id)->exists(),
+            PoliceReturn::where('case_id', $case->id)->whereNull('received_back_at')->exists(),
             403,
             'The return of this file to the Police has already been recorded.'
         );

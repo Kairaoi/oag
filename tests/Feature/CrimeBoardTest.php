@@ -137,7 +137,7 @@ class CrimeBoardTest extends TestCase
     {
         $labels = ['Pending Allocation', 'Allocated', 'Under Review', 'Reviewed',
             'Submitted to AG', 'Returned for Revision', 'AG Approved', 'Dispatched', 'Pending in Court', 'Judgment Delivered', 'Judgment — Won', 'Judgment — Lost',
-            'With DPP', 'Returned by AG', 'Approved — Return to Police', 'Returned to Police', 'Appeal Lodged by Accused', 'Appeal Allocated',
+            'With DPP', 'Returned by AG', 'Approved — Return to Police', 'Waiting for Police', 'Returned to Police', 'Appeal Lodged by Accused', 'Appeal Allocated',
             'Appealed', 'Court of Appeal', 'Appeal Withdrawn', 'Closed', 'Closed — Insufficient Evidence', 'Completed', 'Rejected'];
 
         $mapped = collect(CrimeWorkflow::STAGES)->flatMap(fn ($s) => $s['statuses'])->all();

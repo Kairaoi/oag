@@ -157,6 +157,7 @@
         agReview: @json(route('crime.AgReview.create', ':id')),
         agReviewShow: @json(route('crime.ag-reviews.show', ':id')),
         agReviewEdit: @json(route('crime.ag-reviews.edit', ':id')),
+        policeReturnShow: @json(route('crime.police-returns.show', ':id')),
         policeReturn: @json(route('crime.PoliceReturn.create', ':id')),
         appealNoticeCreate: @json(route('crime.AppealNotice.create', ':id')),
         adviseAppeal: @json(route('crime.appeal-assessments.advise', ':id')),
@@ -253,6 +254,7 @@ $(document).ready(function () {
                         'Returned for Revision': 'bg-danger',
                         'Approved — Return to Police': 'bg-success',
                         'Returned to Police': 'bg-secondary',
+                        'Waiting for Police': 'bg-warning',
                         'Appeal Lodged by Accused': 'bg-danger',
                         'Appeal Allocated': 'bg-warning',
                         'AG Approved': 'bg-success',
@@ -281,7 +283,7 @@ $(document).ready(function () {
                     // the file is with the DPP/AG or approved it is finished
                     // (a returned file can be revised again).
                     const canReviewNow = userRoles.canCaseReview && row.status === 'accepted'
-                        && (!row.latest_ag_status || row.latest_ag_status === 'returned');
+                        && (!row.latest_ag_status || ['returned', 'investigated'].includes(row.latest_ag_status));
                     // Court Case requires the Registry dispatch (AG-approved
                     // first — AuthorizesCriminalCase::assertCaseIsDispatched())
                     // and is recorded once; hearings and the judgment are then
@@ -324,7 +326,7 @@ $(document).ready(function () {
                     // the charge (prosecution) or returns the file to Police.
                     const reviewedFinding = ['sufficient_evidence', 'insufficient_evidence', 'returned_to_police'].includes(row.evidence_status);
                     const canSubmitToAgNow = userRoles.canSubmitToAg && row.status === 'accepted' && reviewedFinding
-                        && (!row.latest_ag_status || row.latest_ag_status === 'returned');
+                        && (!row.latest_ag_status || ['returned', 'investigated'].includes(row.latest_ag_status));
                     const canDppReviewNow = userRoles.canDppReview && ['pending_dpp', 'returned_by_ag'].includes(row.latest_ag_status);
                     const canAgDecideNow = userRoles.canAgDecide && row.latest_ag_status === 'pending_ag';
                     const approvedFor = row.latest_ag_status === 'approved' ? (row.latest_ag_recommendation || 'prosecute') : null;
@@ -332,6 +334,8 @@ $(document).ready(function () {
                     // ...or, procedure 15(1), a won case once everything is finished.
                     const canReturnToPoliceNow = userRoles.canDispatch && !row.police_return_count
                         && ((approvedFor && approvedFor !== 'prosecute') || row.can_return_after_judgment);
+                    // Further investigation: the Police have sent the file back.
+                    const canReceiveBackNow = userRoles.canDispatch && row.awaiting_police_return_id;
                     // Procedure 15(3): the law clerk records an appeal by the
                     // accused; the AG allocates or sends it to the DPP.
                     const canRecordAppealNoticeNow = userRoles.canDispatch && row.status === 'accepted'
@@ -340,7 +344,7 @@ $(document).ready(function () {
                         || (userRoles.canDppReview && row.latest_appeal_notice_status === 'with_dpp');
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow
                         || canAppealNow || canCourtOfAppealNow || canSubmitToAgNow || canDispatchNow || canCloseNow
-                        || canDppReviewNow || canAgDecideNow || canReturnToPoliceNow
+                        || canDppReviewNow || canAgDecideNow || canReturnToPoliceNow || canReceiveBackNow
                         || canRecordAppealNoticeNow || canAllocateAppealNow 
                         || canAdviseAppealNow || canPassAppealNow;
 
@@ -422,6 +426,14 @@ $(document).ready(function () {
                             wf += `<li>
                                 <a class="dropdown-item" href="${routeUrls.appealNoticeShow.replace(':id', row.latest_appeal_notice_id)}">
                                     <i class="fas fa-user-check text-danger"></i> Allocate Appeal
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canReceiveBackNow) {
+                            wf += `<li>
+                                <a class="dropdown-item" href="${routeUrls.policeReturnShow.replace(':id', row.awaiting_police_return_id)}">
+                                    <i class="fas fa-inbox text-success"></i> File Back from Police
                                 </a>
                             </li>`;
                         }

@@ -653,6 +653,7 @@ public function showCaseTimeline($id)
         'Returned by AG' => 6,
         'Returned for Revision' => 6,
         'Returned to Police' => 7,
+        'Back from Police' => 7,
         'Dispatched' => 7,
         'Court Case Filed' => 8,
         'Court Case Judgment' => 9,
@@ -672,6 +673,11 @@ public function showCaseTimeline($id)
     // Dates people type are Tarawa dates; moments the system stamps are stored
     // in UTC, so bring those to Tarawa before comparing or showing them.
     $stamped = fn ($moment) => $moment ? \Carbon\Carbon::parse($moment)->timezone('Pacific/Tarawa') : null;
+
+    // A file that came back from the Police starts a new cycle of review and
+    // approval, so its later steps belong after the whole earlier cycle.
+    $policeReturns = \App\Models\OAG\Crime\PoliceReturn::where('case_id', $id)->orderBy('id')->get();
+    $cameBack = $policeReturns->whereNotNull('received_back_at');
 
     $events = [];
 
@@ -746,7 +752,9 @@ public function showCaseTimeline($id)
     // rejected, revised and resubmitted multiple times, so each round of the
     // loop is its own pair of events.
     foreach ($this->agReviewRepository->getSubmissionsForCase($id) as $agReview) {
+        $cycle = $cameBack->where('ag_review_id', '<', $agReview->id)->count();
         $events[] = [
+            'cycle' => $cycle,
             'date' => $agReview->submitted_at,
             'stage' => $agReview->status ? 'Submitted to DPP' : 'Submitted to AG',
             'icon' => 'fa-paper-plane',
@@ -758,6 +766,7 @@ public function showCaseTimeline($id)
         if ($agReview->dpp_decided_at) {
             $forwarded = $agReview->forwarded_to_ag_at !== null;
             $events[] = [
+                'cycle' => $cycle,
                 'date' => $agReview->forwarded_to_ag_at ?? $stamped($agReview->dpp_decided_at),
                 'stage' => $forwarded ? 'DPP forwarded to AG' : 'Returned by DPP',
                 'icon' => $forwarded ? 'fa-share' : 'fa-undo',
@@ -769,6 +778,7 @@ public function showCaseTimeline($id)
 
         if ($agReview->ag_decision === 'approved') {
             $events[] = [
+                'cycle' => $cycle,
                 'date' => $agReview->decision_date,
                 'stage' => 'AG Approved',
                 'icon' => 'fa-stamp',
@@ -781,6 +791,7 @@ public function showCaseTimeline($id)
             ];
         } elseif ($agReview->ag_decision === 'rejected') {
             $events[] = [
+                'cycle' => $cycle,
                 'date' => $agReview->decision_date,
                 'stage' => 'Returned by AG',
                 'icon' => 'fa-undo',
@@ -890,8 +901,10 @@ public function showCaseTimeline($id)
     }
 
     // Procedure 11-12: the Registry returns the file to the Police.
-    foreach (\App\Models\OAG\Crime\PoliceReturn::with('returnedBy')->where('case_id', $id)->orderBy('date_returned')->get() as $return) {
+    foreach ($policeReturns as $return) {
+        $cycle = $cameBack->where('id', '<', $return->id)->count();
         $events[] = [
+            'cycle' => $cycle,
             'date' => $return->date_returned,
             'stage' => 'Returned to Police',
             'icon' => 'fa-undo-alt',
@@ -899,6 +912,16 @@ public function showCaseTimeline($id)
             'summary' => 'File returned to the Police by the Registry (' . $return->reasonLabel() . ')'
                 . ($return->received_by ? ', received by ' . $return->received_by : '') . '.',
         ];
+        if ($return->received_back_at) {
+            $events[] = [
+                'cycle' => $cycle,
+                'date' => $return->received_back_at,
+                'stage' => 'Back from Police',
+                'icon' => 'fa-inbox',
+                'color' => 'success',
+                'summary' => trim('The Police sent the file back after further investigation. ' . $return->received_back_notes),
+            ];
+        }
     }
 
     foreach ($this->courtCaseRepository->getCourtCasesByCaseId($id) as $courtCase) {
@@ -967,9 +990,14 @@ public function showCaseTimeline($id)
     // court case's charge_file_dated entered earlier than the case's own
     // date_file_received). Date is only used to order events that share the
     // same stage (e.g. two appeals).
-    usort($events, function ($a, $b) use ($stageRank) {
+    $cycleOf = fn ($event, $rank) => $event['cycle'] ?? ($rank <= 3 ? 0 : $cameBack->count());
+    usort($events, function ($a, $b) use ($stageRank, $cycleOf) {
         $rankA = $stageRank[$a['stage']] ?? 99;
         $rankB = $stageRank[$b['stage']] ?? 99;
+
+        if ($cycleOf($a, $rankA) !== $cycleOf($b, $rankB)) {
+            return $cycleOf($a, $rankA) <=> $cycleOf($b, $rankB);
+        }
 
         if ($rankA !== $rankB) {
             return $rankA <=> $rankB;

@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * The Registry's record of a criminal case file returned to the Police
  * (procedure steps 11 and 12): for further investigation, on closure, or for
  * the Police to prosecute in the Magistrate's Court. Recording it closes
- * the file at the OAG.
+ * the file at the OAG, except for further investigation: that file stays open
+ * ("Waiting for Police") until the Registry records that it came back.
  */
 class PoliceReturn extends Model
 {
@@ -18,12 +19,16 @@ class PoliceReturn extends Model
 
     protected $fillable = [
         'case_id', 'ag_review_id', 'court_case_id', 'reason', 'date_returned', 'received_by', 'notes',
+        'received_back_at', 'received_back_by', 'received_back_notes',
         'returned_by', 'created_by', 'updated_by',
     ];
 
     protected $casts = [
         'date_returned' => 'date',
+        'received_back_at' => 'date',
     ];
+
+    public const FURTHER_INVESTIGATION = 'further_investigation';
 
     public const REASONS = [
         'further_investigation' => 'Further investigation',
@@ -61,6 +66,17 @@ class PoliceReturn extends Model
     public function returnedBy()
     {
         return $this->belongsTo(User::class, 'returned_by');
+    }
+
+    public function receivedBackBy()
+    {
+        return $this->belongsTo(User::class, 'received_back_by');
+    }
+
+    /** The Police still have the file and are expected to send it back. */
+    public function isAwaitingPolice(): bool
+    {
+        return $this->reason === self::FURTHER_INVESTIGATION && $this->received_back_at === null;
     }
 
     public function reasonLabel(): string

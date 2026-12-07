@@ -37,6 +37,45 @@
         </div>
     </div>
 
+    @if (session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+
+    @if ($policeReturn->received_back_at)
+        <div class="card shadow-sm mb-4"><div class="card-body">
+            <strong>Back from the Police:</strong> {{ $policeReturn->received_back_at->format('d M Y') }}, recorded by {{ $policeReturn->receivedBackBy->name ?? 'N/A' }}
+            @if ($policeReturn->received_back_notes)
+                <div class="mt-2" style="white-space: pre-line">{{ $policeReturn->received_back_notes }}</div>
+            @endif
+        </div></div>
+    @elseif ($policeReturn->isAwaitingPolice())
+        <div class="card shadow-sm mb-4"><div class="card-body">
+            <h2 class="h5">Waiting for the Police</h2>
+            @can('RecordClosure:Case')
+                <p class="text-muted">When the Police send the file back, record it here. The case then goes back to the lawyer for a new case review.</p>
+                <form action="{{ route('crime.police-returns.receive-back', $policeReturn->id) }}" method="POST">
+                    @csrf
+                    <div class="mb-3">
+                        <label for="received_back_at" class="form-label">Date received back</label>
+                        <input type="date" name="received_back_at" id="received_back_at" required
+                               class="form-control @error('received_back_at') is-invalid @enderror"
+                               min="{{ $policeReturn->date_returned->format('Y-m-d') }}" max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}"
+                               value="{{ old('received_back_at', now('Pacific/Tarawa')->format('Y-m-d')) }}">
+                        @error('received_back_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="mb-3">
+                        <label for="received_back_notes" class="form-label">What the Police sent <span class="text-muted">(optional)</span></label>
+                        <textarea name="received_back_notes" id="received_back_notes" rows="3" class="form-control @error('received_back_notes') is-invalid @enderror">{{ old('received_back_notes') }}</textarea>
+                        @error('received_back_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <button type="submit" class="btn btn-success"><i class="fas fa-inbox me-1"></i> File is back from the Police</button>
+                </form>
+            @else
+                <p class="text-muted mb-0">The Registrar records it here when the Police send the file back.</p>
+            @endcan
+        </div></div>
+    @endif
+
     <div class="text-center mb-5">
         <a href="{{ route('crime.police-returns.index') }}" class="btn btn-primary">Back to Returned Files</a>
         <a href="{{ route('crime.criminalCase.show', $policeReturn->case_id) }}" class="btn btn-outline-primary">View Case</a>

@@ -56,7 +56,7 @@ class CrimeWorkflow
             'who' => 'Registrar',
             'icon' => 'fa-paper-plane',
             'color' => 'teal',
-            'statuses' => ['AG Approved', 'Approved — Return to Police', 'Dispatched'],
+            'statuses' => ['AG Approved', 'Approved — Return to Police', 'Waiting for Police', 'Dispatched'],
         ],
         'court' => [
             'label' => 'In Court',

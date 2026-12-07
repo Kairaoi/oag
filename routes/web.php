@@ -177,6 +177,7 @@ Route::delete('ag-reviews/{id}/documents/{document}/comments/{comment}', [AgRevi
 // Registry record of files returned to the Police (procedure 11-12)
 Route::match(['get', 'post'], 'police-returns/datatables', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'getDataTables'])->name('police-returns.datatables');
 Route::get('PoliceReturn/{id}/create', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'create'])->name('PoliceReturn.create');
+Route::post('police-returns/{id}/receive-back', [\App\Http\Controllers\Oag\Crime\PoliceReturnController::class, 'receiveBack'])->name('police-returns.receive-back');
 Route::resource('police-returns', \App\Http\Controllers\Oag\Crime\PoliceReturnController::class)->only(['index', 'store', 'show']);
 
 // Procedure 15(2): judgment copies to the AG and law librarian, recorded by the law clerk

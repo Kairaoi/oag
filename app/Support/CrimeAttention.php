@@ -68,6 +68,7 @@ class CrimeAttention
         if ($user->can('FileCourtCase:Case')) {
             $add('AG-approved cases to dispatch to the High Court Registry', $rows->where('case_status', 'AG Approved')->count(), $stageUrl('registry'), 'fa-paper-plane');
             $add('AG-approved files to return to the Police', $rows->where('case_status', 'Approved — Return to Police')->count(), $stageUrl('registry'), 'fa-undo-alt');
+            $add('Files with the Police — record when they come back', $rows->where('case_status', 'Waiting for Police')->count(), route('crime.police-returns.index'), 'fa-hourglass-half');
             // Procedure 15(1)-(2).
             $add('Won cases to return to the Police', $rows->where('can_return_after_judgment', true)->count(), route('crime.criminalCase.index'), 'fa-undo-alt');
             $add('Judgments to copy for the AG and law librarian', \App\Models\OAG\Crime\CourtCase::whereNotNull('judgment_delivered_date')->whereNull('judgment_copies_distributed_at')

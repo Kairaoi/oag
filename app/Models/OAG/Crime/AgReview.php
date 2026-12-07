@@ -67,6 +67,8 @@ class AgReview extends Model
     public const STATUS_RETURNED_BY_AG = 'returned_by_ag';
     public const STATUS_RETURNED = 'returned';
     public const STATUS_APPROVED = 'approved';
+    /** Approved for further investigation, and the Police have sent the file back: the lawyer starts a new round. */
+    public const STATUS_INVESTIGATED = 'investigated';
 
     public const STATUSES = [
         self::STATUS_PENDING_DPP => 'With DPP',
@@ -74,6 +76,7 @@ class AgReview extends Model
         self::STATUS_RETURNED_BY_AG => 'Returned by AG',
         self::STATUS_RETURNED => 'Returned for revision',
         self::STATUS_APPROVED => 'Approved by AG',
+        self::STATUS_INVESTIGATED => 'Back from Police',
     ];
 
     /** A submission still in play, so the case can't be submitted again. */

@@ -12,6 +12,7 @@
         AgReview::STATUS_RETURNED_BY_AG => 'bg-danger',
         AgReview::STATUS_RETURNED => 'bg-secondary',
         AgReview::STATUS_APPROVED => 'bg-success',
+        AgReview::STATUS_INVESTIGATED => 'bg-secondary',
     ];
 
     // Progress through the procedure (steps 5-12): done / current / upcoming.
@@ -25,12 +26,12 @@
         }],
         ['label' => 'AG decision', 'state' => match ($stage) {
             AgReview::STATUS_PENDING_AG => 'current',
-            AgReview::STATUS_APPROVED => 'done',
+            AgReview::STATUS_APPROVED, AgReview::STATUS_INVESTIGATED => 'done',
             AgReview::STATUS_RETURNED_BY_AG => 'returned',
             AgReview::STATUS_RETURNED => $agReview->ag_decision === 'rejected' ? 'returned' : 'upcoming',
             default => 'upcoming',
         }],
-        ['label' => $afterApproval, 'state' => $stage === AgReview::STATUS_APPROVED ? 'current' : 'upcoming'],
+        ['label' => $afterApproval, 'state' => [AgReview::STATUS_APPROVED => 'current', AgReview::STATUS_INVESTIGATED => 'done'][$stage] ?? 'upcoming'],
     ];
 
     $waitingOn = match ($stage) {
@@ -41,6 +42,7 @@
         AgReview::STATUS_APPROVED => $agReview->isProsecution()
             ? 'Approved. The Registry files the signed charge in court.'
             : 'Approved. The Registry returns the file to the Police and records it.',
+        AgReview::STATUS_INVESTIGATED => 'The Police investigated further and sent the file back. The lawyer reviews it again and submits a new round.',
         default => '',
     };
 

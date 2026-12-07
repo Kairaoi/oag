@@ -16,7 +16,7 @@
             @else
                 <p class="mb-1">The case was won: judgment delivered on {{ $courtCase->judgment_delivered_date->format('d M Y') }} (guilty), with no appeal outstanding. The assigned lawyer returns the file to the Registry for the Police.</p>
             @endif
-            <p class="mb-0 text-muted small">Recording the return closes the file at the OAG.</p>
+            <p class="mb-0 text-muted small">{{ $reason === 'further_investigation' ? 'The case stays open as "Waiting for Police" until you record that the file came back.' : 'Recording the return closes the file at the OAG.' }}</p>
         </div>
     </div>
 

@@ -11,6 +11,7 @@
         AgReview::STATUS_RETURNED_BY_AG => 'bg-danger',
         AgReview::STATUS_RETURNED => 'bg-secondary',
         AgReview::STATUS_APPROVED => 'bg-success',
+        AgReview::STATUS_INVESTIGATED => 'bg-secondary',
     ];
     $total = $stageCounts->sum();
 @endphp
