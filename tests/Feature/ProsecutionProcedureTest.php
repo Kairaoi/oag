@@ -269,7 +269,7 @@ class ProsecutionProcedureTest extends TestCase
         // Recorded once; listed in the Registry's record of returned files.
         $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
         $this->actingAs($this->ag)->get(route('crime.police-returns.datatables'))->assertOk()->assertSee('Sgt. Teaote');
-        $this->actingAs($this->ag)->get(route('crime.police-returns.show', $return->id))->assertOk()->assertSee('Closed - insufficient evidence');
+        $this->actingAs($this->ag)->get(route('crime.police-returns.show', $return->id))->assertOk()->assertSee('File closed');
     }
 
     /** Each finding has one meaning, and nothing reads as returned or closed before approval. */
@@ -296,7 +296,7 @@ class ProsecutionProcedureTest extends TestCase
         $edit = route('crime.CaseReview.edit', DB::table('case_reviews')->where('case_id', $case->id)->value('id'));
 
         $this->actingAs($this->lawyer)->get(route('crime.AgReview.create', $case->id))->assertRedirect($edit);
-        $this->get($edit)->assertOk()->assertSee('Check the finding and recommendation')
+        $this->get($edit)->assertOk()->assertSee('Check the finding, recommendation and reason')
             ->assertSee('<option value="returned_to_police" selected>More investigation needed</option>', false);
     }
 
@@ -362,6 +362,32 @@ class ProsecutionProcedureTest extends TestCase
         $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $this->latest($case)->id), ['action' => 'return', 'dpp_comments' => 'Revise.'])
             ->assertSessionHasNoErrors();
         $this->get(route('crime.caseTimeline', $case->id))->assertOk()->assertSee('Returned by DPP')->assertDontSee('Check date');
+    }
+
+    public function test_reason_must_fit_the_finding_and_is_shown_to_the_dpp_and_ag(): void
+    {
+        $settled = DB::table('reasons_for_closure')->where('reason_description', 'Case resolved out of court')->value('id');
+        $case = $this->reviewedCase('returned_to_police', 'further_investigation');
+        $review = DB::table('case_reviews')->where('case_id', $case->id);
+        $review->update(['reason_for_closure_id' => $settled]);
+        $id = $review->value('id');
+        $save = fn (string $finding) => $this->actingAs($this->lawyer)->put(route('crime.CaseReview.update', $id), [
+            'case_id' => $case->id, 'action_type' => 'review', 'evidence_status' => $finding,
+            'review_date' => now()->toDateString(), 'reason_for_closure_id' => $settled, 'closure_decision' => 'nfa',
+        ]);
+
+        // A settled case cannot go back for investigation, including one saved earlier.
+        $this->actingAs($this->lawyer)->get(route('crime.AgReview.create', $case->id))->assertRedirect(route('crime.CaseReview.edit', $id));
+        $save('returned_to_police')->assertSessionHasErrors('reason_for_closure_id');
+        $save('insufficient_evidence')->assertSessionHasNoErrors();
+
+        $this->get(route('crime.AgReview.create', $case->id))->assertOk()->assertSee('Case resolved out of court');
+        $this->submit($case, 'closure')->assertRedirect();
+        $round = $this->latest($case);
+        $this->actingAs($this->dpp)->get(route('crime.ag-reviews.show', $round->id))->assertOk()
+            ->assertSee('Case resolved out of court (recommended closure: No Further Action)');
+        $this->post(route('crime.ag-reviews.dpp-decision', $round->id), ['action' => 'forward']);
+        $this->actingAs($this->ag)->get(route('crime.ag-reviews.edit', $round->id))->assertOk()->assertSee('Case resolved out of court');
     }
 
     public function test_review_form_uses_tarawa_time(): void
@@ -434,7 +460,7 @@ class ProsecutionProcedureTest extends TestCase
 
         // The history keeps the two rounds apart.
         $this->actingAs($this->dpp)->get(route('crime.caseTimeline', $case->id))->assertOk()->assertDontSee('Check date')
-            ->assertSeeInOrder(['for further investigation', 'Back from Police', 'Finding: Insufficient evidence', 'close the file']);
+            ->assertSeeInOrder(['for further investigation', 'Back from Police', 'Finding: Close the file', 'recommending: Close the file']);
     }
 
     /** Files returned for investigation before they were kept open can still come back. */

@@ -70,9 +70,22 @@ class CaseReview extends Model
     public const FINDINGS = [
         'pending_review' => 'Still reviewing',
         'sufficient_evidence' => 'Sufficient evidence',
-        'insufficient_evidence' => 'Insufficient evidence',
+        'insufficient_evidence' => 'Close the file',
         'returned_to_police' => 'More investigation needed',
     ];
+
+    /** Why the file is not going to court, with any closure recommended; null when it is. */
+    public function reasonSummary(): ?string
+    {
+        if (! in_array($this->evidence_status, ['insufficient_evidence', 'returned_to_police'], true)) {
+            return null;
+        }
+
+        $closure = ['nfa' => 'No Further Action', 'nolle_prosequi' => 'Nolle Prosequi'][$this->closure_decision] ?? null;
+        $reason = ReasonsForClosure::withTrashed()->whereKey($this->reason_for_closure_id)->value('reason_description');
+
+        return ($reason ?? 'Not recorded') . ($closure ? " (recommended closure: $closure)" : '');
+    }
 
     public static function findingLabel(?string $evidenceStatus): string
     {

@@ -10,6 +10,21 @@ class ReasonsForClosure extends Model
 {
     use SoftDeletes;
 
+    /** Reasons that end a case, so they cannot send it back to be investigated. */
+    private const CLOSE_ONLY = ['case resolved out of court', 'legal technicality'];
+
+    public static function isCloseOnly(?string $description): bool
+    {
+        return in_array(mb_strtolower(trim((string) $description)), self::CLOSE_ONLY, true);
+    }
+
+    /** Does this reason fit the lawyer's finding? */
+    public static function fitsFinding($reasonId, ?string $evidenceStatus): bool
+    {
+        return $evidenceStatus !== 'returned_to_police'
+            || ! self::isCloseOnly(self::whereKey($reasonId)->value('reason_description'));
+    }
+
     /**
      * The table associated with the model.
      *

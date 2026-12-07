@@ -64,7 +64,7 @@
             <select class="form-control @error('evidence_status') is-invalid @enderror" id="evidence_status" name="evidence_status" required>
                 @php $finding = old('evidence_status', \App\Support\DppSubmission::findingToEdit($caseReview->evidence_status, $caseReview->recommendation)); @endphp
                 @foreach (\App\Models\OAG\Crime\CaseReview::FINDINGS as $value => $label)
-                    <option value="{{ $value }}" @selected($finding === $value)>{{ $label }}{{ $value === 'insufficient_evidence' ? ', close the file' : '' }}</option>
+                    <option value="{{ $value }}" @selected($finding === $value)>{{ $label }}</option>
                 @endforeach
             </select>
             @error('evidence_status')
@@ -107,7 +107,7 @@
             <select class="form-control @error('reason_for_closure_id') is-invalid @enderror" id="reason_for_closure_id" name="reason_for_closure_id">
                 <option value="">Select a reason</option>
                 @foreach($reasonsForClosure as $id => $reason)
-                    <option value="{{ $id }}" {{ old('reason_for_closure_id', $caseReview->case->reason_for_closure_id) == $id ? 'selected' : '' }}>{{ $reason }}</option>
+                    <option value="{{ $id }}" @if (\App\Models\OAG\Crime\ReasonsForClosure::isCloseOnly($reason)) data-close-only @endif {{ old('reason_for_closure_id', $caseReview->reason_for_closure_id) == $id ? 'selected' : '' }}>{{ $reason }}</option>
                 @endforeach
             </select>
             @error('reason_for_closure_id')
@@ -251,6 +251,12 @@
             } else {
                 courtInfoContainer.style.display = 'none';
             }
+
+            // A reason that ends the case does not fit "More investigation needed".
+            document.querySelectorAll('#reason_for_closure_id option[data-close-only]').forEach(function (option) {
+                option.hidden = option.disabled = evidenceStatus === 'returned_to_police';
+                if (option.disabled && option.selected) option.parentElement.value = '';
+            });
 
             // Toggle Reason for Closure Fields based on Evidence Status
             if (evidenceStatus === 'insufficient_evidence' || evidenceStatus === 'returned_to_police') {

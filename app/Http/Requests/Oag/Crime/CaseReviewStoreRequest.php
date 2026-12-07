@@ -87,6 +87,10 @@ class CaseReviewStoreRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
+            if (! \App\Models\OAG\Crime\ReasonsForClosure::fitsFinding($this->input('reason_for_closure_id'), $this->input('evidence_status'))) {
+                $validator->errors()->add('reason_for_closure_id', 'That reason ends the case. Choose "Close the file" as your finding, or pick another reason.');
+            }
+
             if ($this->input('evidence_status') !== 'sufficient_evidence') {
                 return;
             }

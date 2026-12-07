@@ -126,7 +126,7 @@ class AgReviewController extends Controller
         // without one must be completed there first.
         if (!$this->reviewRecommendation($caseReview)) {
             return redirect()->route('crime.CaseReview.edit', $caseReview->id)
-                ->with('error', 'Check the finding and recommendation in the Case Review, and save it, before submitting the file to the DPP.');
+                ->with('error', 'Check the finding, recommendation and reason in the Case Review, and save it, before submitting the file to the DPP.');
         }
 
         $previous = $this->agReviewRepository->getLatestForCase($case->id);
@@ -148,7 +148,7 @@ class AgReviewController extends Controller
         // Taken from the lawyer's Case Review (validated there to fit the finding).
         $caseReview = $this->caseReviewRepository->getReviewsByCaseId($case->id)->first();
         $data['recommendation'] = $this->reviewRecommendation($caseReview);
-        abort_unless($data['recommendation'], 403, 'Check the finding and recommendation in the Case Review, and save it, before submitting the file to the DPP.');
+        abort_unless($data['recommendation'], 403, 'Check the finding, recommendation and reason in the Case Review, and save it, before submitting the file to the DPP.');
         $data['status'] = AgReview::STATUS_PENDING_DPP;
         $data['ag_decision'] = 'pending';
         $data['submitted_by'] = auth()->id();
@@ -480,10 +480,14 @@ class AgReviewController extends Controller
         return $review;
     }
 
-    /** The review's recommendation, if it still fits the evidence finding. */
+    /** The review's recommendation, if it and the reason still fit the finding. */
     private function reviewRecommendation($caseReview): ?string
     {
         $allowed = AgReview::RECOMMENDATIONS_BY_EVIDENCE[$caseReview->evidence_status ?? ''] ?? [];
+
+        if (! \App\Models\OAG\Crime\ReasonsForClosure::fitsFinding($caseReview->reason_for_closure_id ?? null, $caseReview->evidence_status ?? null)) {
+            return null;
+        }
 
         return in_array($caseReview->recommendation ?? null, $allowed, true) ? $caseReview->recommendation : null;
     }

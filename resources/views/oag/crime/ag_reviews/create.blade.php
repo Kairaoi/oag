@@ -55,7 +55,8 @@
             <div class="small text-muted mt-1">
                 Case Review: <strong>{{ \App\Models\OAG\Crime\CaseReview::findingLabel($caseReview->evidence_status) }}</strong>,
                 recommending <strong>{{ AgReview::RECOMMENDATIONS[$caseReview->recommendation] ?? $caseReview->recommendation }}</strong>.
-                To change either, <a href="{{ route('crime.CaseReview.edit', $caseReview->id) }}">edit the Case Review</a> first.
+                @if ($caseReview->reasonSummary()) Reason: <strong>{{ $caseReview->reasonSummary() }}</strong>. @endif
+                To change these, <a href="{{ route('crime.CaseReview.edit', $caseReview->id) }}">edit the Case Review</a> first.
             </div>
         </div>
     </div>

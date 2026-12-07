@@ -96,7 +96,7 @@ class AgReview extends Model
         'prosecute' => 'Prosecute - OAG files the charge in court',
         'magistrates_police' => "Triable in the Magistrate's Court - return to Police to prosecute",
         'further_investigation' => 'Return to Police for further investigation',
-        'closure' => 'Insufficient evidence - close the file and return it to Police',
+        'closure' => 'Close the file and return it to Police',
     ];
 
     /**

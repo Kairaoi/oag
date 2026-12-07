@@ -32,7 +32,7 @@ class PoliceReturn extends Model
 
     public const REASONS = [
         'further_investigation' => 'Further investigation',
-        'closure' => 'Closed - insufficient evidence',
+        'closure' => 'File closed',
         'magistrates_police' => "Police to prosecute in the Magistrate's Court",
         // Procedure 15(1): a won case's file goes back to the Police.
         'judgment_won' => 'Case won - file returned after judgment',

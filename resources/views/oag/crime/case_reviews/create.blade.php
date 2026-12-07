@@ -7,7 +7,7 @@
     $countRows = old('offences') ?: [[]];
     $findings = [
         'sufficient_evidence' => ['Sufficient evidence', 'There is enough evidence to charge.', 'fa-check-circle text-success'],
-        'insufficient_evidence' => ['Insufficient evidence, close the file', 'Not enough to charge, and more investigation would not help. The case ends.', 'fa-times-circle text-danger'],
+        'insufficient_evidence' => ['Close the file', 'Not enough evidence, settled out of court, or another reason not to go on. The case ends.', 'fa-times-circle text-danger'],
         'returned_to_police' => ['More investigation needed', 'The file goes back to the Police to investigate further.', 'fa-undo text-warning'],
         'pending_review' => ['Still reviewing', 'Save your notes and draft charges; nothing goes to the DPP yet.', 'fa-hourglass-half text-muted'],
     ];
@@ -119,7 +119,7 @@
                             <select class="form-select @error('reason_for_closure_id') is-invalid @enderror" id="reason_for_closure_id" name="reason_for_closure_id">
                                 <option value="">Choose a reason…</option>
                                 @foreach ($reasonsForClosure as $id => $reason)
-                                    <option value="{{ $id }}" @selected(old('reason_for_closure_id') == $id)>{{ $reason }}</option>
+                                    <option value="{{ $id }}" @if (\App\Models\OAG\Crime\ReasonsForClosure::isCloseOnly($reason)) data-close-only @endif @selected(old('reason_for_closure_id') == $id)>{{ $reason }}</option>
                                 @endforeach
                             </select>
                             @error('reason_for_closure_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -208,6 +208,11 @@
             });
             list.querySelectorAll('input, select, textarea').forEach((el) => { el.disabled = !['sufficient_evidence', 'pending_review'].includes(f); });
             document.getElementById('counts-title').textContent = f === 'pending_review' ? 'Draft charges (optional)' : 'Counts to charge';
+            // A reason that ends the case does not fit "More investigation needed".
+            document.querySelectorAll('#reason_for_closure_id option[data-close-only]').forEach(function (option) {
+                option.hidden = option.disabled = f === 'returned_to_police';
+                if (option.disabled && option.selected) option.parentElement.value = '';
+            });
             const returning = f === 'returned_to_police';
             reasonLabel.textContent = returning ? 'Reason for returning it' : 'Reason for closure';
             reasonTitle.textContent = returning ? 'Why it goes back to the Police' : 'Why it should not go to court';
