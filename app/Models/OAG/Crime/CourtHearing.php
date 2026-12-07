@@ -32,6 +32,48 @@ class CourtHearing extends Model
         'updated_by',
     ];
 
+    // Plain Y-m-d in JSON too, so the list never shifts a date across timezones.
+    protected $casts = [
+        'hearing_date' => 'date:Y-m-d',
+        'verdict_date' => 'date:Y-m-d',
+        'is_completed' => 'boolean',
+        'has_verdict' => 'boolean',
+    ];
+
+    public const TYPE_PTC = 'PTC';
+
+    /** Stored hearing_type => label shown to users. */
+    public const TYPES = [
+        'Mention' => 'Mention',
+        'Plea' => 'Plea',
+        'Bail' => 'Bail hearing',
+        self::TYPE_PTC => 'Pre-Trial Conference (PTC)',
+        'Trial' => 'Trial',
+        'Judgment' => 'Judgment',
+        'Sentencing' => 'Sentencing',
+        'Other' => 'Other',
+    ];
+
+    /** Only the DPP and the case's assigned lawyer may add or change its hearings. */
+    public static function canBeManagedBy(User $user, $lawyerId): bool
+    {
+        return $user->hasRole('cm.admin')
+            || ($user->hasRole('cm.user') && $lawyerId !== null && (int) $lawyerId === (int) $user->id);
+    }
+
+    public function typeLabel(): string
+    {
+        // Hearings typed in before the dropdown existed keep their own wording.
+        return self::TYPES[$this->hearing_type] ?? (string) $this->hearing_type;
+    }
+
+    /** Hearings still to come: today or later, and not marked completed. */
+    public function scopeUpcoming($query)
+    {
+        return $query->whereDate('court_hearings.hearing_date', '>=', today())
+            ->where('court_hearings.is_completed', false);
+    }
+
     public static $rules = [
         'case_id' => 'required|exists:cases,id',
         'hearing_date' => 'required|date',

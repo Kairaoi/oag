@@ -208,7 +208,7 @@ class CriminalCaseController extends Controller
 
         $this->assertCaseIsActionable($criminalCase);
 
-        $criminalCase->load(['island', 'lawyer', 'allocatedBy', 'acceptedBy', 'accused.island', 'victims.island', 'offences.offenceCategory', 'createdBy']);
+        $criminalCase->load(['island', 'lawyer', 'allocatedBy', 'acceptedBy', 'accused.island', 'victims.island', 'offences.offenceCategory', 'createdBy', 'courtHearings']);
 
         // The same derived status/stage the case list and Crime Board show.
         $row = $this->criminalCaseRepository->getForDataTable((string) $criminalCase->case_file_number)->firstWhere('id', $criminalCase->id);

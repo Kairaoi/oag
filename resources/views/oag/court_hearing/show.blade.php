@@ -1,39 +1,51 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container mt-5">
-    <!-- Breadcrumbs -->
+<div class="container">
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('crime.island.index') }}">Islands</a></li>
-            <li class="breadcrumb-item active" aria-current="page">Island Details</li>
+            <li class="breadcrumb-item"><a href="{{ route('crime.court-hearings.index') }}">Court Hearings</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Details</li>
         </ol>
     </nav>
-    
-    <!-- Heading -->
-    <h1 class="text-center mb-4" style="font-family: 'Courier New', Courier, monospace; color: #333; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);">Island Details</h1>
 
-    <!-- Island Details Card -->
-    <div class="card shadow-lg rounded" style="border: 2px solid #007bff; border-radius: 20px;">
-        <div class="card-header text-white" style="background: linear-gradient(90deg, #007bff, #00c6ff);">
-            <h5>Island Name: <strong>{{ $island->island_name }}</strong></h5>
+    <div class="card mb-4">
+        <div class="card-header bg-white">
+            <h1 class="h4 mb-0">{{ $hearing->typeLabel() }} &middot; {{ $hearing->hearing_date->format('j M Y') }}</h1>
         </div>
         <div class="card-body">
-            <p><strong>Created By:</strong> {{ $island->creator->name ?? 'N/A' }}</p>
-            <p><strong>Updated By:</strong> {{ $island->updater->name ?? 'N/A' }}</p>
-            <p><strong>Created At:</strong> {{ $island->created_at ? $island->created_at->format('Y-m-d') : 'N/A' }}</p>
-            <p><strong>Updated At:</strong> {{ $island->updated_at ? $island->updated_at->format('Y-m-d') : 'N/A' }}</p>
-        </div>
-        <div class="card-footer text-center">
-            <a href="{{ route('crime.island.index') }}" class="btn btn-secondary btn-lg" style="border-radius: 30px;">Back to List</a>
-            <a href="{{ route('crime.island.edit', $island->id) }}" class="btn btn-warning btn-lg" style="border-radius: 30px;">Edit</a>
-            <form action="{{ route('crime.island.destroy', $island->id) }}" method="POST" style="display:inline;">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="btn btn-danger btn-lg" style="border-radius: 30px;" onclick="return confirm('Are you sure you want to delete this island?')">Delete</button>
-            </form>
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Case</dt>
+                <dd class="col-sm-9">
+                    @if ($hearing->case)
+                        <a href="{{ route('crime.criminalCase.show', $hearing->case_id) }}">{{ $hearing->case->case_name }}</a>
+                        ({{ $hearing->case->case_file_number ?: 'no file number' }})
+                    @else
+                        Case deleted
+                    @endif
+                </dd>
+                <dt class="col-sm-3">Completed</dt>
+                <dd class="col-sm-9">{{ $hearing->is_completed ? 'Yes' : 'No' }}</dd>
+                <dt class="col-sm-3">Notes</dt>
+                <dd class="col-sm-9" style="white-space: pre-line">{{ $hearing->hearing_notes ?: '—' }}</dd>
+                @if ($hearing->has_verdict || $hearing->verdict)
+                    <dt class="col-sm-3">Verdict</dt>
+                    <dd class="col-sm-9">{{ $hearing->verdict ? ucfirst(str_replace('_', ' ', $hearing->verdict)) : '—' }}{{ $hearing->verdict_date ? ', ' . $hearing->verdict_date->format('j M Y') : '' }}</dd>
+                    <dt class="col-sm-3">Verdict details</dt>
+                    <dd class="col-sm-9" style="white-space: pre-line">{{ $hearing->verdict_details ?: '—' }}</dd>
+                    <dt class="col-sm-3">Sentencing details</dt>
+                    <dd class="col-sm-9" style="white-space: pre-line">{{ $hearing->sentencing_details ?: '—' }}</dd>
+                @endif
+                <dt class="col-sm-3">Recorded by</dt>
+                <dd class="col-sm-9 mb-0">{{ $hearing->createdBy->name ?? '—' }}</dd>
+            </dl>
         </div>
     </div>
+
+    @if (\App\Models\OAG\Crime\CourtHearing::canBeManagedBy(auth()->user(), $hearing->case?->lawyer_id))
+        <a href="{{ route('crime.court-hearings.edit', $hearing->id) }}" class="btn btn-primary">Edit</a>
+    @endif
+    <a href="{{ route('crime.court-hearings.index') }}" class="btn btn-outline-secondary">Back to List</a>
 </div>
 @endsection

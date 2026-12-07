@@ -61,10 +61,11 @@ class CourtHearingRepository extends CustomBaseRepository
      * @param string $order_by
      * @param string $sort
      * @param bool $trashed
+     * @param string $filter '', 'upcoming', 'ptc' or 'upcoming_ptc'
      *
      * @return Collection
      */
-    public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $trashed = false): Collection
+    public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $trashed = false, $filter = ''): Collection
 {
     $dataTableQuery = $this->getModelInstance()
         ->newQuery()
@@ -73,7 +74,9 @@ class CourtHearingRepository extends CustomBaseRepository
         ->leftJoin('users as updated_by_user', 'court_hearings.updated_by', '=', 'updated_by_user.id')
         ->select(
             'court_hearings.*',
-            'cases.case_file_number',  // ✅ Correct field
+            'cases.case_file_number',
+            'cases.case_name',
+            'cases.lawyer_id as case_lawyer_id',
             'created_by_user.name as created_by_name',
             'updated_by_user.name as updated_by_name'
         )
@@ -87,11 +90,20 @@ class CourtHearingRepository extends CustomBaseRepository
         $dataTableQuery->whereNull('court_hearings.deleted_at'); // Important!
     }
 
+    if (in_array($filter, ['upcoming', 'upcoming_ptc'], true)) {
+        $dataTableQuery->upcoming();
+    }
+    if (in_array($filter, ['ptc', 'upcoming_ptc'], true)) {
+        $dataTableQuery->where('court_hearings.hearing_type', CourtHearing::TYPE_PTC);
+    }
+
     // Handle search
     if (!empty($search)) {
         $search = '%' . strtolower($search) . '%';
         $dataTableQuery->where(function ($query) use ($search) {
-            $query->whereRaw('LOWER(cases.case_number) LIKE ?', [$search])
+            $query->whereRaw('LOWER(cases.case_file_number) LIKE ?', [$search])
+                  ->orWhereRaw('LOWER(cases.case_name) LIKE ?', [$search])
+                  ->orWhereRaw('court_hearings.hearing_date LIKE ?', [$search])
                   ->orWhereRaw('LOWER(court_hearings.hearing_type) LIKE ?', [$search])
                   ->orWhereRaw('LOWER(court_hearings.verdict) LIKE ?', [$search])
                   ->orWhereRaw('LOWER(created_by_user.name) LIKE ?', [$search])

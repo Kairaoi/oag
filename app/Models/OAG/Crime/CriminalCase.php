@@ -160,6 +160,11 @@ class CriminalCase extends Model
     }
 
     // Relation with the Incident model
+    public function courtHearings()
+    {
+        return $this->hasMany(CourtHearing::class, 'case_id')->orderBy('hearing_date');
+    }
+
     public function incidents()
     {
         return $this->hasMany(Incident::class, 'case_id');

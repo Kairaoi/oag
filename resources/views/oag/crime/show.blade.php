@@ -192,6 +192,33 @@
                     @endforelse
                 </div>
             </div>
+
+            <div class="card mb-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Court hearings &amp; PTC dates ({{ $case->courtHearings->count() }})</span>
+                    @if (\App\Models\OAG\Crime\CourtHearing::canBeManagedBy($user, $case->lawyer_id))
+                        <a href="{{ route('crime.court-hearings.create', ['case_id' => $case->id]) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-plus me-1"></i> Add hearing</a>
+                    @endif
+                </div>
+                <div class="card-body py-1">
+                    @forelse ($case->courtHearings as $hearing)
+                        <div class="person-row">
+                            <span>
+                                <span class="fw-semibold">{{ $date($hearing->hearing_date) }}</span>
+                                <span class="badge {{ $hearing->hearing_type === \App\Models\OAG\Crime\CourtHearing::TYPE_PTC ? 'bg-primary' : 'bg-light text-dark border' }} ms-2">{{ $hearing->typeLabel() }}</span>
+                            </span>
+                            <span class="text-muted small text-end">
+                                {{ $hearing->is_completed ? 'Completed' : ($hearing->hearing_date->lt(today()) ? 'Date passed, not marked completed' : 'Upcoming') }}
+                                @if ($canSeeRecords)
+                                    &middot; <a href="{{ route('crime.court-hearings.show', $hearing->id) }}">View</a>
+                                @endif
+                            </span>
+                        </div>
+                    @empty
+                        <p class="text-muted my-2">No court hearings recorded.</p>
+                    @endforelse
+                </div>
+            </div>
         </div>
 
         <!-- Side panel -->
