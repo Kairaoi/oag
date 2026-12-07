@@ -9,6 +9,10 @@
     <h2 class="text-center mb-2">Files Returned to Police</h2>
     <p class="text-center text-muted mb-4">The Registry's record of every criminal case file returned to the Police after AG approval.</p>
 
+    @if (session('success'))
+        <div class="alert alert-success" role="status">{{ session('success') }}</div>
+    @endif
+
     <div class="table-responsive shadow-lg rounded-3">
         <table class="table table-striped table-hover" id="police-return-table">
             <thead class="thead-dark">

@@ -68,7 +68,10 @@ class PoliceReturnController extends Controller
         abort_if(!$case, 404);
         $source = $this->assertReadyForReturn($case);
 
-        return view('oag.crime.police_returns.create', ['case' => $case] + $source);
+        $case->load(['accused', 'lawyer', 'island']);
+        $caseReview = CaseReview::where('case_id', $case->id)->first();
+
+        return view('oag.crime.police_returns.create', compact('case', 'caseReview') + $source);
     }
 
     public function store(Request $request)

@@ -253,7 +253,7 @@ class ProsecutionProcedureTest extends TestCase
         // Not a case to dispatch to court; the Registry returns it to the Police.
         $this->actingAs($this->registrar)->get(route('crime.RegistryDispatch.create', $case->id))->assertForbidden();
         $this->actingAs($this->lawyer)->get(route('crime.PoliceReturn.create', $case->id))->assertForbidden();
-        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertOk();
+        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertOk()->assertSee('Record return and close file');
         $this->actingAs($this->registrar)->post(route('crime.police-returns.store'), [
             'case_id' => $case->id,
             'date_returned' => now()->toDateString(),
@@ -490,8 +490,10 @@ class ProsecutionProcedureTest extends TestCase
         DB::table('cases')->where('id', $case->id)->update(['accepted_at' => now()]);
         $reviewId = DB::table('case_reviews')->where('case_id', $case->id)->value('id');
         $approve($case, 'further_investigation');
-        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertOk()->assertSee('The case stays open');
+        $this->actingAs($this->registrar)->get(route('crime.PoliceReturn.create', $case->id))->assertOk()->assertSee('The case stays open')
+            ->assertSee('Brief for the DPP and AG.')->assertDontSee('Record return and close file');
         $return($case);
+        $this->get(route('crime.police-returns.index'))->assertSee('Return to the Police recorded.');
 
         // Open, waiting, and nobody moves it on meanwhile.
         $this->assertSame('accepted', $case->fresh()->status);
