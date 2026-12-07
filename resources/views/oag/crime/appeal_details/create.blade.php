@@ -125,8 +125,8 @@
                 </div>
                 <div class="col-md-6">
                     <label for="filing_date_value" class="form-label" id="filing_date_label">Date filed</label>
-                    <input type="date" name="filing_date_value" id="filing_date_value" required max="{{ now()->format('Y-m-d') }}"
-                           class="form-control @error('filing_date_value') is-invalid @enderror" value="{{ old('filing_date_value', now()->format('Y-m-d')) }}">
+                    <input type="date" name="filing_date_value" id="filing_date_value" required max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}"
+                           class="form-control @error('filing_date_value') is-invalid @enderror" value="{{ old('filing_date_value', now('Pacific/Tarawa')->format('Y-m-d')) }}">
                     <div class="ap-hint" id="filing_date_hint">The date the OAG filed the appeal.</div>
                     @error('filing_date_value')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>

@@ -69,7 +69,7 @@
             <label for="received_at">Received At (from the driver)</label>
             <input type="datetime-local" name="received_at" id="received_at"
                    class="form-control @error('received_at') is-invalid @enderror"
-                   value="{{ old('received_at', now()->format('Y-m-d\TH:i')) }}" required>
+                   value="{{ old('received_at', now('Pacific/Tarawa')->format('Y-m-d\TH:i')) }}" required>
             @error('received_at')
                 <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
             @enderror

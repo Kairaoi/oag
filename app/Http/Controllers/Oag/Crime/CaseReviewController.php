@@ -377,7 +377,7 @@ class CaseReviewController extends Controller
                 'from_lawyer_id' => $case->lawyer_id,
                 'to_lawyer_id' => $validated['new_lawyer_id'],
                 'reallocation_reason' => $validated['reallocation_reason'],
-                'reallocation_date' => now()->format('Y-m-d'),
+                'reallocation_date' => now('Pacific/Tarawa')->format('Y-m-d'),
                 'created_by' => auth()->id(),
                 'updated_by' => auth()->id(),
             ]);

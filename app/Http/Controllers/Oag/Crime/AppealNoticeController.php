@@ -76,7 +76,7 @@ class AppealNoticeController extends Controller
         $validated = $request->validate([
             'case_id' => 'required|exists:cases,id',
             'court_case_id' => 'required|in:' . $courtCases->pluck('id')->implode(','),
-            'received_date' => 'required|date|before_or_equal:today',
+            'received_date' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
             'notes' => 'nullable|string|max:5000',
         ]);
 
@@ -173,7 +173,7 @@ class AppealNoticeController extends Controller
                     'from_lawyer_id' => $case->lawyer_id,
                     'to_lawyer_id' => $lawyerId,
                     'reallocation_reason' => 'Appeal by the accused allocated to this lawyer.',
-                    'reallocation_date' => now()->toDateString(),
+                    'reallocation_date' => now('Pacific/Tarawa')->toDateString(),
                     'created_by' => auth()->id(),
                     'updated_by' => auth()->id(),
                 ]);

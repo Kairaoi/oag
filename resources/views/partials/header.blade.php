@@ -9,7 +9,7 @@
         </a>
         <div class="header-breadcrumb d-none d-md-block text-end">
             <div>Office of the Attorney General &middot; South Tarawa</div>
-            <div class="small">{{ now()->format('l, j F Y') }}</div>
+            <div class="small">{{ now('Pacific/Tarawa')->format('l, j F Y') }}</div>
         </div>
     </div>
 </header>

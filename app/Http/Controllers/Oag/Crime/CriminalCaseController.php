@@ -642,6 +642,7 @@ public function showCaseTimeline($id)
         'Case Allocated' => 2,
         'Case Accepted' => 3,
         'Case Rejected' => 3,
+        'Review Started' => 4,
         'Case Reviewed' => 4,
         'Closed — Insufficient Evidence' => 4,
         'Submitted to DPP' => 5,
@@ -667,6 +668,10 @@ public function showCaseTimeline($id)
         'OAG Appeal Outcome' => 10,
         'Case Closed' => 13,
     ];
+
+    // Dates people type are Tarawa dates; moments the system stamps are stored
+    // in UTC, so bring those to Tarawa before comparing or showing them.
+    $stamped = fn ($moment) => $moment ? \Carbon\Carbon::parse($moment)->timezone('Pacific/Tarawa') : null;
 
     $events = [];
 
@@ -694,9 +699,9 @@ public function showCaseTimeline($id)
         // updated_at only for cases accepted/rejected before those columns
         // existed, since that's the closest approximation available for them.
         $events[] = [
-            'date' => $case->status === 'accepted'
+            'date' => $stamped($case->status === 'accepted'
                 ? ($case->accepted_at ?? $case->updated_at)
-                : ($case->rejected_at ?? $case->updated_at),
+                : ($case->rejected_at ?? $case->updated_at)),
             'stage' => $case->status === 'accepted' ? 'Case Accepted' : 'Case Rejected',
             'icon' => $case->status === 'accepted' ? 'fa-check-circle' : 'fa-times-circle',
             'color' => $case->status === 'accepted' ? 'success' : 'danger',
@@ -716,15 +721,17 @@ public function showCaseTimeline($id)
     foreach ($this->caseReviewRepository->getReviewsByCaseId($id) as $review) {
         // A review is only a recommendation until the DPP and AG approve it.
         // Older reviews that did close the file carry date_file_closed.
-        $reviewStage = $review->evidence_status === 'insufficient_evidence' && $review->date_file_closed
-            ? 'Closed — Insufficient Evidence'
-            : 'Case Reviewed';
+        $reviewStage = match (true) {
+            $review->evidence_status === 'pending_review' => 'Review Started',
+            $review->evidence_status === 'insufficient_evidence' && $review->date_file_closed => 'Closed — Insufficient Evidence',
+            default => 'Case Reviewed',
+        };
 
         $events[] = [
             'date' => $review->review_date,
             'stage' => $reviewStage,
-            'icon' => $reviewStage === 'Case Reviewed' ? 'fa-clipboard-check' : 'fa-undo',
-            'color' => $reviewStage === 'Case Reviewed' ? 'success' : 'danger',
+            'icon' => $reviewStage === 'Closed — Insufficient Evidence' ? 'fa-undo' : 'fa-clipboard-check',
+            'color' => ['Review Started' => 'info', 'Case Reviewed' => 'success'][$reviewStage] ?? 'danger',
             'summary' => 'Finding: ' . \App\Models\OAG\Crime\CaseReview::findingLabel($review->evidence_status)
                 . ($review->created_by_name ? ' — reviewed by ' . $review->created_by_name : ''),
         ];
@@ -751,7 +758,7 @@ public function showCaseTimeline($id)
         if ($agReview->dpp_decided_at) {
             $forwarded = $agReview->forwarded_to_ag_at !== null;
             $events[] = [
-                'date' => $agReview->forwarded_to_ag_at ?? $agReview->dpp_decided_at->timezone('Pacific/Tarawa'),
+                'date' => $agReview->forwarded_to_ag_at ?? $stamped($agReview->dpp_decided_at),
                 'stage' => $forwarded ? 'DPP forwarded to AG' : 'Returned by DPP',
                 'icon' => $forwarded ? 'fa-share' : 'fa-undo',
                 'color' => $forwarded ? 'info' : 'warning',
@@ -801,7 +808,7 @@ public function showCaseTimeline($id)
     foreach ($this->registryDispatchRepository->getByCaseId($id) as $dispatch) {
         if ($dispatch->copy_returned_at) {
             $events[] = [
-                'date' => $dispatch->copy_returned_at,
+                'date' => $stamped($dispatch->copy_returned_at),
                 'stage' => 'Signed Copy Received',
                 'icon' => 'fa-reply',
                 'color' => 'primary',
@@ -824,7 +831,7 @@ public function showCaseTimeline($id)
     // Procedure 16: the AG advises an OAG appeal on a lost case, and its outcome.
     foreach (\App\Models\OAG\Crime\AppealAssessment::where('case_id', $id)->whereNotNull('ag_decided_at')->orderBy('ag_decided_at')->get() as $assessment) {
         $events[] = [
-            'date' => $assessment->ag_decided_at,
+            'date' => $stamped($assessment->ag_decided_at),
             'stage' => 'Appeal Advised by AG',
             'icon' => 'fa-balance-scale',
             'color' => 'warning',
@@ -873,7 +880,7 @@ public function showCaseTimeline($id)
         ];
         if ($notice->allocated_at) {
             $events[] = [
-                'date' => $notice->allocated_at,
+                'date' => $stamped($notice->allocated_at),
                 'stage' => 'Appeal Allocated',
                 'icon' => 'fa-user-check',
                 'color' => 'warning',
@@ -986,7 +993,8 @@ public function showCaseTimeline($id)
     // (e.g. a judgment dated years before the charge was filed): flag it.
     $latestSoFar = null;
     foreach ($events as &$event) {
-        $d = $event['date'] ? \Carbon\Carbon::parse($event['date'])->startOfDay() : null;
+        // Compare calendar dates only, whatever time zone each one carries.
+        $d = $event['date'] ? \Carbon\Carbon::parse(\Carbon\Carbon::parse($event['date'])->toDateString()) : null;
         $event['date_out_of_order'] = $d && $latestSoFar && $d->lt($latestSoFar);
         if ($d && (!$latestSoFar || $d->gt($latestSoFar))) {
             $latestSoFar = $d;

@@ -37,7 +37,7 @@
         </div>
         <div class="col-md-4">
             <label class="form-label" for="accused_{{ $i }}_date_of_birth">Date of birth</label>
-            <input type="date" id="accused_{{ $i }}_date_of_birth" name="accused[{{ $i }}][date_of_birth]" required max="{{ now()->format('Y-m-d') }}"
+            <input type="date" id="accused_{{ $i }}_date_of_birth" name="accused[{{ $i }}][date_of_birth]" required max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}"
                    class="form-control dob {{ $err('date_of_birth') ? 'is-invalid' : '' }}" value="{{ $val('date_of_birth') }}">
             <div class="ac-hint age-hint"></div>
             @if ($err('date_of_birth'))<div class="invalid-feedback">{{ $err('date_of_birth') }}</div>@endif

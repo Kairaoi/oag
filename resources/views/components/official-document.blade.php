@@ -43,7 +43,7 @@
             </tr>
             <tr>
                 <td class="doc-refs-label">Date Issued</td>
-                <td>{{ $dateIssued ?? now()->format('d F Y') }}</td>
+                <td>{{ $dateIssued ?? now('Pacific/Tarawa')->format('d F Y') }}</td>
                 <td class="doc-refs-label">Classification</td>
                 <td>{{ $classification }}</td>
             </tr>

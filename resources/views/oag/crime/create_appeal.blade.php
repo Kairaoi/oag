@@ -76,7 +76,7 @@
 
         <div class="form-group">
             <label for="date_file_received">Date Appeal Received</label>
-            <input type="date" class="form-control @error('date_file_received') is-invalid @enderror" id="date_file_received" name="date_file_received" value="{{ old('date_file_received') ?? date('Y-m-d') }}" max="{{ date('Y-m-d') }}" required>
+            <input type="date" class="form-control @error('date_file_received') is-invalid @enderror" id="date_file_received" name="date_file_received" value="{{ old('date_file_received') ?? now('Pacific/Tarawa')->format('Y-m-d') }}" max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}" required>
             <small class="form-text text-muted">Cannot be a future date</small>
             @error('date_file_received')
                 <span class="invalid-feedback" role="alert">

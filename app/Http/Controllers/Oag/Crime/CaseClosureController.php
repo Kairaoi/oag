@@ -35,7 +35,7 @@ class CaseClosureController extends Controller
         $case = CriminalCase::findOrFail($id);
 
         $data = $request->validate([
-            'closed_at' => 'required|date|before_or_equal:today',
+            'closed_at' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
             'closure_notes' => 'required|string|max:5000',
         ], [
             'closure_notes.required' => 'Please record why the case is being closed.',

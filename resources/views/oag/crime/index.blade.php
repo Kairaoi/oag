@@ -381,7 +381,7 @@ $(document).ready(function () {
                             wf += `<li>
                                 <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.caseReview.replace(':id', row.id)}">
                                     <span><i class="fas fa-clipboard-check text-success"></i> Case Review</span>
-                                    ${row.reviewed_count > 0 ? '<span class="badge bg-success">✓</span>' : ''}
+                                    ${row.reviewed_count > 0 && row.evidence_status !== 'pending_review' ? '<span class="badge bg-success">✓</span>' : ''}
                                 </a>
                             </li>`;
                         }

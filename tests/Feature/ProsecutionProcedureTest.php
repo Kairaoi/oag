@@ -300,6 +300,34 @@ class ProsecutionProcedureTest extends TestCase
             ->assertSee('<option value="returned_to_police" selected>More investigation needed</option>', false);
     }
 
+    public function test_still_reviewing_is_not_shown_as_reviewed(): void
+    {
+        $case = $this->reviewedCase('pending_review', 'prosecute');
+        $this->assertSame('Under Review', $this->label($case, $this->lawyer));
+        $this->actingAs($this->lawyer)->get(route('crime.boards.index'))->assertOk()
+            ->assertSee('Accepted cases awaiting your case review')->assertDontSee('Reviewed files to submit to the DPP');
+    }
+
+    /** At 9:31 in the morning in Tarawa it is still yesterday in UTC. */
+    public function test_mornings_accept_todays_tarawa_date(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-06 21:31', 'UTC'));
+        $this->actingAs($this->registrar)->get(route('crime.criminalCase.create'))->assertOk()->assertSee('max="2026-12-07"', false);
+        $register = fn (string $date) => $this->post(route('crime.criminalCase.store'), ['date_file_received' => $date]);
+        $register('2026-12-07')->assertSessionDoesntHaveErrors('date_file_received');
+        $register('2026-12-08')->assertSessionHasErrors('date_file_received');
+
+        // Steps done the same morning are not flagged as out of order.
+        $case = $this->reviewedCase('insufficient_evidence');
+        $case->update(['date_file_received' => '2026-12-07', 'date_of_allocation' => '2026-12-07']);
+        DB::table('cases')->where('id', $case->id)->update(['accepted_at' => now()]);
+        DB::table('case_reviews')->where('case_id', $case->id)->update(['review_date' => '2026-12-07 09:31']);
+        $this->submit($case, 'closure', ['submitted_at' => '2026-12-07'])->assertRedirect();
+        $this->actingAs($this->dpp)->post(route('crime.ag-reviews.dpp-decision', $this->latest($case)->id), ['action' => 'return', 'dpp_comments' => 'Revise.'])
+            ->assertSessionHasNoErrors();
+        $this->get(route('crime.caseTimeline', $case->id))->assertOk()->assertSee('Returned by DPP')->assertDontSee('Check date');
+    }
+
     public function test_review_form_uses_tarawa_time(): void
     {
         $case = $this->reviewedCase('insufficient_evidence');

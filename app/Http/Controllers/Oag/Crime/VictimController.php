@@ -154,7 +154,7 @@ public function store(Request $request)
         'contact' => 'nullable|string|max:255',
         'phone' => 'nullable|string|max:20',
         'gender' => 'required|in:Male,Female,Other',
-        'date_of_birth' => 'required|date|before_or_equal:today',
+        'date_of_birth' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
         'island_id' => 'required|exists:islands,id',
     ];
 

@@ -319,8 +319,9 @@ private function determineCaseStatus($row): string
     if ($row->status === 'accepted') {
         // Mirrors the "Case Review" checkmark in the workflow dropdown: once a
         // review has been submitted, the case has moved past plain "accepted"
-        // even though no court case exists yet.
-        return $row->reviewed_count > 0 ? 'Reviewed' : 'Under Review';
+        // even though no court case exists yet. A review saved as "Still
+        // reviewing" is not finished.
+        return $row->reviewed_count > 0 && $row->evidence_status !== 'pending_review' ? 'Reviewed' : 'Under Review';
     }
 
     if (in_array($row->status, ['allocated', 'reallocated'], true)) {

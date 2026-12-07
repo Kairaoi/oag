@@ -7,11 +7,11 @@
     </nav>
 
     @php
-        $docRef = 'CP/' . str_pad($case->id, 4, '0', STR_PAD_LEFT) . '/' . ($case->created_at?->format('Y') ?? now()->format('Y'));
+        $docRef = 'CP/' . str_pad($case->id, 4, '0', STR_PAD_LEFT) . '/' . ($case->created_at?->format('Y') ?? now('Pacific/Tarawa')->format('Y'));
         $dated = collect($events)->pluck('date')->filter()->map(fn ($d) => \Carbon\Carbon::parse($d));
         $first = $case->date_file_received ? \Carbon\Carbon::parse($case->date_file_received) : $dated->min();
         $latest = collect($events)->last();
-        $daysOpen = $first ? (int) $first->diffInDays(now()) : null;
+        $daysOpen = $first ? (int) $first->diffInDays(\Carbon\Carbon::parse(now('Pacific/Tarawa')->toDateString())) : null;
         $issuerPosition = match (true) {
             auth()->user()->hasRole('ag') => 'Attorney General',
             auth()->user()->hasRole('dpp') => 'Director of Public Prosecutions',
@@ -145,7 +145,7 @@
         :secondary-value="$case->case_file_number"
         :issuer-name="auth()->user()->name"
         :issuer-position="$issuerPosition"
-        :issued-on="now()->format('d F Y')"
+        :issued-on="now('Pacific/Tarawa')->format('d F Y')"
     >
         <!-- 1. Particulars of the Case -->
         <div class="doc-section">

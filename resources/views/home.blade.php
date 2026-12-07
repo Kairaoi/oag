@@ -82,7 +82,7 @@
                 </div>
             @endif
         </div>
-        <div class="text-muted small"><i class="far fa-calendar-alt me-1"></i>{{ now()->format('l, j F Y') }}</div>
+        <div class="text-muted small"><i class="far fa-calendar-alt me-1"></i>{{ now('Pacific/Tarawa')->format('l, j F Y') }}</div>
     </div>
 
     @if ($inCrime)

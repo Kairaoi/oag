@@ -4,7 +4,7 @@
     use App\Models\OAG\Crime\AgReview;
     $user = auth()->user();
     $fmt = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : null;
-    $daysSince = fn ($d) => $d ? (int) \Carbon\Carbon::parse($d)->startOfDay()->diffInDays(now()->startOfDay()) : null;
+    $daysSince = fn ($d) => $d ? (int) \Carbon\Carbon::parse($d)->startOfDay()->diffInDays(\Carbon\Carbon::parse(now('Pacific/Tarawa')->toDateString())) : null;
     $stageBadges = [
         AgReview::STATUS_PENDING_DPP => 'bg-info text-dark',
         AgReview::STATUS_PENDING_AG => 'bg-warning text-dark',

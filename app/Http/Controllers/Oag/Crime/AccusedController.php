@@ -107,7 +107,7 @@ public function store(Request $request)
         'first_name'    => 'required|string|max:255',
         'last_name'     => 'required|string|max:255',
         'gender'        => 'required|in:Male,Female,Other',
-        'date_of_birth' => 'required|date|before_or_equal:today',
+        'date_of_birth' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
         'address'       => 'nullable|string',
         'contact'       => 'nullable|string|max:255',
         'phone'         => 'nullable|string|max:20',

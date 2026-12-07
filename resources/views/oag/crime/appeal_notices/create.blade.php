@@ -80,8 +80,8 @@
             <div class="row g-3">
                 <div class="col-md-5">
                     <label for="received_date" class="form-label">Date the appeal was received</label>
-                    <input type="date" name="received_date" id="received_date" required max="{{ now()->format('Y-m-d') }}"
-                           class="form-control @error('received_date') is-invalid @enderror" value="{{ old('received_date', now()->format('Y-m-d')) }}">
+                    <input type="date" name="received_date" id="received_date" required max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}"
+                           class="form-control @error('received_date') is-invalid @enderror" value="{{ old('received_date', now('Pacific/Tarawa')->format('Y-m-d')) }}">
                     @error('received_date')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror

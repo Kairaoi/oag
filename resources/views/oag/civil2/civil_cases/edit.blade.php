@@ -154,7 +154,7 @@
 
         <div class="mb-4">
             <label for="status_date">Status Date</label>
-            <input type="date" class="form-control @error('status_date') is-invalid @enderror" id="status_date" name="status_date" value="{{ old('status_date', now()->format('Y-m-d')) }}" required>
+            <input type="date" class="form-control @error('status_date') is-invalid @enderror" id="status_date" name="status_date" value="{{ old('status_date', now('Pacific/Tarawa')->format('Y-m-d')) }}" required>
             @error('status_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
 

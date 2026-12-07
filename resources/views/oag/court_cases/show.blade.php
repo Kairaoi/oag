@@ -139,7 +139,7 @@
                             <label for="judgment_copies_distributed_at" class="form-label">Date copies given</label>
                             <input type="date" name="judgment_copies_distributed_at" id="judgment_copies_distributed_at" required
                                    class="form-control @error('judgment_copies_distributed_at') is-invalid @enderror"
-                                   value="{{ old('judgment_copies_distributed_at', now()->format('Y-m-d')) }}" max="{{ now()->format('Y-m-d') }}">
+                                   value="{{ old('judgment_copies_distributed_at', now('Pacific/Tarawa')->format('Y-m-d')) }}" max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}">
                             @error('judgment_copies_distributed_at')
                                 <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
                             @enderror

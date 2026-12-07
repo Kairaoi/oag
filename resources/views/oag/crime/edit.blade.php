@@ -60,7 +60,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="date_file_received" class="form-label">Date received</label>
-                            <input type="date" id="date_file_received" name="date_file_received" required max="{{ now()->format('Y-m-d') }}"
+                            <input type="date" id="date_file_received" name="date_file_received" required max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}"
                                    class="form-control @error('date_file_received') is-invalid @enderror" value="{{ old('date_file_received', $dateVal($case->date_file_received)) }}">
                             @error('date_file_received')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
@@ -89,7 +89,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="date_of_incident" class="form-label">Date of incident <span class="text-muted fw-normal">(if known)</span></label>
-                            <input type="date" id="date_of_incident" name="date_of_incident" max="{{ now()->format('Y-m-d') }}"
+                            <input type="date" id="date_of_incident" name="date_of_incident" max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}"
                                    class="form-control @error('date_of_incident') is-invalid @enderror" value="{{ old('date_of_incident', $dateVal($case->date_of_incident)) }}">
                             <div class="ec-hint">Ages of the accused and victims are counted to this date (or to the date received if blank); changing it recounts them.</div>
                             @error('date_of_incident')<div class="invalid-feedback">{{ $message }}</div>@enderror

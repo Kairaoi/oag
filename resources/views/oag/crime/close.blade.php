@@ -37,9 +37,9 @@
                     @csrf
                     <div class="mb-3">
                         <label for="closed_at" class="form-label">Date closed</label>
-                        <input type="date" name="closed_at" id="closed_at" max="{{ now()->toDateString() }}"
+                        <input type="date" name="closed_at" id="closed_at" max="{{ now('Pacific/Tarawa')->toDateString() }}"
                                class="form-control @error('closed_at') is-invalid @enderror"
-                               value="{{ old('closed_at', now()->toDateString()) }}" required>
+                               value="{{ old('closed_at', now('Pacific/Tarawa')->toDateString()) }}" required>
                         @error('closed_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="mb-3">

@@ -60,7 +60,7 @@
         <!-- Reallocation Date -->
         <div class="form-group">
             <label for="reallocation_date">Reallocation Date</label>
-            <input type="date" name="reallocation_date" id="reallocation_date" class="form-control @error('reallocation_date') is-invalid @enderror" value="{{ old('reallocation_date', date('Y-m-d')) }}" required>
+            <input type="date" name="reallocation_date" id="reallocation_date" class="form-control @error('reallocation_date') is-invalid @enderror" value="{{ old('reallocation_date', now('Pacific/Tarawa')->format('Y-m-d')) }}" required>
             @error('reallocation_date')
                 <span class="invalid-feedback" role="alert">
                     <strong>{{ $message }}</strong>

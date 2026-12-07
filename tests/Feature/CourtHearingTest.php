@@ -42,7 +42,7 @@ class CourtHearingTest extends TestCase
     {
         return CourtHearing::create($data + [
             'case_id' => $this->case->id,
-            'hearing_date' => today()->addWeek(),
+            'hearing_date' => today('Pacific/Tarawa')->addWeek(),
             'hearing_type' => 'PTC',
             'created_by' => $this->lawyer->id,
         ]);
@@ -69,7 +69,7 @@ class CourtHearingTest extends TestCase
             ->assertOk()->assertSee('Pre-Trial Conference (PTC)')
             ->assertSee('value="' . $this->case->id . '" selected', false);
 
-        $data = ['case_id' => $this->case->id, 'hearing_date' => today()->addWeek()->toDateString(), 'hearing_type' => 'PTC', 'hearing_notes' => 'File witness list'];
+        $data = ['case_id' => $this->case->id, 'hearing_date' => today('Pacific/Tarawa')->addWeek()->toDateString(), 'hearing_type' => 'PTC', 'hearing_notes' => 'File witness list'];
         $this->post(route('crime.court-hearings.store'), $data)->assertSessionHasNoErrors()->assertRedirect();
         $hearing = CourtHearing::where('case_id', $this->case->id)->firstOrFail();
 
@@ -85,7 +85,7 @@ class CourtHearingTest extends TestCase
 
     public function test_type_must_be_in_the_list_but_old_wording_survives_an_edit(): void
     {
-        $data = ['case_id' => $this->case->id, 'hearing_date' => today()->toDateString(), 'hearing_type' => 'pretrial thing'];
+        $data = ['case_id' => $this->case->id, 'hearing_date' => today('Pacific/Tarawa')->toDateString(), 'hearing_type' => 'pretrial thing'];
         $this->post(route('crime.court-hearings.store'), $data)->assertSessionHasErrors('hearing_type');
 
         $old = $this->hearing(['hearing_type' => 'pretrial thing']);
@@ -95,9 +95,9 @@ class CourtHearingTest extends TestCase
 
     public function test_list_filters_and_search(): void
     {
-        $later = $this->hearing(['hearing_date' => today()->addMonth()]);
-        $today = $this->hearing(['hearing_date' => today()]);
-        $past = $this->hearing(['hearing_date' => today()->subDay()]);
+        $later = $this->hearing(['hearing_date' => today('Pacific/Tarawa')->addMonth()]);
+        $today = $this->hearing(['hearing_date' => today('Pacific/Tarawa')]);
+        $past = $this->hearing(['hearing_date' => today('Pacific/Tarawa')->subDay()]);
         $done = $this->hearing(['is_completed' => true]);
         $trial = $this->hearing(['hearing_type' => 'Trial']);
 
@@ -123,7 +123,7 @@ class CourtHearingTest extends TestCase
     public function test_only_the_assigned_lawyer_and_the_dpp_can_change_hearings(): void
     {
         $hearing = $this->hearing();
-        $data = ['case_id' => $this->case->id, 'hearing_date' => today()->toDateString(), 'hearing_type' => 'PTC'];
+        $data = ['case_id' => $this->case->id, 'hearing_date' => today('Pacific/Tarawa')->toDateString(), 'hearing_type' => 'PTC'];
         $otherLawyer = User::factory()->create()->assignRole('user');
 
         foreach ([$otherLawyer, User::factory()->create()->assignRole('registrar'), User::factory()->create()->assignRole('ag'), User::factory()->create()] as $user) {

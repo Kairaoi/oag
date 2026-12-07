@@ -22,7 +22,7 @@ class JudgmentCopyController extends Controller
         abort_if($courtCase->judgment_copies_distributed_at, 403, 'The judgment copies have already been recorded.');
 
         $validated = $request->validate([
-            'judgment_copies_distributed_at' => 'required|date|before_or_equal:today',
+            'judgment_copies_distributed_at' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
         ]);
 
         $courtCase->update([

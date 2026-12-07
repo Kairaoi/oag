@@ -99,8 +99,8 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label for="reallocation_date" class="form-label">Date allocated</label>
-                                <input type="date" id="reallocation_date" name="reallocation_date" required max="{{ now()->format('Y-m-d') }}"
-                                       class="form-control @error('reallocation_date') is-invalid @enderror" value="{{ old('reallocation_date', now()->format('Y-m-d')) }}">
+                                <input type="date" id="reallocation_date" name="reallocation_date" required max="{{ now('Pacific/Tarawa')->format('Y-m-d') }}"
+                                       class="form-control @error('reallocation_date') is-invalid @enderror" value="{{ old('reallocation_date', now('Pacific/Tarawa')->format('Y-m-d')) }}">
                                 @error('reallocation_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-8">

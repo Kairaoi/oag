@@ -81,7 +81,7 @@ class CourtHearing extends Model
     /** Hearings still to come: today or later, and not marked completed. */
     public function scopeUpcoming($query)
     {
-        return $query->whereDate('court_hearings.hearing_date', '>=', today())
+        return $query->whereDate('court_hearings.hearing_date', '>=', today('Pacific/Tarawa'))
             ->where('court_hearings.is_completed', false);
     }
 
