@@ -108,6 +108,13 @@ class CrimeWorkflow
     {
         $lawyer = $row->lawyer_name ?: 'the lawyer';
 
+        // A change of lawyer can come at any stage; the new one accepts first.
+        if (in_array($row->status, ['allocated', 'reallocated'], true)) {
+            return "$lawyer to accept";
+        }
+        if ($row->status === 'rejected') {
+            return 'the DPP to choose another lawyer';
+        }
         if ($row->awaiting_police_return_id) {
             return 'the Police';
         }
@@ -120,8 +127,8 @@ class CrimeWorkflow
         }
 
         return match ($row->case_status) {
-            'Pending Allocation', 'Rejected', 'With DPP', 'Returned by AG' => 'the DPP',
-            'Allocated', 'Under Review', 'Reviewed', 'Returned for Revision', 'Dispatched', 'Appeal Allocated' => $lawyer,
+            'Pending Allocation', 'With DPP', 'Returned by AG' => 'the DPP',
+            'Under Review', 'Reviewed', 'Returned for Revision', 'Dispatched', 'Appeal Allocated' => $lawyer,
             'Submitted to AG' => 'the AG',
             'AG Approved', 'Approved — Return to Police' => 'the Registrar',
             'Pending in Court', 'New Trial' => 'the court',

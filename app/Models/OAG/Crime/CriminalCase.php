@@ -184,6 +184,16 @@ class CriminalCase extends Model
      */
     public const REGISTRAR_EDITABLE_STATUSES = ['pending', 'allocated', 'reallocated'];
 
+    /** A new case is allocated instead, and a closed one needs no lawyer. */
+    public const LAWYER_CHANGEABLE_STATUSES = ['allocated', 'reallocated', 'accepted', 'rejected'];
+
+    public const CANNOT_CHANGE_LAWYER = 'The lawyer can be changed only on an open case that already has one.';
+
+    public function canChangeLawyer(): bool
+    {
+        return in_array($this->status, self::LAWYER_CHANGEABLE_STATUSES, true);
+    }
+
     /**
      * Who may edit a case's registration details: the Registrar
      * (Create:Case) until a lawyer accepts it, and the HOD (DPP) or system

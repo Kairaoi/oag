@@ -232,9 +232,11 @@
             <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Back to All Reviews
             </a>
-            <a href="{{ route('crime.CaseReview.edit', $review->id) }}" class="btn btn-info">
+            @if (auth()->user()->hasRole('user'))
+                <a href="{{ route('crime.CaseReview.edit', $review->id) }}" class="btn btn-info">
                 <i class="fas fa-edit"></i> Edit Review
             </a>
+            @endif
             <button id="download-btn" class="btn btn-success">
                 <i class="fas fa-download"></i> Download PDF
             </button>

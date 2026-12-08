@@ -48,16 +48,6 @@
             @enderror
         </div>
 
-        <!-- Action Type Selection -->
-        <div class="form-group">
-            <label for="action_type">Action Type</label>
-            <select class="form-control" id="action_type" name="action_type" required>
-                <option value="review" {{ old('action_type', $caseReview->action_type) == 'review' ? 'selected' : '' }}>Review Case</option>
-                <option value="reallocate" {{ old('action_type', $caseReview->action_type) == 'reallocate' ? 'selected' : '' }}>Reallocate Case</option>
-                <option value="update_court_info" {{ old('action_type', $caseReview->action_type) == 'update_court_info' ? 'selected' : '' }}>Update Court Information</option>
-            </select>
-        </div>
-
         <!-- Evidence Status -->
         <div class="form-group">
             <label for="evidence_status">Evidence Status</label>
@@ -76,30 +66,6 @@
 
         @include('oag.crime.case_reviews._recommendation', ['current' => $caseReview->recommendation])
 
-
-        <!-- Conditionally displayed fields based on action type -->
-        <div id="reallocation_container" style="display: none;">
-            <div class="form-group">
-                <label for="new_lawyer_id">Reallocate To</label>
-                <select class="form-control" id="new_lawyer_id" name="new_lawyer_id">
-                    <option value="">Select new lawyer</option>
-                    @foreach($councils as $id => $name)
-                        <option value="{{ $id }}" {{ old('new_lawyer_id', $caseReview->new_lawyer_id) == $id ? 'selected' : '' }}>{{ $name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            
-            <div class="form-group">
-                <label for="reallocation_reason">Reason for Reallocation</label>
-                <textarea class="form-control" id="reallocation_reason" name="reallocation_reason" rows="2">{{ old('reallocation_reason', $caseReview->reallocation_reason) }}</textarea>
-            </div>
-        </div>
-
-        <!-- Court Info -->
-        <div class="form-group" id="court_info_container" style="display: none;">
-            <label for="court_case_number">Court Case Number</label>
-            <input type="text" class="form-control" id="court_case_number" name="court_case_number" value="{{ old('court_case_number', $caseReview->court_case_number) }}">
-        </div>
 
         <!-- Reason for Closure / Return (moved below Evidence Status) -->
         <div class="form-group" id="reason_for_closure_container" style="display: none;">
@@ -224,33 +190,15 @@
 @push('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        const actionTypeSelect = document.getElementById('action_type');
-        const reallocationContainer = document.getElementById('reallocation_container');
-        const courtInfoContainer = document.getElementById('court_info_container');
         const reasonForClosureContainer = document.getElementById('reason_for_closure_container');
         const reasonForClosureLabel = document.getElementById('reason_for_closure_label');
         const closureDecisionContainer = document.getElementById('closure_decision_container');
         const evidenceStatusSelect = document.getElementById('evidence_status');
         const offenceSection = document.getElementById('offenceGroupsSection');
 
-        // Function to toggle display of fields based on selected action and evidence status
+        // Function to toggle display of fields based on evidence status
         function toggleActionFields() {
-            const action = actionTypeSelect.value;
             const evidenceStatus = evidenceStatusSelect.value;
-
-            // Toggle Reallocation Fields
-            if (action === 'reallocate') {
-                reallocationContainer.style.display = 'block';
-            } else {
-                reallocationContainer.style.display = 'none';
-            }
-
-            // Toggle Court Info Fields
-            if (action === 'update_court_info') {
-                courtInfoContainer.style.display = 'block';
-            } else {
-                courtInfoContainer.style.display = 'none';
-            }
 
             // A reason that ends the case does not fit "More investigation needed".
             document.querySelectorAll('#reason_for_closure_id option[data-close-only]').forEach(function (option) {
@@ -282,7 +230,6 @@
         toggleActionFields();
 
         // Event listeners for dynamic field display
-        actionTypeSelect.addEventListener('change', toggleActionFields);
         evidenceStatusSelect.addEventListener('change', toggleActionFields);
 
         // Dynamic offence groups logic. Each row is keyed by an

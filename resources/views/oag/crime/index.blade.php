@@ -476,7 +476,7 @@ $(document).ready(function () {
 
                         if (canReallocateNow) {
                             wf += `<li><a class="dropdown-item" href="${routeUrls.reallocate.replace(':id', row.id)}">
-                                <i class="fas fa-exchange-alt text-info"></i> Case Reallocate
+                                <i class="fas fa-exchange-alt text-info"></i> Change lawyer
                             </a></li>`;
                         }
 
@@ -617,24 +617,6 @@ function handleCaseAction(id, action) {
         token.value = '{{ csrf_token() }}';
         form.appendChild(token);
 
-        document.body.appendChild(form);
-        form.submit();
-    }
-}
-
-function reallocateCase(caseId) {
-    if (confirm('Are you sure you want to reallocate this case?')) {
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = `{{ route('crime.criminalCase.reallocate', ':id') }}`.replace(':id', caseId);
-        form.style.display = 'none';
-
-        const token = document.createElement('input');
-        token.type = 'hidden';
-        token.name = '_token';
-        token.value = '{{ csrf_token() }}';
-
-        form.appendChild(token);
         document.body.appendChild(form);
         form.submit();
     }

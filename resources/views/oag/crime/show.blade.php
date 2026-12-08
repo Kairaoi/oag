@@ -81,6 +81,12 @@
             default => null,
         };
     }
+    // A change of lawyer can come at any stage; the new one accepts first.
+    if ($case->status === 'reallocated') {
+        $who = null;
+        $nextNote = 'Waiting for ' . ($case->lawyer->name ?? 'the lawyer') . ' to accept the case.';
+        $nextAction = null;
+    }
     if ($assessmentId && $canSeeRecords || ($assessmentId && $user->hasRole('ag'))) {
         $groundsLink = route('crime.appeal-assessments.show', $assessmentId);
     }
@@ -130,7 +136,7 @@
         <div class="card-body py-3">
             @if ($stage === 'rejected')
                 <div class="text-danger"><i class="fas fa-times-circle me-1"></i>
-                    Rejected by the allocated lawyer{{ $case->rejection_reason ? ': ' . $case->rejection_reason : '' }}. Waiting for the DPP to reallocate it.
+                    Rejected by the allocated lawyer{{ $case->rejection_reason ? ': ' . $case->rejection_reason : '' }}. Waiting for the DPP to choose another lawyer.
                 </div>
             @else
                 <ol class="case-steps">

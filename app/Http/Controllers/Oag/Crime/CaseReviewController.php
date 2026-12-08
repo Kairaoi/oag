@@ -10,7 +10,6 @@ use App\Repositories\Oag\Crime\UserRepository;
 use App\Repositories\Oag\Crime\ReasonsForClosureRepository;
 use App\Repositories\Oag\Crime\OffenceRepository;
 use App\Repositories\Oag\Crime\OffenceCategoryRepository;
-use App\Repositories\Oag\Crime\CaseReallocationRepository;
 use App\Models\OAG\Crime\CaseReview;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -27,7 +26,6 @@ class CaseReviewController extends Controller
     protected $reasonsForClosureRepository;
     protected $offenceRepository;
     protected $offenceCategoryRepository;
-    protected $caseReallocationRepository;
 
     public function __construct(
         CaseReviewRepository $caseReviewRepository,
@@ -35,8 +33,7 @@ class CaseReviewController extends Controller
         UserRepository $userRepository,
         ReasonsForClosureRepository $reasonsForClosureRepository,
         OffenceRepository $offenceRepository,
-        OffenceCategoryRepository $offenceCategoryRepository,
-        CaseReallocationRepository $caseReallocationRepository
+        OffenceCategoryRepository $offenceCategoryRepository
     ) {
         $this->caseReviewRepository = $caseReviewRepository;
         $this->criminalCaseRepository = $criminalCaseRepository;
@@ -44,7 +41,6 @@ class CaseReviewController extends Controller
         $this->reasonsForClosureRepository = $reasonsForClosureRepository;
         $this->offenceRepository = $offenceRepository;
         $this->offenceCategoryRepository = $offenceCategoryRepository;
-        $this->caseReallocationRepository = $caseReallocationRepository;
     }
 
     public function getDataTables(Request $request)
@@ -100,7 +96,7 @@ class CaseReviewController extends Controller
                 // A closed case says how it ended; an open one, who acts next.
                 'case_status' => $c->case_status . ($result && in_array($c->case_status, ['Closed', 'Completed'], true) ? ": $result" : ''),
                 'status_note' => match (true) {
-                    $c->case_status === 'Waiting for Police' => null,
+                    $c->case_status === 'Waiting for Police' && $waitingFor === 'the Police' => null,
                     $waitingFor !== null => "Waiting for $waitingFor",
                     $result && $c->case_status === 'Returned to Police' => "The case was $result",
                     default => null,
@@ -121,7 +117,7 @@ class CaseReviewController extends Controller
                 },
                 'can_edit' => $mine && $finished && $problem === null,
                 'can_view' => $review && $mayView && $c->status !== 'rejected',
-                'can_reallocate' => $review && ! $mine && $c->status === 'accepted' && $user->can('Reallocate:Case'),
+                'can_reallocate' => in_array($c->status, \App\Models\OAG\Crime\CriminalCase::LAWYER_CHANGEABLE_STATUSES, true) && $user->can('Reallocate:Case'),
             ];
         })->sortByDesc(fn ($row) => [$row->next !== null, $row->case_id])->values();
     }
@@ -321,10 +317,11 @@ class CaseReviewController extends Controller
         $case->load('offences');
 
         // The assigned lawyer revises the review (not while the file is with
-        // the DPP/AG or approved); the DPP may open it to reallocate.
+        // the DPP/AG or approved, nor before a new lawyer accepts the case).
         $user = auth()->user();
         $isLawyer = $user->hasRole('user') && ($case->lawyer_id === null || (int) $case->lawyer_id === (int) $user->id);
-        abort_unless($isLawyer || $user->can('Reallocate:Case'), 403, 'Only the assigned lawyer can change the case review.');
+        abort_unless($isLawyer, 403, 'Only the assigned lawyer can change the case review.');
+        abort_if(in_array($case->status, ['reallocated', 'rejected'], true), 403, 'Accept the case before changing its review.');
         abort_if($isLawyer && !$user->hasAnyRole(['dpp', 'super_admin']) && \App\Support\DppSubmission::isLocked($case->id), 403,
             'The file is with the DPP or AG (or approved); the review can be revised only after it is returned.');
 
@@ -356,12 +353,7 @@ class CaseReviewController extends Controller
         ]);
 
         $validated = $request->validated();
-        $actionType = $validated['action_type'] ?? 'review';
 
-        // action_type and reallocation_reason are form-only concepts with no
-        // matching column on case_reviews (only new_lawyer_id is a real
-        // column there) — only real columns are passed through so mass
-        // assignment doesn't throw "unknown column".
         $data = [
             'case_id' => $validated['case_id'],
             'evidence_status' => $validated['evidence_status'],
@@ -376,10 +368,6 @@ class CaseReviewController extends Controller
             // case (the Registry's return to Police does, after AG approval).
             'updated_by' => auth()->id(),
         ] + \App\Models\OAG\Crime\CaseReview::draftFrom($validated);
-
-        if ($actionType === 'reallocate') {
-            $data['new_lawyer_id'] = $validated['new_lawyer_id'];
-        }
 
         $currentReview = $this->caseReviewRepository->getById($id);
         $newStatus = $data['evidence_status'];
@@ -431,44 +419,6 @@ class CaseReviewController extends Controller
                     'updated_by' => auth()->id()
                 ]);
             }
-        }
-
-        if ($actionType === 'reallocate') {
-            $case = $this->criminalCaseRepository->getById($validated['case_id']);
-            abort_if(!$case, 404);
-
-            Log::info('CaseReview reallocation starting', [
-                'review_id' => $id,
-                'case_id' => $case->id,
-                'from_lawyer_id' => $case->lawyer_id,
-                'to_lawyer_id' => $validated['new_lawyer_id'],
-                'reallocation_reason' => $validated['reallocation_reason'],
-            ]);
-
-            $reallocation = $this->caseReallocationRepository->create([
-                'case_id' => $case->id,
-                'from_lawyer_id' => $case->lawyer_id,
-                'to_lawyer_id' => $validated['new_lawyer_id'],
-                'reallocation_reason' => $validated['reallocation_reason'],
-                'reallocation_date' => now('Pacific/Tarawa')->format('Y-m-d'),
-                'created_by' => auth()->id(),
-                'updated_by' => auth()->id(),
-            ]);
-
-            Log::info('CaseReview reallocation record created', ['case_reallocation_id' => $reallocation->id ?? null]);
-
-            $this->criminalCaseRepository->update($case->id, [
-                'lawyer_id' => $validated['new_lawyer_id'],
-                'status' => 'reallocated',
-                'updated_by' => auth()->id(),
-            ]);
-
-            Log::info("Case {$case->id} reallocated via case review edit", [
-                'from_lawyer_id' => $case->lawyer_id,
-                'to_lawyer_id' => $validated['new_lawyer_id'],
-            ]);
-
-            return redirect()->route('crime.CaseReview.index')->with('success', 'Case review updated and case reallocated successfully.');
         }
 
         return redirect()->route('crime.CaseReview.index')->with('success', 'Case review updated successfully.');

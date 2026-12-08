@@ -128,7 +128,9 @@
                 @endif
                 <div class="rr-actions rr-noprint">
                     <a href="{{ route('crime.CaseReview.show', $review->id) }}" class="btn btn-light btn-sm border">View</a>
-                    <a href="{{ route('crime.CaseReview.edit', $review->id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-edit me-1"></i>Edit</a>
+                    @if (auth()->user()->hasRole('user'))
+                        <a href="{{ route('crime.CaseReview.edit', $review->id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-edit me-1"></i>Edit</a>
+                    @endif
                 </div>
             </div>
         @empty

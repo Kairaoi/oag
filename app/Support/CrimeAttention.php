@@ -31,7 +31,7 @@ class CrimeAttention
 
         if ($user->can('Allocate:Case')) {
             $add('Cases to allocate to a lawyer', $rows->where('case_status', 'Pending Allocation')->count(), $stageUrl('allocation'), 'fa-inbox');
-            $add('Rejected cases to reallocate', $rows->where('case_status', 'Rejected')->count(), $stageUrl('rejected'), 'fa-exchange-alt');
+            $add('Rejected cases — choose another lawyer', $rows->where('status', 'rejected')->count(), route('crime.criminalCase.index'), 'fa-exchange-alt');
         }
 
         if ($user->can('Review:Case')) {
@@ -47,7 +47,7 @@ class CrimeAttention
 
         if ($user->hasRole('user')) {
             $mine = $rows->filter(fn ($r) => (int) $r->lawyer_id === (int) $user->id);
-            $add('Cases allocated to you to accept or reject', $mine->where('case_status', 'Allocated')->count(), $stageUrl('acceptance'), 'fa-user-check');
+            $add('Cases allocated to you to accept or reject', $mine->whereIn('status', ['allocated', 'reallocated'])->count(), route('crime.criminalCase.index'), 'fa-user-check');
             $add('Accepted cases awaiting your case review', $mine->where('case_status', 'Under Review')->count(), $stageUrl('review'), 'fa-clipboard-list');
             $add('Reviewed files to submit to the DPP', $mine->where('case_status', 'Reviewed')->count(), $stageUrl('review'), 'fa-stamp');
             $add('Returned for revision (DPP or AG comments)', $mine->where('case_status', 'Returned for Revision')->count(), $stageUrl('review'), 'fa-undo');

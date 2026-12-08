@@ -357,7 +357,7 @@ class EndToEndWorkflowTest extends TestCase
         $this->actingAs($this->lawyer)->post(route('crime.criminalCase.reject', $case->id), [])->assertSessionHasErrors('rejection_reason');
         $this->actingAs($this->lawyer)->post(route('crime.criminalCase.reject', $case->id), ['rejection_reason' => 'Conflict of interest'])->assertRedirect();
         $this->assertSame('Rejected', $this->caseStatus($case));
-        $this->boardShows($this->allocator, 'Rejected cases to reallocate');
+        $this->boardShows($this->allocator, 'Rejected cases — choose another lawyer');
 
         $realloc = ['to_lawyer_id' => $this->lawyer2->id, 'reallocation_reason' => 'Conflict', 'reallocation_date' => now()->toDateString()];
         $this->refused([$this->lawyer, $this->registrar, $this->ag], 'POST', route('crime.criminalCase.reallocate', $case->id), $realloc);

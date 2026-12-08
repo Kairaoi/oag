@@ -466,7 +466,11 @@ public function showReallocationForm($id)
 {
     abort_unless(auth()->user()->can('Reallocate:Case'), 403);
     $case = $this->criminalCaseRepository->getById($id);
-    $lawyers = $this->userRepository->pluck();
+    abort_if(!$case, 404);
+    abort_unless($case->canChangeLawyer(), 403, \App\Models\OAG\Crime\CriminalCase::CANNOT_CHANGE_LAWYER);
+    // A lawyer who rejected the case may be given it again.
+    $lawyers = \App\Models\User::role('user')->when($case->status !== 'rejected', fn ($q) => $q->where('id', '!=', $case->lawyer_id))
+        ->orderBy('name')->pluck('name', 'id');
     return view('oag.crime.reallocate', compact('case', 'lawyers'));
 }
 
@@ -512,7 +516,8 @@ public function reallocateCase(\App\Http\Requests\Oag\Crime\CriminalCaseRealloca
             Log::info("Case lawyer updated", ['new_lawyer_id' => $request->to_lawyer_id]);
         });
 
-        return redirect()->route('crime.criminalCase.index')->with('success', 'Case reallocated successfully.');
+        return redirect()->route('crime.criminalCase.show', $caseId)
+            ->with('success', 'Lawyer changed. ' . \App\Models\User::find($request->to_lawyer_id)->name . ' must now accept the case.');
 
     } catch (\Exception $e) {
         Log::error("Error during case reallocation", ['error' => $e->getMessage()]);

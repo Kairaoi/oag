@@ -67,7 +67,7 @@ Breadcrumbs::for('crime.criminalCase.createIncident', function (BreadcrumbTrail 
 
 Breadcrumbs::for('crime.criminalCase.showReallocationForm', function (BreadcrumbTrail $trail, $case) {
     $trail->parent('crime.criminalCase.show', $case);
-    $trail->push('Reallocate Case');
+    $trail->push('Change lawyer');
 });
 
 // Case Reviews

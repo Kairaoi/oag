@@ -107,7 +107,7 @@ class CrimeModuleAuthorizationTest extends TestCase
             ->assertOk();
     }
 
-    public function test_only_the_assigned_lawyer_or_super_admin_can_view_or_edit_a_case_review(): void
+    public function test_only_the_assigned_lawyer_can_edit_a_case_review(): void
     {
         $case = $this->makeAllocatedCase();
 
@@ -141,14 +141,15 @@ class CrimeModuleAuthorizationTest extends TestCase
             ->get(route('crime.CaseReview.edit', $review->id))
             ->assertOk();
 
-        // DPP can also open it (to reallocate), and super_admin always can.
-        $this->actingAs($this->dpp)
-            ->get(route('crime.CaseReview.edit', $review->id))
-            ->assertOk();
-
-        $this->actingAs($this->superAdmin)
-            ->get(route('crime.CaseReview.edit', $review->id))
-            ->assertOk();
+        // Nobody else: the DPP changes the lawyer on a page of its own.
+        foreach ([$this->dpp, $this->superAdmin] as $user) {
+            $this->actingAs($user)->get(route('crime.CaseReview.edit', $review->id))->assertForbidden();
+        }
+        $this->actingAs($this->dpp)->put(route('crime.CaseReview.update', $review->id), [
+            'case_id' => $case->id, 'action_type' => 'reallocate', 'new_lawyer_id' => $this->otherLawyer->id, 'reallocation_reason' => 'x',
+            'evidence_status' => 'pending_review', 'review_date' => now()->toDateString(),
+        ])->assertForbidden();
+        $this->assertSame('sufficient_evidence', $review->fresh()->evidence_status);
     }
 
     public function test_only_super_admin_can_delete_a_case_review(): void

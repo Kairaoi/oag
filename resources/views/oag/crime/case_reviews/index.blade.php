@@ -88,7 +88,7 @@
                                 <a href="{{ route('crime.CaseReview.show', $row->review_id) }}" class="btn btn-sm btn-outline-primary">View</a>
                             @endif
                             @if ($row->can_reallocate)
-                                <a href="{{ route('crime.CaseReview.edit', $row->review_id) }}" class="btn btn-sm btn-outline-secondary">Reallocate</a>
+                                <a href="{{ route('crime.criminalCase.showReallocationForm', $row->case_id) }}" class="btn btn-sm btn-outline-secondary">Change lawyer</a>
                             @endif
                             @if ($row->review_id && $user->hasRole('super_admin'))
                                 <button type="button" class="btn btn-sm btn-light border text-danger delete-review" title="Delete review" aria-label="Delete review"

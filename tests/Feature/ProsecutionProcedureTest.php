@@ -452,7 +452,7 @@ class ProsecutionProcedureTest extends TestCase
 
         // The DPP sees every review but not the lawyer's steps; another lawyer sees none.
         $this->actingAs($this->dpp)->get($page)->assertOk()->assertSee('Case resolved out of court')
-            ->assertSee('Reallocate')->assertDontSee('Correct review');
+            ->assertSee('Change lawyer')->assertDontSee('Correct review');
         $this->actingAs(\App\Models\User::factory()->create()->assignRole('user'))->get($page)->assertOk()->assertDontSee('Republic vs Procedure');
 
         // View opens the review report, also once the case is closed.
@@ -460,6 +460,42 @@ class ProsecutionProcedureTest extends TestCase
         $ready->update(['status' => 'closed']);
         $this->actingAs($this->lawyer)->followingRedirects()->get(route('crime.CaseReview.show', $review))->assertOk()
             ->assertSee('Case Review Report')->assertSee('Case closed.');
+    }
+
+    public function test_changing_the_lawyer_leaves_the_review_alone(): void
+    {
+        $case = $this->reviewedCase('insufficient_evidence');
+        $this->submit($case, 'closure')->assertRedirect();
+        $review = DB::table('case_reviews')->where('case_id', $case->id)->first();
+        $new = \App\Models\User::factory()->create(['name' => 'Lawyer New'])->assignRole('user');
+        $form = route('crime.criminalCase.showReallocationForm', $case->id);
+        $save = route('crime.criminalCase.reallocate', $case->id);
+        $today = now('Pacific/Tarawa');
+        $data = ['to_lawyer_id' => $new->id, 'reallocation_reason' => 'On leave', 'reallocation_date' => $today->toDateString()];
+
+        $this->actingAs($this->dpp)->get(route('crime.CaseReview.index'))->assertOk()->assertSee($form, false);
+        $this->get($form)->assertOk()->assertSee('Lawyer New')->assertDontSee('evidence_status', false);
+        $this->post($save, ['to_lawyer_id' => $this->lawyer->id] + $data)->assertSessionHasErrors('to_lawyer_id');
+        $this->post($save, ['reallocation_date' => $today->copy()->addDay()->toDateString()] + $data)->assertSessionHasErrors('reallocation_date');
+        $this->post($save, $data)->assertSessionHasNoErrors()->assertRedirect(route('crime.criminalCase.show', $case->id));
+        $this->get(route('crime.criminalCase.show', $case->id))->assertOk()->assertSee('Waiting for Lawyer New to accept the case.');
+        $this->get(route('crime.CaseReview.index'))->assertOk()->assertSee('With DPP')->assertSee('Waiting for Lawyer New to accept');
+        $this->assertEquals($review, DB::table('case_reviews')->where('case_id', $case->id)->first());
+
+        // The new lawyer finds it on the board, and accepts before touching the review.
+        $edit = route('crime.CaseReview.edit', $review->id);
+        $this->actingAs($new)->get(route('crime.boards.index'))->assertOk()->assertSee('Cases allocated to you to accept or reject');
+        DB::table('ag_reviews')->where('case_id', $case->id)->delete();
+        $this->get($edit)->assertForbidden();
+        $this->post(route('crime.criminalCase.accept', $case->id))->assertRedirect();
+        $this->get($edit)->assertOk()->assertDontSee('Action Type');
+
+        // Rejected later on, it goes back to the DPP; a closed case keeps its lawyer.
+        $case->fresh()->update(['status' => 'rejected']);
+        $this->actingAs($this->dpp)->get(route('crime.CaseReview.index'))->assertOk()->assertSee('Waiting for the DPP to choose another lawyer');
+        $case->fresh()->update(['status' => 'closed']);
+        $this->get($form)->assertForbidden();
+        $this->post($save, $data)->assertForbidden();
     }
 
     public function test_review_form_uses_tarawa_time(): void
