@@ -120,7 +120,7 @@ class AppealAssessmentWorkflowTest extends TestCase
             ->assertSee('Appeal Decided')->assertSee('The DPP closes the case.')->assertSee(route('crime.criminalCase.close', $courtCase->case_id), false);
         $this->actingAs($this->lawyer);
         $this->get(route('crime.appeal-assessments.show', $assessment->id))->assertOk()->assertSee("Record the court's findings", false)->assertSee('Court of Appeal: Won');
-        $this->get($outcome)->assertOk()->assertSee('Court of Appeal: Won')->assertDontSee('name="appeal_outcome"', false);
+        $this->get($outcome)->assertOk()->assertSee('Partly upheld: the court agreed with some of it')->assertSee('Court of Appeal: Won')->assertDontSee('name="appeal_outcome"', false);
 
         $grounds = $assessment->grounds;
         $this->put(route('crime.appeal-assessments.outcome.update', $assessment->id), ['findings' => [$grounds[0]->id => ['court_finding' => 'upheld']]])

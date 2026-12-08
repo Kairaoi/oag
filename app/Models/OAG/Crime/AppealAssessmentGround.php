@@ -15,6 +15,14 @@ class AppealAssessmentGround extends Model
         'not_determined' => 'Not determined',
     ];
 
+    /** The same in plain words, for the form. */
+    public const FINDING_MEANINGS = [
+        'upheld' => 'the court agreed',
+        'partly_upheld' => 'the court agreed with some of it',
+        'rejected' => 'the court did not agree',
+        'not_determined' => 'the court gave no answer',
+    ];
+
     protected $fillable = [
         'appeal_assessment_id',
         'sort_order',

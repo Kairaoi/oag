@@ -12,7 +12,7 @@
     </nav>
 
     <h2 class="h4 mb-1" style="color: #0a2463;">Court's finding on each ground</h2>
-    <p class="text-muted mb-4">{{ $assessment->case->case_name ?? '' }} &middot; {{ $assessment->appealResult() }}. Choose a finding for each ground. If the court did not decide a ground, choose Not determined.</p>
+    <p class="text-muted mb-4">{{ $assessment->case->case_name ?? '' }} &middot; {{ $assessment->appealResult() }}. Choose a finding for each ground. The answers are in the court's written judgment.</p>
 
     @if ($errors->any())
         <div class="alert alert-danger">
@@ -36,7 +36,7 @@
                                 <select name="findings[{{ $ground->id }}][court_finding]" id="finding_{{ $ground->id }}" required class="form-select form-select-sm @error("findings.{$ground->id}.court_finding") is-invalid @enderror">
                                     <option value="">— Select —</option>
                                     @foreach (\App\Models\OAG\Crime\AppealAssessmentGround::FINDINGS as $value => $label)
-                                        <option value="{{ $value }}" @selected(old("findings.{$ground->id}.court_finding", $ground->court_finding) === $value)>{{ $label }}</option>
+                                        <option value="{{ $value }}" @selected(old("findings.{$ground->id}.court_finding", $ground->court_finding) === $value)>{{ $label }}: {{ \App\Models\OAG\Crime\AppealAssessmentGround::FINDING_MEANINGS[$value] }}</option>
                                     @endforeach
                                 </select>
                             </div>
