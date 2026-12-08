@@ -158,6 +158,23 @@ class AppealAssessment extends Model
             ?? $appeals->first(fn ($a) => $a->judgment_delivered_date || in_array($a->appeal_status, \App\Support\CaseResult::FAILED_APPEAL, true));
     }
 
+    /**
+     * The finding that, given on every ground, does not fit the result of the
+     * Republic's appeal, with the warning to show: [finding, warning]. It can
+     * still be right, so it never stops anyone saving.
+     */
+    public function unlikelyFinding(): ?array
+    {
+        $appeal = $this->decidedAppeal();
+
+        return $appeal?->filing_date_source !== 'court' ? null : match (\App\Support\AppealResult::of($appeal)) {
+            'lose' => ['upheld', 'The appeal was lost, but every ground is upheld (the court agreed). Is this right?'],
+            'win' => ['rejected', 'The appeal was won, but every ground is rejected (the court did not agree). Is this right?'],
+            'retrial' => ['rejected', 'A new trial was ordered, but every ground is rejected (the court did not agree). Is this right?'],
+            default => null,
+        };
+    }
+
     /** The result typed on that appeal, in words. */
     public function appealResult(): ?string
     {

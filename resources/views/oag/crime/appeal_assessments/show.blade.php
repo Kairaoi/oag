@@ -203,6 +203,10 @@
                 @elseif (! $assessment->appeal_outcome)
                     <p class="text-muted">The lawyer records the result on the appeal once the court has decided. The court's finding on each ground is added here after that.</p>
                 @endif
+                @php $unlikely = $assessment->unlikelyFinding(); @endphp
+                @if ($unlikely && $assessment->grounds->isNotEmpty() && $assessment->grounds->every(fn ($g) => $g->court_finding === $unlikely[0]))
+                    <div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-1"></i>{{ $unlikely[1] }} If not, correct the findings or the result of the appeal.</div>
+                @endif
                 @if ($assessment->appeal_outcome && ! $appealResult)
                     <div class="alert alert-light border mb-4">
                         <div class="fw-semibold">{{ AppealAssessment::OUTCOMES[$assessment->appeal_outcome] ?? $assessment->appeal_outcome }}
@@ -220,7 +224,7 @@
                             @endif
                         </div>
                         @if ($ground->court_principles)
-                            <div class="small text-muted mt-1"><strong>Court's principles:</strong> <span style="white-space: pre-line;">{{ $ground->court_principles }}</span></div>
+                            <div class="small text-muted mt-1"><strong>What the court said:</strong> <span style="white-space: pre-line;">{{ $ground->court_principles }}</span></div>
                         @endif
                     </div>
                 @endforeach

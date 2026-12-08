@@ -20,7 +20,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('crime.appeal-assessments.outcome.update', $assessment->id) }}">
+    <form method="POST" action="{{ route('crime.appeal-assessments.outcome.update', $assessment->id) }}" id="findings-form">
         @csrf
         @method('PUT')
 
@@ -57,3 +57,15 @@
     </form>
 </div>
 @endsection
+
+@if ($unlikely = $assessment->unlikelyFinding())
+    @push('scripts')
+    <script>
+        document.getElementById('findings-form').addEventListener('submit', function (e) {
+            const [finding, warning] = @json($unlikely);
+            const all = [...this.querySelectorAll('select[name$="[court_finding]"]')];
+            if (all.length && all.every((s) => s.value === finding) && !confirm(warning + ' Click OK to save it anyway.')) e.preventDefault();
+        });
+    </script>
+    @endpush
+@endif

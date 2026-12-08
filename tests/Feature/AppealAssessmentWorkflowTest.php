@@ -136,6 +136,17 @@ class AppealAssessmentWorkflowTest extends TestCase
         $assessment->refresh();
         $this->assertSame('upheld', $assessment->grounds[0]->court_finding);
         $this->assertSame('Self-defence direction must address honest belief.', $assessment->grounds[0]->court_principles);
+
+        // Findings that do not fit the result are pointed out, not refused.
+        $page = fn () => $this->get(route('crime.appeal-assessments.show', $assessment->id))->assertOk()->assertSee('What the court said');
+        $page()->assertDontSee('Is this right?');
+        $assessment->grounds()->update(['court_finding' => 'rejected']);
+        $page()->assertSee('The appeal was won, but every ground is rejected');
+        $appeal->update(['court_outcome' => 'lose']);
+        $page()->assertDontSee('Is this right?');
+        $assessment->grounds()->update(['court_finding' => 'upheld']);
+        $page()->assertSee('The appeal was lost, but every ground is upheld');
+        $this->get($outcome)->assertOk()->assertSee('The appeal was lost, but every ground is upheld');
     }
 
     public function test_lawyer_grounds_assessment_route_is_gone(): void
