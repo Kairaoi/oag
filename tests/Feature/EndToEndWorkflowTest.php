@@ -309,7 +309,7 @@ class EndToEndWorkflowTest extends TestCase
         $this->assertFalse($this->row($case, $this->registrar)->can_return_after_judgment, 'a lost case is not returned as won');
 
         // 16(1) only the AG advises.
-        $this->boardShows($this->ag, 'Lost cases — consider advising an appeal');
+        $this->boardShows($this->ag, 'Lost cases — decide on an appeal');
         $this->refused([$this->lawyer, $this->dpp], 'POST', route('crime.appeal-assessments.advise.store', $court->id), ['grounds' => ['x']]);
         $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $court->id), ['grounds' => ['Misdirection on identification']])->assertRedirect();
         $assessment = AppealAssessment::where('court_case_id', $court->id)->firstOrFail();

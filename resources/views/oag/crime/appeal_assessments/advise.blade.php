@@ -6,16 +6,20 @@
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
             <li class="breadcrumb-item"><a href="{{ route('crime.court-cases.show', $courtCase->id) }}">Court Case</a></li>
-            <li class="breadcrumb-item active" aria-current="page">Advise Appeal</li>
+            <li class="breadcrumb-item active" aria-current="page">Decide on an Appeal</li>
         </ol>
     </nav>
 
-    <h1 class="h3 mb-1">Advise an appeal</h1>
+    <h1 class="h3 mb-1">Decide on an appeal</h1>
     <p class="text-muted mb-4">
         {{ $courtCase->case->case_name }} &middot; judgment {{ $courtCase->judgment_delivered_date->format('j M Y') }}
         ({{ str_replace('_', ' ', $courtCase->verdict) }}).
-        Set out the grounds of appeal. The DPP then passes the file to {{ optional($courtCase->case->lawyer)->name ?? 'the assigned lawyer' }} to lodge the appeal.
+        The case was lost. Should the OAG appeal?
     </p>
+
+    @if ($existing)
+        <div class="alert alert-info">You can change the decision not to appeal made on {{ $existing->ag_decided_at->timezone('Pacific/Tarawa')->format('j M Y') }}.</div>
+    @endif
 
     @if ($errors->any())
         <div class="alert alert-danger">{{ $errors->first() }}</div>
@@ -28,6 +32,25 @@
     <form method="POST" action="{{ route('crime.appeal-assessments.advise.store', $courtCase->id) }}" enctype="multipart/form-data" class="card">
         @csrf
         <div class="card-body">
+            @php $decision = old('decision', $existing ? 'no_appeal' : null); @endphp
+            <div class="row g-3 mb-3">
+                @foreach (['appeal' => ['Appeal', 'The DPP passes the file to ' . ($courtCase->case->lawyer->name ?? 'the assigned lawyer') . ' to lodge the appeal.'], 'no_appeal' => ['Do not appeal', 'The DPP is told and can close the case.']] as $value => [$label, $help])
+                    <div class="col-md-6">
+                        <label class="border rounded p-3 d-flex gap-2 h-100" for="decision_{{ $value }}" style="cursor: pointer;">
+                            <input type="radio" class="form-check-input flex-shrink-0" name="decision" id="decision_{{ $value }}" value="{{ $value }}" required @checked($decision === $value)>
+                            <span><span class="fw-semibold d-block">{{ $label }}</span><span class="text-muted small">{{ $help }}</span></span>
+                        </label>
+                    </div>
+                @endforeach
+            </div>
+
+            <div data-for="no_appeal" @if ($decision !== 'no_appeal') hidden @endif>
+                <label for="no_appeal_reason" class="form-label fw-semibold">Reason for not appealing</label>
+                <textarea name="no_appeal_reason" id="no_appeal_reason" rows="4" maxlength="5000" class="form-control @error('no_appeal_reason') is-invalid @enderror" placeholder="e.g. The judge's findings on the evidence are unlikely to be overturned.">{{ old('no_appeal_reason', $existing->ag_comments ?? '') }}</textarea>
+                @error('no_appeal_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+
+            <div data-for="appeal" @if ($decision !== 'appeal') hidden @endif>
             <label class="form-label fw-semibold">Grounds of appeal</label>
             <div id="grounds">
                 @foreach (old('grounds', ['']) as $i => $ground)
@@ -55,9 +78,10 @@
                     @error('transcript_file')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
             </div>
+            </div>
         </div>
         <div class="card-footer d-flex gap-2">
-            <button type="submit" class="btn btn-primary"><i class="fas fa-balance-scale me-1"></i>Advise appeal</button>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-balance-scale me-1"></i>Save decision</button>
             <a href="{{ route('crime.court-cases.show', $courtCase->id) }}" class="btn btn-outline-secondary">Cancel</a>
         </div>
     </form>
@@ -65,6 +89,11 @@
 
 @push('scripts')
 <script>
+    document.querySelectorAll('input[name="decision"]').forEach(function (radio) {
+        radio.addEventListener('change', function () {
+            document.querySelectorAll('[data-for]').forEach(function (part) { part.hidden = part.dataset.for !== radio.value; });
+        });
+    });
     document.getElementById('add-ground').addEventListener('click', function () {
         const list = document.getElementById('grounds');
         const n = list.children.length + 1;

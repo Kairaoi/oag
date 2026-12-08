@@ -61,12 +61,29 @@
 
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
         <div>
-            <h2 class="h4 mb-1" style="color: #0a2463;">Grounds for appeal assessment</h2>
+            <h2 class="h4 mb-1" style="color: #0a2463;">{{ $assessment->isNoAppeal() ? 'Decision on an appeal' : 'Grounds for appeal assessment' }}</h2>
             <div class="text-muted">{{ $assessment->case->case_name ?? 'N/A' }} &middot; {{ $assessment->case->case_file_number ?? '' }}</div>
         </div>
         <span class="badge {{ $statusClass }} fs-6 fw-semibold">{{ $assessment->status_label }}</span>
     </div>
 
+    @if ($assessment->isNoAppeal())
+        <div class="card">
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Decided by</dt>
+                    <dd class="col-sm-9">{{ $assessment->ag->name ?? 'N/A' }}, {{ $assessment->ag_decided_at->timezone('Pacific/Tarawa')->format('j M Y') }}</dd>
+                    <dt class="col-sm-3">Reason</dt>
+                    <dd class="col-sm-9" style="white-space: pre-line;">{{ $assessment->ag_comments }}</dd>
+                    <dt class="col-sm-3">Next step</dt>
+                    <dd class="col-sm-9 mb-0">{{ $assessment->case?->status === 'closed' ? 'None. The case is closed.' : 'The DPP closes the case.' }}</dd>
+                </dl>
+                @if ($canChangeDecision)
+                    <a href="{{ route('crime.appeal-assessments.advise', $assessment->court_case_id) }}" class="btn btn-outline-primary mt-3"><i class="fas fa-pen me-1"></i>Change decision</a>
+                @endif
+            </div>
+        </div>
+    @else
     <div class="card mb-4">
         <div class="card-body">
             <ol class="wf-steps">
@@ -202,6 +219,8 @@
                 @endforeach
             </div>
         </div>
+    @endif
+
     @endif
 
     <div class="mt-4">

@@ -61,8 +61,8 @@ class CrimeAttention
 
         if ($user->can('DecideAgReview:Case')) {
             $add('Cases submitted for your approval', $rows->where('case_status', 'Submitted to AG')->count(), route('crime.ag-reviews.index'), 'fa-stamp');
-            // Procedure 16(1): lost cases on which the AG may advise an appeal.
-            $add('Lost cases — consider advising an appeal', $rows->filter(fn ($r) => $r->case_status === 'Judgment — Lost' && !$r->latest_assessment_id)->count(), route('crime.boards.index', ['outcome' => 'lost']), 'fa-balance-scale');
+            // Procedure 16(1): lost cases on which the AG decides whether to appeal.
+            $add('Lost cases — decide on an appeal', $rows->where('awaiting_ag_appeal', true)->unique('id')->count(), route('crime.ag-reviews.index'), 'fa-balance-scale');
             $add('Appeals by the accused to allocate or send to the DPP', \App\Models\OAG\Crime\AppealNotice::where('status', 'with_ag')->count(), route('crime.appeal-notices.index'), 'fa-file-import');
         }
 

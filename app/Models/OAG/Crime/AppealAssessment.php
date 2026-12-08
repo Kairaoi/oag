@@ -132,6 +132,12 @@ class AppealAssessment extends Model
         return $this->ag_decision === 'advised';
     }
 
+    /** The AG decided not to appeal a lost case; the reason is in ag_comments. */
+    public function isNoAppeal(): bool
+    {
+        return $this->ag_decision === 'no_appeal';
+    }
+
     public function canRecordOutcome(): bool
     {
         return $this->status === self::STATUS_CONFIRMED && $this->has_grounds;
@@ -139,6 +145,6 @@ class AppealAssessment extends Model
 
     public function getStatusLabelAttribute(): string
     {
-        return self::STATUSES[$this->status] ?? ucfirst((string) $this->status);
+        return $this->isNoAppeal() ? 'AG decided not to appeal' : self::STATUSES[$this->status] ?? ucfirst((string) $this->status);
     }
 }

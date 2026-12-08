@@ -426,7 +426,7 @@ class AppealProcedureTest extends TestCase
         // Only the AG advises.
         $this->actingAs($this->lawyer)->get($advise)->assertForbidden();
         $this->actingAs($this->dpp)->post($store, ['grounds' => ['x']])->assertForbidden();
-        $this->actingAs($this->ag)->get(route('crime.court-cases.show', $courtCase->id))->assertOk()->assertSee('Advise appeal');
+        $this->actingAs($this->ag)->get(route('crime.court-cases.show', $courtCase->id))->assertOk()->assertSee('Decide on an appeal');
         $this->actingAs($this->ag)->get($advise)->assertOk();
 
         $this->actingAs($this->ag)->post($store, ['grounds' => ['', ' ']])->assertSessionHasErrors('grounds');
@@ -477,9 +477,9 @@ class AppealProcedureTest extends TestCase
         [$case, $courtCase] = $this->judgedCase('not_guilty');
         $page = fn (User $u) => $this->actingAs($u)->get(route('crime.criminalCase.show', $case->id))->assertOk();
 
-        // Lost, nothing advised yet: with the AG, who gets "Advise appeal".
+        // Lost, nothing advised yet: with the AG, who gets "Decide on an appeal".
         $page($this->ag)->assertSee('with the AG')->assertSee(route('crime.appeal-assessments.advise', $courtCase->id), false);
-        $page($this->lawyer)->assertSee('with the AG')->assertDontSee('Advise appeal');
+        $page($this->lawyer)->assertSee('with the AG')->assertDontSee('Decide on an appeal');
 
         // AG advised: with the DPP, who gets "Pass to lawyer".
         $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $courtCase->id), ['grounds' => ['Misdirection']]);

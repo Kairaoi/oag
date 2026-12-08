@@ -179,7 +179,7 @@
 
             @if ($appealAssessment)
                 <p class="mb-3">
-                    {{ $appealAssessment->has_grounds ? 'The lawyer has identified grounds for appeal' : 'The lawyer found no grounds for appeal' }}
+                    {{ $appealAssessment->isNoAppeal() ? 'The AG decided not to appeal' : ($appealAssessment->isAgAdvice() ? 'The AG advised an appeal' : ($appealAssessment->has_grounds ? 'The lawyer has identified grounds for appeal' : 'The lawyer found no grounds for appeal')) }}
                     @if ($appealAssessment->has_grounds) ({{ $appealAssessment->grounds()->count() }} ground(s)) @endif.
                 </p>
                 <a href="{{ route('crime.appeal-assessments.show', $appealAssessment->id) }}" class="btn btn-primary">View assessment</a>
@@ -189,8 +189,8 @@
                 <p class="text-muted mb-0">This judgment was replaced by a new trial.</p>
             @elseif (auth()->user()->can('DecideAppealGrounds:Case') && in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true))
                 {{-- Procedure 16(1): the AG advises the DPP to lodge an appeal on a lost case. --}}
-                <p class="text-muted">The case was lost. If there are grounds, advise the DPP to lodge an appeal; the DPP passes the file to the assigned lawyer.</p>
-                <a href="{{ route('crime.appeal-assessments.advise', $courtCase->id) }}" class="btn btn-primary"><i class="fas fa-balance-scale me-1"></i>Advise appeal</a>
+                <p class="text-muted">The case was lost. Decide whether to appeal. If yes, the DPP passes the file to the lawyer; if not, the DPP closes the case.</p>
+                <a href="{{ route('crime.appeal-assessments.advise', $courtCase->id) }}" class="btn btn-primary"><i class="fas fa-balance-scale me-1"></i>Decide on an appeal</a>
             @else
                 <p class="text-muted mb-0">
                     @if (in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true))

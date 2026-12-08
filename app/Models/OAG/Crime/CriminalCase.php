@@ -268,6 +268,14 @@ class CriminalCase extends Model
             && ! AppealDetail::currentRound()->where('case_id', $this->id)->exists() && ! CourtOfAppeal::currentRound()->where('case_id', $this->id)->exists();
     }
 
+    /** The AG's recorded decision not to appeal the current judgment, if any. */
+    public function noAppealDecision(): ?AppealAssessment
+    {
+        $judgment = CourtCase::currentRound()->where('case_id', $this->id)->latest('id')->first();
+
+        return $judgment ? AppealAssessment::with('ag')->where('court_case_id', $judgment->id)->where('ag_decision', 'no_appeal')->first() : null;
+    }
+
     /** No more court dates on a closed case, or a lost one that nobody has appealed. */
     public function mayHaveHearings(): bool
     {

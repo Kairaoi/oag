@@ -64,9 +64,9 @@ class AppealAssessmentWorkflowTest extends TestCase
 
         // Lawyers no longer start a grounds assessment; the AG advises.
         $this->actingAs($this->lawyer)->get(route('crime.court-cases.show', $courtCase->id))
-            ->assertOk()->assertDontSee('Assess grounds for appeal')->assertDontSee('Advise appeal');
+            ->assertOk()->assertDontSee('Assess grounds for appeal')->assertDontSee('Decide on an appeal');
         $this->actingAs($this->ag)->get(route('crime.court-cases.show', $courtCase->id))
-            ->assertOk()->assertSee('Advise appeal');
+            ->assertOk()->assertSee('Decide on an appeal');
 
         // A real upload whose type is read from its bytes, as on the server.
         $real = function (string $name, string $bytes) {

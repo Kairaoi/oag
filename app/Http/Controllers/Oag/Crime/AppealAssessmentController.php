@@ -16,6 +16,7 @@ use Illuminate\Validation\Rule;
 /**
  * Grounds for appeal after a lost case (procedure step 16):
  *
+ *   The AG decides not to appeal (the DPP then closes the case), or
  *   AG (DecideAppealGrounds) advises an appeal and sets out the grounds  ->  DPP (Allocate:Case)
  *   passes the file to the assigned lawyer  ->  the lawyer lodges the
  *   Republic's appeal and later records the outcome and the court's
@@ -38,6 +39,9 @@ class AppealAssessmentController extends Controller
         return view('oag.crime.appeal_assessments.show', [
             'assessment' => $assessment,
             'canRecordOutcome' => $assessment->canRecordOutcome() && $this->userCanActAsLawyer($assessment),
+            // The AG may still change a decision not to appeal while the case is open.
+            'canChangeDecision' => $assessment->isNoAppeal() && ! $assessment->retrial_id
+                && $assessment->case?->status === 'accepted' && $user->can('DecideAppealGrounds:Case'),
             'canDppPass' => $assessment->status === AppealAssessment::STATUS_ADVISED && $user->can('Allocate:Case'),
         ]);
     }
@@ -51,19 +55,26 @@ class AppealAssessmentController extends Controller
         $courtCase = CourtCase::with('case')->findOrFail($courtCaseId);
         $this->assertAgCanAdvise($courtCase);
 
-        if ($existing = AppealAssessment::where('court_case_id', $courtCase->id)->first()) {
+        $existing = AppealAssessment::where('court_case_id', $courtCase->id)->first();
+        if ($existing && ! $existing->isNoAppeal()) {
             return redirect()->route('crime.appeal-assessments.show', $existing->id)
                 ->with('status', 'Grounds for appeal are already being handled for this court case.');
         }
 
-        return view('oag.crime.appeal_assessments.advise', compact('courtCase'));
+        return view('oag.crime.appeal_assessments.advise', compact('courtCase', 'existing'));
     }
 
     public function adviseStore(Request $request, $courtCaseId)
     {
         $courtCase = CourtCase::with('case')->findOrFail($courtCaseId);
         $this->assertAgCanAdvise($courtCase);
-        abort_if(AppealAssessment::where('court_case_id', $courtCase->id)->exists(), 403, 'Grounds for appeal are already being handled for this court case.');
+        $existing = AppealAssessment::where('court_case_id', $courtCase->id)->first();
+        abort_if($existing && ! $existing->isNoAppeal(), 403, 'Grounds for appeal are already being handled for this court case.');
+
+        $request->validate(['decision' => 'nullable|in:appeal,no_appeal']);
+        if ($request->input('decision') === 'no_appeal') {
+            return $this->storeNoAppeal($request, $courtCase);
+        }
 
         $data = $request->validate([
             'grounds' => 'required|array|min:1',
@@ -82,9 +93,8 @@ class AppealAssessmentController extends Controller
         }
 
         $assessment = DB::transaction(function () use ($courtCase, $data, $grounds) {
-            $assessment = AppealAssessment::create([
+            $assessment = AppealAssessment::updateOrCreate(['court_case_id' => $courtCase->id], [
                 'case_id' => $courtCase->case_id,
-                'court_case_id' => $courtCase->id,
                 'lawyer_id' => $courtCase->case->lawyer_id,
                 'has_grounds' => true,
                 'status' => AppealAssessment::STATUS_ADVISED,
@@ -106,6 +116,31 @@ class AppealAssessmentController extends Controller
 
         return redirect()->route('crime.appeal-assessments.show', $assessment->id)
             ->with('status', 'Appeal advised. The DPP will pass the file to the assigned lawyer.');
+    }
+
+    /** The AG decides not to appeal: the DPP is told and can close the case. */
+    private function storeNoAppeal(Request $request, CourtCase $courtCase)
+    {
+        $data = $request->validate(['no_appeal_reason' => 'required|string|max:5000'], [
+            'no_appeal_reason.required' => 'Write the reason for not appealing.',
+        ]);
+
+        $assessment = AppealAssessment::updateOrCreate(['court_case_id' => $courtCase->id], [
+            'case_id' => $courtCase->case_id,
+            'lawyer_id' => $courtCase->case->lawyer_id,
+            'has_grounds' => false,
+            'status' => AppealAssessment::STATUS_CONFIRMED,
+            'ag_id' => auth()->id(),
+            'ag_decision' => 'no_appeal',
+            'ag_comments' => $data['no_appeal_reason'],
+            'ag_decided_at' => now(),
+            'created_by' => auth()->id(),
+        ]);
+        AppealNeedsAction::send(User::role('dpp')->get(), $courtCase->case,
+            'The AG decided not to appeal. You can close the case', route('crime.criminalCase.close', $courtCase->case_id));
+
+        return redirect()->route('crime.appeal-assessments.show', $assessment->id)
+            ->with('status', 'Decision saved: no appeal. The DPP has been told and can close the case.');
     }
 
     /**

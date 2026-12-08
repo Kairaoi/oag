@@ -33,9 +33,9 @@
     if ($case->status === 'accepted' && $lost && $judgedId && empty($row->appeal_count)) {
         if (!$assessmentId) {
             $who = 'AG';
-            $nextNote = 'The case was lost. The AG decides whether to advise the DPP to appeal (procedure 16). If not, the DPP closes the case.';
+            $nextNote = 'The case was lost. The AG decides whether to appeal (procedure 16). If not, the DPP closes the case.';
             if ($user->can('DecideAppealGrounds:Case')) {
-                $nextAction = ['Advise appeal', route('crime.appeal-assessments.advise', $judgedId), 'fa-balance-scale'];
+                $nextAction = ['Decide on an appeal', route('crime.appeal-assessments.advise', $judgedId), 'fa-balance-scale'];
             } elseif ($user->can('Close:Case') && !empty($row->can_close)) {
                 $nextAction = ['Close case (no appeal)', route('crime.criminalCase.close', $case->id), 'fa-lock'];
             }
@@ -45,7 +45,13 @@
             if ($user->can('Allocate:Case')) {
                 $nextAction = ['Pass to lawyer', route('crime.appeal-assessments.show', $assessmentId), 'fa-share'];
             }
-        } elseif ($assessmentStatus === 'confirmed') {
+        } elseif (!empty($row->ag_declined_appeal)) {
+            $who = 'DPP';
+            $nextNote = 'The AG decided not to appeal. The DPP closes the case.';
+            if ($user->can('Close:Case') && !empty($row->can_close)) {
+                $nextAction = ['Close case (no appeal)', route('crime.criminalCase.close', $case->id), 'fa-lock'];
+            }
+        } elseif ($assessmentStatus === 'confirmed' && ($row->confirmed_grounds_count ?? 0) > 0) {
             $who = 'Lawyer';
             $nextNote = 'The AG advised an appeal and the DPP passed it on. The lawyer lodges the appeal (Appellant).';
             if ($user->hasRole('user') && (int) $case->lawyer_id === (int) $user->id) {
@@ -270,7 +276,7 @@
                         @endif
                         @isset($groundsLink)
                             <a class="list-group-item list-group-item-action" href="{{ $groundsLink }}">
-                                <i class="fas fa-balance-scale me-2 text-primary"></i> Grounds for appeal
+                                <i class="fas fa-balance-scale me-2 text-primary"></i> {{ !empty($row->ag_declined_appeal) ? 'AG decision: no appeal' : 'Grounds for appeal' }}
                             </a>
                         @endisset
                         @if ($canSeeRecords)

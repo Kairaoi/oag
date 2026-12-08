@@ -185,6 +185,58 @@ class CriminalCaseLifecycleTest extends TestCase
         $this->assertNotSame('closed', $case->fresh()->status);
     }
 
+    public function test_ag_decides_not_to_appeal_and_the_dpp_closes(): void
+    {
+        $case = $this->makeCase();
+        $court = $this->addCourtCase($case, judged: true);
+        $court->update(['verdict' => 'not_guilty']);
+        $decide = route('crime.appeal-assessments.advise.store', $court->id);
+        $form = route('crime.appeal-assessments.advise', $court->id);
+        $submissions = route('crime.ag-reviews.index');
+
+        // The lost case waits for the AG on the submissions page, and for nobody else.
+        $this->actingAs($this->hod)->get($submissions)->assertOk()->assertDontSee($form, false);
+        $this->post($decide, ['decision' => 'no_appeal', 'no_appeal_reason' => 'x'])->assertForbidden();
+        $this->actingAs($this->ag)->get($submissions)->assertOk()->assertSee($form, false)->assertSee('Last day to appeal')->assertDontSee('All clear');
+        $this->get($form)->assertOk()->assertSee('Do not appeal');
+        $this->post($decide, ['decision' => 'no_appeal'])->assertSessionHasErrors('no_appeal_reason');
+        $this->post($decide, ['decision' => 'no_appeal', 'no_appeal_reason' => 'Findings of fact.'])->assertSessionHasNoErrors();
+        $this->get($submissions)->assertOk()->assertDontSee($form, false);
+
+        $decision = AppealAssessment::where('court_case_id', $court->id)->sole();
+        $this->get(route('crime.appeal-assessments.show', $decision->id))->assertOk()->assertSee('Findings of fact.')->assertSee('Change decision');
+        $this->get(route('crime.court-cases.show', $court->id))->assertOk()->assertSee('The AG decided not to appeal');
+
+        // The DPP is told, and closes without the tick. The lawyer cannot appeal.
+        $this->assertSame(1, $this->hod->notifications()->where('data', 'like', '%decided not to appeal%')->count());
+        $row = $this->datatableRow($case, $this->hod);
+        $this->assertTrue($row->can_close);
+        $this->assertFalse($row->awaiting_ag_appeal);
+        $this->assertNull($row->appeal_deadline);
+        $this->assertEquals(0, $row->confirmed_grounds_count);
+        $this->get(route('home'))->assertOk()->assertSee('Finished matters ready to close');
+        $this->get(route('crime.criminalCase.show', $case->id))->assertOk()->assertSee('The AG decided not to appeal. The DPP closes the case.');
+        $this->get(route('crime.caseTimeline', $case->id))->assertOk()->assertSee('AG Decided Not to Appeal');
+        $this->get(route('crime.criminalCase.close', $case->id))->assertOk()->assertSee('Findings of fact.')->assertDontSee('name="no_appeal"', false);
+
+        // The AG changes the decision: the case can no longer be closed.
+        $this->actingAs($this->ag)->get($form)->assertOk()->assertSee('Findings of fact.');
+        $this->post($decide, ['decision' => 'appeal', 'grounds' => ['Misdirection']])->assertSessionHasNoErrors();
+        $this->assertSame(AppealAssessment::STATUS_ADVISED, $decision->fresh()->status);
+        $this->assertTrue($decision->fresh()->has_grounds);
+        $this->assertFalse($this->datatableRow($case, $this->hod)->can_close);
+        $this->actingAs($this->ag)->post($decide, ['decision' => 'no_appeal', 'no_appeal_reason' => 'x'])->assertForbidden();
+
+        $other = $this->makeCase();
+        $lost = $this->addCourtCase($other, judged: true);
+        $lost->update(['verdict' => 'dismissed']);
+        $this->post(route('crime.appeal-assessments.advise.store', $lost->id), ['decision' => 'no_appeal', 'no_appeal_reason' => 'No error of law.']);
+        $this->actingAs($this->hod)->post(route('crime.criminalCase.close.store', $other->id), [
+            'closed_at' => now()->toDateString(), 'closure_notes' => 'Dismissed.',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('closed', $other->fresh()->status);
+    }
+
     // --- Appeals need a judgment -------------------------------------
 
     public function test_appeal_and_court_of_appeal_require_a_delivered_judgment(): void

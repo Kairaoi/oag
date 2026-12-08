@@ -480,7 +480,7 @@ $(document).ready(function () {
                         if (canAdviseAppealNow) {
                             wf += `<li>
                                 <a class="dropdown-item" href="${routeUrls.adviseAppeal.replace(':id', row.latest_judged_court_case_id)}">
-                                    <i class="fas fa-balance-scale text-primary"></i> Advise Appeal
+                                    <i class="fas fa-balance-scale text-primary"></i> Decide on an appeal
                                 </a>
                             </li>`;
                         }

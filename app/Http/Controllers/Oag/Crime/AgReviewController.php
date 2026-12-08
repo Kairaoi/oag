@@ -70,7 +70,12 @@ class AgReviewController extends Controller
         }
         $queue = $queue->sortBy(fn ($r) => $r->{$queueSince} ?? $r->submitted_at)->values();
 
-        return view('oag.crime.ag_reviews.index', compact('queue', 'queueTitle', 'queueSince', 'stageCounts'));
+        // Procedure 16: lost cases also wait for the AG, to decide on an appeal.
+        $lostCases = $user->can('DecideAppealGrounds:Case')
+            ? $this->criminalCaseRepository->getForDataTable()->where('awaiting_ag_appeal', true)->unique('id')->sortBy('appeal_deadline')->values()
+            : collect();
+
+        return view('oag.crime.ag_reviews.index', compact('lostCases', 'queue', 'queueTitle', 'queueSince', 'stageCounts'));
     }
 
     /** The criminal-division roles, or anyone given its permissions directly (e.g. a deputy allocator). */

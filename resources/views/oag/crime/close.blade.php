@@ -27,7 +27,7 @@
         </div>
         <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-outline-secondary">Back to cases</a>
     @else
-        @if ($judgment?->lastDayToAppeal())
+        @if ($judgment?->lastDayToAppeal() && ! ($lost && $noAppeal))
             @include('oag.crime._appeal_deadline', ['deadline' => $judgment->lastDayToAppeal(), 'lost' => in_array($judgment->verdict, ['not_guilty', 'dismissed'], true)])
         @endif
         <div class="card">
@@ -52,9 +52,14 @@
                                   placeholder="{{ $lost ? 'e.g. Found not guilty; the AG decided not to appeal.' : 'e.g. Convicted and sentenced; no appeal lodged within time.' }}">{{ old('closure_notes') }}</textarea>
                         @error('closure_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
-                    @if ($lost)
+                    @if ($lost && $noAppeal)
+                        <div class="alert alert-success">
+                            <strong>The AG decided not to appeal</strong> ({{ $noAppeal->ag->name ?? 'AG' }}, {{ $noAppeal->ag_decided_at->timezone('Pacific/Tarawa')->format('j M Y') }}).
+                            <div class="mt-1" style="white-space: pre-line;">{{ $noAppeal->ag_comments }}</div>
+                        </div>
+                    @elseif ($lost)
                         <div class="alert alert-warning">
-                            <p class="mb-2">This case was lost. The AG decides whether to appeal before it is closed.</p>
+                            <p class="mb-2">This case was lost, and the AG has not recorded a decision on an appeal. Tick the box only if the AG has told you there will be no appeal.</p>
                             <div class="form-check">
                                 <input type="checkbox" name="no_appeal" id="no_appeal" value="1" required class="form-check-input @error('no_appeal') is-invalid @enderror" @checked(old('no_appeal'))>
                                 <label for="no_appeal" class="form-check-label fw-semibold">The AG has decided not to appeal</label>

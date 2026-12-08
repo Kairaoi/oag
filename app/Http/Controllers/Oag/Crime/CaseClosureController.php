@@ -27,6 +27,7 @@ class CaseClosureController extends Controller
             'judgment' => $this->judgmentStillAppealable($case),
             'blockers' => $this->caseClosureBlockers($case),
             'lost' => $case->lostWithoutAppeal(),
+            'noAppeal' => $case->noAppealDecision(),
         ]);
     }
 
@@ -36,12 +37,13 @@ class CaseClosureController extends Controller
 
         $case = CriminalCase::findOrFail($id);
 
-        $lost = $case->lostWithoutAppeal();
+        // The DPP only has to confirm it when the AG's decision is not in the system.
+        $confirm = $case->lostWithoutAppeal() && ! $case->noAppealDecision();
         $data = $request->validate([
             'closed_at' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
             'closure_notes' => 'required|string|max:5000',
             // Procedure 16: on a lost case the AG decides on an appeal first.
-            'no_appeal' => $lost ? 'accepted' : 'nullable',
+            'no_appeal' => $confirm ? 'accepted' : 'nullable',
         ], [
             'no_appeal.accepted' => 'Tick the box to confirm that the AG has decided not to appeal.',
             'closure_notes.required' => 'Please record why the case is being closed.',
@@ -58,7 +60,7 @@ class CaseClosureController extends Controller
             'status' => 'closed',
             'closed_at' => $data['closed_at'],
             'closed_by' => auth()->id(),
-            'closure_notes' => $data['closure_notes'] . ($lost ? "\nThe DPP confirmed that the AG decided not to appeal." : ''),
+            'closure_notes' => $data['closure_notes'] . ($confirm ? "\nThe DPP confirmed that the AG decided not to appeal." : ''),
             'updated_by' => auth()->id(),
         ]);
 

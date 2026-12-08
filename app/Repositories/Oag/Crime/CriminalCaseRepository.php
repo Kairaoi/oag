@@ -187,6 +187,7 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             && $row->open_appeal_notice_count == 0;
         // Procedure 16: the DPP should not close a lost case before the AG has decided on an appeal.
         $row->awaiting_ag_appeal = $row->case_status === 'Judgment — Lost' && $row->status === 'accepted' && ! $row->latest_assessment_id;
+        $row->ag_declined_appeal = $row->case_status === 'Judgment — Lost' && $row->latest_assessment_status === 'confirmed' && $row->confirmed_grounds_count == 0;
         // Procedure 15(1): a won case's file goes back to the Police via the Registry.
         // Not when the accused won on appeal, or the appeal's result is missing.
         $row->final_result = \App\Support\CaseResult::final($row);
@@ -194,8 +195,8 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             && $row->latest_verdict === 'guilty'
             && $row->final_result === 'win'
             && $row->police_return_count == 0;
-        // Last day to appeal, while a judgment stands and nobody has appealed.
-        $row->appeal_deadline = $row->status === 'accepted' && $row->appeal_count == 0 && $row->latest_verdict !== 'withdrawn'
+        // Last day to appeal, while a judgment stands, nobody has appealed and the AG has not decided against it.
+        $row->appeal_deadline = ! $row->ag_declined_appeal && $row->status === 'accepted' && $row->appeal_count == 0 && $row->latest_verdict !== 'withdrawn'
             && in_array($row->case_status, ['Judgment Delivered', 'Judgment — Won', 'Judgment — Lost'], true)
             ? \App\Models\OAG\Crime\CourtCase::appealDeadline($row->latest_judgment_date, $row->latest_appeal_deadline)?->toDateString()
             : null;

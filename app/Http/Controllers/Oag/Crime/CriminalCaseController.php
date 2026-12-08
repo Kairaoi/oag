@@ -862,10 +862,10 @@ public function showCaseTimeline($id)
         $events[] = [
             'cycle' => $roundOf($assessment),
             'date' => $stamped($assessment->ag_decided_at),
-            'stage' => 'Appeal Advised by AG',
+            'stage' => $assessment->isNoAppeal() ? 'AG Decided Not to Appeal' : 'Appeal Advised by AG',
             'icon' => 'fa-balance-scale',
             'color' => 'warning',
-            'summary' => trim('The Attorney General advised an appeal.' . ($assessment->ag_comments ? ' ' . $assessment->ag_comments : '')),
+            'summary' => trim(($assessment->isNoAppeal() ? 'The Attorney General decided not to appeal.' : 'The Attorney General advised an appeal.') . ($assessment->ag_comments ? ' ' . $assessment->ag_comments : '')),
         ];
         if ($assessment->appeal_outcome) {
             $events[] = [

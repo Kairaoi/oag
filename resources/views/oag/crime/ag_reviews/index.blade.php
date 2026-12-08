@@ -60,12 +60,32 @@
     @if ($queueTitle)
         <div class="d-flex align-items-center gap-2 mb-2">
             <h2 class="h5 mb-0" style="color:#0a2463;">{{ $queueTitle }}</h2>
-            <span class="badge rounded-pill {{ $queue->isEmpty() ? 'bg-light text-muted border' : 'bg-warning text-dark' }}">{{ $queue->count() }}</span>
+            <span class="badge rounded-pill {{ $queue->isEmpty() && $lostCases->isEmpty() ? 'bg-light text-muted border' : 'bg-warning text-dark' }}">{{ $queue->count() + $lostCases->count() }}</span>
         </div>
-        @if ($queue->isEmpty())
+        @if ($queue->isEmpty() && $lostCases->isEmpty())
             <div class="sb-clear mb-4"><i class="fas fa-check-circle"></i><div><div class="fw-semibold text-dark">All clear</div><div class="small">Nothing is waiting on you.</div></div></div>
         @else
             <div class="sb-queue mb-4">
+                @foreach ($lostCases as $row)
+                    @php
+                        $lastDay = $row->appeal_deadline ? \Carbon\Carbon::parse($row->appeal_deadline) : null;
+                        $left = $lastDay ? \App\Models\OAG\Crime\CourtCase::daysLeft($lastDay) : null;
+                    @endphp
+                    <div class="sb-item {{ $left !== null && $left <= 7 ? 'overdue' : '' }}">
+                        <div class="d-flex justify-content-between gap-2">
+                            <div class="name">{{ $row->case_name }}</div>
+                            <span class="badge bg-danger align-self-start">Case lost</span>
+                        </div>
+                        <div class="sub">{{ $row->case_file_number }} &middot; judgment {{ $fmt($row->latest_judgment_date) }}</div>
+                        <div class="rec"><i class="fas fa-balance-scale me-1 text-muted"></i>Should the OAG appeal?</div>
+                        @if ($lastDay)
+                            <div class="wait"><i class="far fa-clock me-1"></i>{{ $left < 0 ? 'The last day to appeal was ' . $fmt($lastDay) : 'Last day to appeal: ' . $fmt($lastDay) . ' (' . ($left === 0 ? 'today' : $left . ' ' . \Illuminate\Support\Str::plural('day', $left) . ' left') . ')' }}</div>
+                        @endif
+                        <div class="mt-1">
+                            <a href="{{ route('crime.appeal-assessments.advise', $row->latest_judged_court_case_id) }}" class="btn btn-primary btn-sm"><i class="fas fa-balance-scale me-1"></i> Decide on an appeal</a>
+                        </div>
+                    </div>
+                @endforeach
                 @foreach ($queue as $row)
                     @php
                         $since = $row->{$queueSince} ?? $row->submitted_at;
