@@ -220,7 +220,7 @@
                         <div class="d-flex justify-content-between gap-2">
                             <div><span class="fw-semibold">Ground {{ $loop->iteration }}.</span> <span style="white-space: pre-line;">{{ $ground->ground }}</span></div>
                             @if ($ground->court_finding)
-                                <span class="badge bg-light text-dark border align-self-start">{{ $ground->court_finding_label }}</span>
+                                <span class="badge bg-light text-dark border align-self-start">{{ $ground->court_finding_label }}: {{ \App\Models\OAG\Crime\AppealAssessmentGround::FINDING_MEANINGS[$ground->court_finding] ?? '' }}</span>
                             @endif
                         </div>
                         @if ($ground->court_principles)

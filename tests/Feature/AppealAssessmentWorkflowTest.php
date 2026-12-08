@@ -149,7 +149,7 @@ class AppealAssessmentWorkflowTest extends TestCase
         $this->get($outcome)->assertOk()->assertSee('The appeal was lost, but every ground is upheld');
 
         // Once the case is closed, saved findings are locked; a missing one can still be added.
-        $page()->assertSee('Change the findings');
+        $page()->assertSee('Change the findings')->assertSee('Upheld: the court agreed');
         $courtCase->case->update(['status' => 'closed']);
         $page()->assertDontSee('Change the findings');
         $this->get($outcome)->assertForbidden();
