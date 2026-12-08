@@ -85,6 +85,17 @@
         <div class="text-muted small"><i class="far fa-calendar-alt me-1"></i>{{ now('Pacific/Tarawa')->format('l, j F Y') }}</div>
     </div>
 
+    {{-- DPP and administrator only --}}
+    @if ($pendingUpdates)
+        <div class="alert alert-warning">
+            <strong><i class="fas fa-exclamation-triangle me-1"></i> Database needs an update.</strong>
+            Ask the server person to back up the database, then run <code>php artisan migrate --force</code> on the server.
+            <div class="small mt-1">Waiting: {{ implode(', ', $pendingUpdates) }}</div>
+        </div>
+    @elseif ($pendingUpdates === [])
+        <div class="small text-success mb-3"><i class="fas fa-check-circle me-1"></i> Database is up to date</div>
+    @endif
+
     @if ($inCrime)
         {{-- Find a case --}}
         <form class="dash-search mb-4" action="{{ route('crime.boards.index') }}" method="GET" role="search">

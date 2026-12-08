@@ -52,8 +52,23 @@ class HomeController extends Controller
             'myCaseCount' => $myCaseCount,
             'recentCases' => $recentCases,
             'casesTitle' => $ownList ? 'Your cases' : 'Recent cases',
+            'pendingUpdates' => $user->hasAnyRole(['dpp', 'super_admin']) ? $this->pendingDatabaseUpdates() : null,
             'shortcuts' => $inCrime ? $this->shortcutsFor($user) : [],
         ]);
+    }
+
+    /**
+     * Database updates in the code that have not been run on this server.
+     * Null when it cannot be checked: the dashboard must never fail over this.
+     */
+    private function pendingDatabaseUpdates(): ?array
+    {
+        return rescue(function () {
+            $migrator = app('migrator');
+            $files = $migrator->getMigrationFiles([...$migrator->paths(), database_path('migrations')]);
+
+            return array_values(array_diff(array_keys($files), $migrator->getRepository()->getRan()));
+        });
     }
 
     private function roleLabel(User $user): ?string
