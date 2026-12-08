@@ -193,7 +193,7 @@
                 <span>Grounds of appeal ({{ $assessment->grounds->count() }})</span>
                 @if ($canRecordOutcome)
                     <a href="{{ route('crime.appeal-assessments.outcome.edit', $assessment->id) }}" class="btn btn-sm btn-primary">
-                        <i class="fas fa-gavel me-1"></i>Record the court's findings
+                        <i class="fas fa-gavel me-1"></i>{{ $assessment->grounds->contains(fn ($g) => ! $g->court_finding) ? 'Record the court\'s findings' : 'Change the findings' }}
                     </a>
                 @endif
             </div>

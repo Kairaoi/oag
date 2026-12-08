@@ -190,7 +190,7 @@ class AppealAssessmentController extends Controller
     {
         $assessment = AppealAssessment::with(['courtCase.case', 'grounds'])->findOrFail($id);
         $this->authorizeLawyer($assessment->courtCase, requireActionable: false);
-        abort_unless($assessment->canRecordOutcome(), 403, 'Record the result on the appeal first. The findings on each ground come after the court has decided.');
+        abort_unless($assessment->canRecordOutcome(), 403, $this->whyNoFindings($assessment));
 
         return view('oag.crime.appeal_assessments.outcome', compact('assessment'));
     }
@@ -199,14 +199,15 @@ class AppealAssessmentController extends Controller
     {
         $assessment = AppealAssessment::with(['courtCase.case', 'grounds'])->findOrFail($id);
         $this->authorizeLawyer($assessment->courtCase, requireActionable: false);
-        abort_unless($assessment->canRecordOutcome(), 403, 'Record the result on the appeal first. The findings on each ground come after the court has decided.');
+        abort_unless($assessment->canRecordOutcome(), 403, $this->whyNoFindings($assessment));
 
-        $groundIds = $assessment->grounds->pluck('id')->all();
+        $groundIds = $assessment->groundsToRecord()->pluck('id')->all();
 
         // Every ground needs a finding ("Not determined" when the court left it open).
         $rules = ['findings' => 'required|array', 'findings.*.court_principles' => 'nullable|string'];
         $messages = [];
-        foreach ($groundIds as $i => $groundId) {
+        foreach ($assessment->groundsToRecord() as $i => $ground) {
+            $groundId = $ground->id;
             $rules["findings.$groundId.court_finding"] = ['required', Rule::in(array_keys(\App\Models\OAG\Crime\AppealAssessmentGround::FINDINGS))];
             $messages["findings.$groundId.court_finding.required"] = 'Choose a finding for ground ' . ($i + 1) . '.';
         }
@@ -228,6 +229,13 @@ class AppealAssessmentController extends Controller
 
         return redirect()->route('crime.appeal-assessments.show', $assessment->id)
             ->with('status', 'Findings saved.');
+    }
+
+    private function whyNoFindings(AppealAssessment $assessment): string
+    {
+        return $assessment->case?->status === 'closed'
+            ? 'This case is closed, so its findings can no longer be changed.'
+            : 'Record the result on the appeal first. The findings on each ground come after the court has decided.';
     }
 
     /**

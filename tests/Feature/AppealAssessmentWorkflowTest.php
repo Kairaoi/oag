@@ -98,7 +98,7 @@ class AppealAssessmentWorkflowTest extends TestCase
         $this->assertNotSame('closed', $courtCase->case->fresh()->status);
 
         $this->actingAs($this->lawyer)->get(route('crime.appeal-assessments.show', $assessment->id))
-            ->assertOk()->assertDontSee("Record the court's findings", false);
+            ->assertOk()->assertDontSee("Record the court's findings");
 
         // The findings wait until the appeal is lodged and its result recorded.
         $outcome = route('crime.appeal-assessments.outcome.edit', $assessment->id);
@@ -119,7 +119,7 @@ class AppealAssessmentWorkflowTest extends TestCase
         $this->actingAs($this->hod)->get(route('crime.criminalCase.show', $courtCase->case_id))->assertOk()
             ->assertSee('Appeal Decided')->assertSee('The DPP closes the case.')->assertSee(route('crime.criminalCase.close', $courtCase->case_id), false);
         $this->actingAs($this->lawyer);
-        $this->get(route('crime.appeal-assessments.show', $assessment->id))->assertOk()->assertSee("Record the court's findings", false)->assertSee('Court of Appeal: Won');
+        $this->get(route('crime.appeal-assessments.show', $assessment->id))->assertOk()->assertSee("Record the court's findings")->assertSee('Court of Appeal: Won');
         $this->get($outcome)->assertOk()->assertSee('Partly upheld: the court agreed with some of it')->assertSee('Court of Appeal: Won')->assertDontSee('name="appeal_outcome"', false);
 
         $grounds = $assessment->grounds;
@@ -147,6 +147,19 @@ class AppealAssessmentWorkflowTest extends TestCase
         $assessment->grounds()->update(['court_finding' => 'upheld']);
         $page()->assertSee('The appeal was lost, but every ground is upheld');
         $this->get($outcome)->assertOk()->assertSee('The appeal was lost, but every ground is upheld');
+
+        // Once the case is closed, saved findings are locked; a missing one can still be added.
+        $page()->assertSee('Change the findings');
+        $courtCase->case->update(['status' => 'closed']);
+        $page()->assertDontSee('Change the findings');
+        $this->get($outcome)->assertForbidden();
+        $grounds[1]->fresh()->update(['court_finding' => null]);
+        $page()->assertSee("Record the court's findings");
+        $this->get($outcome)->assertOk()->assertSee('Ground 2.')->assertDontSee('Ground 1.');
+        $this->put(route('crime.appeal-assessments.outcome.update', $assessment->id), ['findings' => [
+            $grounds[0]->id => ['court_finding' => 'rejected'], $grounds[1]->id => ['court_finding' => 'rejected'],
+        ]])->assertSessionHasNoErrors();
+        $this->assertSame(['upheld', 'rejected'], $assessment->grounds()->pluck('court_finding')->all());
     }
 
     public function test_lawyer_grounds_assessment_route_is_gone(): void

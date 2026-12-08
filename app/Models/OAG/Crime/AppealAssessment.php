@@ -143,7 +143,13 @@ class AppealAssessment extends Model
         $decided = $this->decidedAppeal();
 
         return $this->status === self::STATUS_CONFIRMED && $this->has_grounds
-            && $decided && $decided->appeal_status !== 'withdrawn';
+            && $decided && $decided->appeal_status !== 'withdrawn' && $this->groundsToRecord()->isNotEmpty();
+    }
+
+    /** Grounds whose finding may be typed: all of them, but on a closed case only those still missing one. */
+    public function groundsToRecord(): \Illuminate\Support\Collection
+    {
+        return $this->case?->status === 'closed' ? $this->grounds->whereNull('court_finding') : $this->grounds;
     }
 
     /** The Republic's appeal on these grounds, at the highest court that has decided it. */

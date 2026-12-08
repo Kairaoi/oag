@@ -27,9 +27,9 @@
         <div class="card mb-4">
             <div class="card-header">Grounds of appeal</div>
             <div class="card-body">
-                @foreach ($assessment->grounds as $ground)
+                @foreach ($assessment->groundsToRecord() as $i => $ground)
                     <div class="border rounded p-3 mb-3">
-                        <div class="mb-2"><span class="fw-semibold">Ground {{ $loop->iteration }}.</span> <span style="white-space: pre-line;">{{ $ground->ground }}</span></div>
+                        <div class="mb-2"><span class="fw-semibold">Ground {{ $i + 1 }}.</span> <span style="white-space: pre-line;">{{ $ground->ground }}</span></div>
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label small" for="finding_{{ $ground->id }}">Finding</label>
