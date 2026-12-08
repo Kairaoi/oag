@@ -146,6 +146,7 @@ class CourtCaseController extends Controller
         if (! $created) {
             return $this->alreadyRecorded($courtCase);
         }
+        \App\Support\AppealResult::announceVerdict($courtCase, null);
 
         return redirect()->route('crime.court-cases.show', $courtCase->id)
             ->with('success', 'Court case saved.' . ($courtCase->judgment_delivered_date ? '' : ' When the judgment is delivered, add it here with Edit.'));
@@ -191,7 +192,9 @@ class CourtCaseController extends Controller
         $data['case_id'] = $courtCase->case_id;
         $data['updated_by'] = auth()->id();
 
+        $before = $courtCase->judgment_delivered_date ? $courtCase->verdict : null;
         $this->courtCaseRepository->update($id, $data);
+        \App\Support\AppealResult::announceVerdict($courtCase->fresh(), $before);
 
         return redirect()->route('crime.court-cases.show', $id)
             ->with('success', 'Court case updated.');

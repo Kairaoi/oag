@@ -116,7 +116,7 @@ class AgReviewController extends Controller
         }
 
         // Where each case is today, long after its charge was approved.
-        $now = $this->criminalCaseRepository->getForDataTable()->pluck('case_status', 'id');
+        $now = $this->criminalCaseRepository->getForDataTable()->pluck('status_label', 'id');
         $rows->each(fn ($row) => $row->case_now = $now[$row->case_id] ?? null);
 
         return DataTables::of($rows)->make(true);

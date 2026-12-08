@@ -8,22 +8,22 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
 
-/** An appeal has reached the next person, who now has something to do. */
+/** News of an appeal, or of how a case ended, for the people who act on it or follow it. */
 class AppealNeedsAction extends Notification
 {
     use Queueable;
 
     /** Not queued — this app has no queue worker running. */
-    public function __construct(protected CriminalCase $case, protected string $message, protected string $url)
+    public function __construct(protected CriminalCase $case, protected string $message, protected string $url, protected string $subject = 'Appeal')
     {
     }
 
     /** Tells each person; a failed mail never blocks the work itself. */
-    public static function send(iterable $users, CriminalCase $case, string $message, string $url): void
+    public static function send(iterable $users, CriminalCase $case, string $message, string $url, string $subject = 'Appeal'): void
     {
         foreach ($users as $user) {
             try {
-                $user->notify(new self($case, $message, $url));
+                $user->notify(new self($case, $message, $url, $subject));
             } catch (\Throwable $e) {
                 Log::warning('Appeal notification failed', [
                     'recipient_id' => $user->id, 'case_id' => $case->id, 'error' => $e->getMessage(),
@@ -41,7 +41,7 @@ class AppealNeedsAction extends Notification
     public function toMail($notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Appeal — ' . $this->case->case_name)
+            ->subject($this->subject . ' — ' . $this->case->case_name)
             ->greeting('Hello ' . $notifiable->name . ',')
             ->line($this->message)
             ->line('Case: ' . $this->case->case_name)

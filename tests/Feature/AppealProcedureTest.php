@@ -95,6 +95,30 @@ class AppealProcedureTest extends TestCase
         $this->assertSame($courtCase->id, (int) $return->court_case_id);
         $this->assertSame('closed', $case->fresh()->status);
         $this->assertSame('Returned to Police', $this->row($case, $this->registrar)->case_status);
+        // No appeal, and the AG still hears how it ended.
+        $this->assertSame(1, $this->ag->notifications()->where('data', 'like', '%the case is closed. Final result for the OAG: won%')->count());
+    }
+
+    public function test_the_ag_and_dpp_are_told_the_trial_result(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('guilty');
+        $judged = $courtCase->judgment_delivered_date->toDateString();
+        $courtCase->update(['judgment_delivered_date' => null, 'verdict' => null]);
+        $save = fn (?string $verdict) => $this->actingAs($this->lawyer)->put(route('crime.court-cases.update', $courtCase->id), [
+            'charge_file_dated' => $courtCase->charge_file_dated->toDateString(), 'judgment_delivered_date' => $verdict ? $judged : null, 'verdict' => $verdict,
+        ])->assertSessionHasNoErrors();
+        $told = fn () => [$this->ag->notifications()->count(), $this->dpp->notifications()->count(), $this->registrar->notifications()->count()];
+        $last = fn () => $this->ag->notifications()->get()->pluck('data.message')->implode(' ');
+
+        $save(null);
+        $this->assertSame([0, 0, 0], $told());
+        $save('not_guilty');
+        $save('not_guilty'); // saved again: told once
+        $this->assertSame([1, 1, 0], $told());
+        $this->assertStringContainsString('Verdict: Not guilty. Result for the OAG: lost. The AG decides whether to appeal', $last());
+        $save('guilty');
+        $this->assertSame([2, 2, 0], $told());
+        $this->assertStringContainsString('The verdict was changed to: Guilty. Result for the OAG: won', $last());
     }
 
     public function test_lost_case_or_running_appeal_is_not_returned(): void
@@ -468,6 +492,8 @@ class AppealProcedureTest extends TestCase
         $this->actingAs($this->dpp)->post(route('crime.criminalCase.close.store', $case->id), ['closed_at' => $data['appeal_filing_date'], 'closure_notes' => 'Done.'])->assertSessionHasNoErrors();
         $this->assertSame(2, $closed());
 
+        $this->assertSame('Returned to Police', $now());
+
         // Case reviews: how a closed case ended, whether or not its file went back to the Police.
         \DB::table('case_reviews')->updateOrInsert(['case_id' => $case->id], ['evidence_status' => 'sufficient_evidence', 'review_date' => now(), 'created_by' => $this->lawyer->id]);
         $this->get(route('crime.CaseReview.index'))->assertOk()->assertSee('Returned to Police')->assertSee('The case was won')->assertDontSee('Waiting for');
@@ -475,6 +501,7 @@ class AppealProcedureTest extends TestCase
         $this->get(route('crime.CaseReview.index'))->assertOk()->assertSee('Closed: won');
         $this->get(route('crime.criminalCase.show', $case->id))->assertOk()->assertSee('Closed: won')->assertSee('The OAG won the case')
             ->assertSeeInOrder(['Trial', 'Guilty', 'Court of Appeal', "The accused's appeal failed", now('Pacific/Tarawa')->format('j M Y')]);
+        $this->assertSame('Closed: won', $now());
         $this->assertSame('Closed: won', $this->getJson(route('crime.criminalCase.datatables'))->assertOk()->json('data.0.status_label'));
     }
 

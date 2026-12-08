@@ -4,15 +4,18 @@ namespace App\Support;
 
 use App\Models\OAG\Crime\AppealAssessment;
 use App\Models\OAG\Crime\AppealDetail;
+use App\Models\OAG\Crime\CourtCase;
 use App\Models\OAG\Crime\CourtOfAppeal;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
 use App\Notifications\AppealNeedsAction;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
 
-/** What follows once a lawyer has recorded how an appeal ended. */
+/** What follows once a trial or an appeal has ended, and who is told. */
 class AppealResult
 {
+    private const WORDS = ['win' => 'won', 'lose' => 'lost'];
+
     /** 'win', 'lose' or 'retrial' for the OAG; null until the appeal is decided. */
     public static function of(AppealDetail|CourtOfAppeal|null $appeal): ?string
     {
@@ -33,7 +36,7 @@ class AppealResult
 
         $court = $appeal instanceof CourtOfAppeal ? 'Court of Appeal' : 'High Court';
         $message = ($appeal->appeal_status === 'withdrawn' ? "The appeal in the $court was withdrawn" : "The $court decided the appeal")
-            . '. Result for the OAG: ' . ['win' => 'won', 'lose' => 'lost'][$result];
+            . '. Result for the OAG: ' . self::WORDS[$result];
         $row = app(CriminalCaseRepository::class)->getForDataTable()->firstWhere('id', $case->id);
         $url = route('crime.criminalCase.show', $case->id);
         $others = fn (array $roles) => User::role($roles)->get()->where('id', '!=', auth()->id());
@@ -44,17 +47,36 @@ class AppealResult
         }
     }
 
-    /** Tells the AG that a case which had gone to appeal is now closed. $what says who closed it and how. */
+    /** Tells the AG and DPP how the trial ended, when its verdict is first recorded or changed. */
+    public static function announceVerdict(CourtCase $trial, ?string $before): void
+    {
+        $verdict = $trial->judgment_delivered_date ? $trial->verdict : null;
+        if (! $verdict || $verdict === $before || $trial->retrial_id || ! ($case = CriminalCase::find($trial->case_id))) {
+            return;
+        }
+
+        $result = CourtCase::OUTCOME_FOR_VERDICT[$verdict] ?? null;
+        $message = ($before ? 'The verdict was changed to: ' : 'The court gave its judgment. Verdict: ') . $trial->verdictLabel()
+            . ($result ? '. Result for the OAG: ' . self::WORDS[$result] : '')
+            . ($result === 'lose' && ! $before ? '. The AG decides whether to appeal' : '');
+
+        AppealNeedsAction::send(User::role(['ag', 'dpp'])->get()->where('id', '!=', auth()->id()), $case, $message,
+            route('crime.criminalCase.show', $case->id), 'Court result');
+    }
+
+    /** Tells the AG that a case which had gone to court is now closed. $what says who closed it and how. */
     public static function announceClosed(CriminalCase $case, string $what): void
     {
-        if (! AppealDetail::where('case_id', $case->id)->exists() && ! CourtOfAppeal::where('case_id', $case->id)->exists()) {
+        $appealed = AppealDetail::where('case_id', $case->id)->exists() || CourtOfAppeal::where('case_id', $case->id)->exists();
+        if (! $appealed && ! CourtCase::where('case_id', $case->id)->exists()) {
             return;
         }
         $row = app(CriminalCaseRepository::class)->getForDataTable()->firstWhere('id', $case->id);
-        $result = ['win' => 'won', 'lose' => 'lost'][$row?->final_result] ?? null;
+        $result = self::WORDS[$row?->final_result] ?? null;
 
         AppealNeedsAction::send(User::role('ag')->get()->where('id', '!=', auth()->id()), $case,
-            $what . ' after an appeal' . ($result ? '. Final result for the OAG: ' . $result : ''), route('crime.criminalCase.show', $case->id));
+            $what . ($appealed ? ' after an appeal' : '') . ($result ? '. Final result for the OAG: ' . $result : ''),
+            route('crime.criminalCase.show', $case->id), 'Case closed');
     }
 
     /** The AG's grounds on a case that still need the court's findings, now that the appeal is decided. */
