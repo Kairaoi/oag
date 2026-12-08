@@ -80,8 +80,7 @@ class AppealDetailUpdateRequest extends FormRequest
             'appeal_status' => 'required|in:' . ($this->input('court_outcome') === 'retrial' ? 'pending' : 'pending,appealed,dismissed,withdrawn'),
             // appeal_grounds is read-only now (see AppealAssessment grounds)
             'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose,retrial',
-            'judgment_delivered_date' => (in_array($this->input('appeal_status'), CaseResult::FAILED_APPEAL, true) ? '' : 'required_with:court_outcome|')
-                . $this->appealJudgmentDateRule('appeal_filing_date'),
+            'judgment_delivered_date' => $this->appealJudgmentDateRule('appeal_filing_date'),
             'appeal_decision' => 'nullable|string',
             'appeal_decision_date' => 'nullable|date',
         ];

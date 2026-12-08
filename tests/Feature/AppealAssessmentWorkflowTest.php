@@ -112,7 +112,10 @@ class AppealAssessmentWorkflowTest extends TestCase
         $this->post(route('crime.courtOfAppeal.store'), $filing + ['filing_date_source' => 'court'])->assertSessionHasNoErrors();
         $this->get($outcome)->assertForbidden();
         $appeal = \App\Models\OAG\Crime\CourtOfAppeal::sole();
-        $this->put(route('crime.courtOfAppeal.update', $appeal->id), $filing + ['filing_date_source' => 'court', 'judgment_delivered_date' => $today, 'court_outcome' => 'win'])->assertSessionHasNoErrors();
+        $this->put(route('crime.courtOfAppeal.update', $appeal->id), $filing + ['filing_date_source' => 'court', 'judgment_delivered_date' => $today, 'court_outcome' => 'win'])
+            ->assertSessionHasNoErrors()->assertRedirect($outcome);
+        $this->get(route('crime.criminalCase.show', $courtCase->case_id))->assertOk()->assertSee("Record the court's findings");
+        $this->get(route('home'))->assertOk()->assertSee('Appeal decided');
         $this->get(route('crime.appeal-assessments.show', $assessment->id))->assertOk()->assertSee("Record the court's findings", false)->assertSee('Court of Appeal: Won');
         $this->get($outcome)->assertOk()->assertSee('Court of Appeal: Won')->assertDontSee('name="appeal_outcome"', false);
 
@@ -174,7 +177,6 @@ class AppealAssessmentWorkflowTest extends TestCase
             'appeal_case_number' => 'APP-' . uniqid(),
             'filing_date_type' => $party,
             'filing_date_value' => now()->toDateString(),
-            'court_outcome' => 'lose',
             'appeal_status' => 'pending',
         ];
     }

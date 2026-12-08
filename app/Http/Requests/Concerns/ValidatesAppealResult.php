@@ -8,7 +8,11 @@ trait ValidatesAppealResult
     /** @param string|null $filedField the field holding the filing date, when one is given */
     protected function appealJudgmentDateRule(?string $filedField): string
     {
-        return 'bail|required_if:court_outcome,retrial|nullable|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString()
+        // Without its date a result would leave the case waiting for the court. A
+        // dismissed or withdrawn appeal is finished by its status alone.
+        $failed = in_array($this->input('appeal_status'), \App\Support\CaseResult::FAILED_APPEAL, true);
+
+        return 'bail|required_if:court_outcome,retrial|' . ($failed ? '' : 'required_with:court_outcome|') . 'nullable|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString()
             . ($filedField && $this->filled($filedField) ? '|after_or_equal:' . $filedField : '');
     }
 

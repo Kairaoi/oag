@@ -248,7 +248,7 @@ class EndToEndWorkflowTest extends TestCase
 
         // 15(3) the accused appeals: Registrar records, AG allocates.
         $defence = ['case_id' => $case->id, 'appeal_case_number' => 'CA-' . uniqid(), 'filing_date_type' => 'defendant',
-            'filing_date_value' => now()->toDateString(), 'court_outcome' => 'win', 'appeal_status' => 'pending'];
+            'filing_date_value' => now()->toDateString(), 'appeal_status' => 'pending'];
         $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), $defence)->assertSessionHasErrors('filing_date_type');
         $this->refused([$this->lawyer, $this->dpp], 'POST', route('crime.appeal-notices.store'), ['case_id' => $case->id, 'court_case_id' => $court->id, 'received_date' => now()->toDateString()]);
         $this->actingAs($this->registrar)->post(route('crime.appeal-notices.store'), [
@@ -316,7 +316,7 @@ class EndToEndWorkflowTest extends TestCase
 
         // Republic appeal blocked until the DPP passes it on.
         $republic = ['case_id' => $case->id, 'appeal_case_number' => 'RA-' . uniqid(), 'filing_date_type' => 'court',
-            'filing_date_value' => now()->toDateString(), 'court_outcome' => 'lose', 'appeal_status' => 'pending'];
+            'filing_date_value' => now()->toDateString(), 'appeal_status' => 'pending'];
         $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), $republic)->assertSessionHasErrors('filing_date_type');
         $this->assertFalse($this->row($case, $this->dpp)->can_close);
 

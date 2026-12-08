@@ -130,6 +130,9 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             // latest judged court case is where grounds are assessed.
             DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.retrial_id IS NULL AND appeal_assessments.status = 'confirmed' AND appeal_assessments.has_grounds = 1) as confirmed_grounds_count"),
             DB::raw('(SELECT court_cases.id FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_judged_court_case_id'),
+            // Appeals waiting for the court, so the lawyer can record the result.
+            DB::raw("(SELECT d.id FROM appeal_details d WHERE d.case_id = cases.id AND d.deleted_at IS NULL AND d.retrial_id IS NULL AND d.appeal_status = 'pending' AND d.judgment_delivered_date IS NULL ORDER BY d.id DESC LIMIT 1) as open_appeal_id"),
+            DB::raw('(SELECT c.id FROM court_of_appeals c WHERE c.case_id = cases.id AND c.deleted_at IS NULL AND c.retrial_id IS NULL AND c.judgment_delivered_date IS NULL ORDER BY c.id DESC LIMIT 1) as open_court_of_appeal_id'),
             // Which court gave that judgment: see CourtCase::appealCourt().
             DB::raw('(SELECT court_cases.high_court_case_number FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_high_court_number'),
             DB::raw('(SELECT court_cases.magistrate_court_case_number FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_magistrate_court_number'),
@@ -201,6 +204,10 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             && $row->pending_appeal_count == 0 && $row->open_court_of_appeal_count == 0
             ? \App\Models\OAG\Crime\CourtCase::appealCourt($row->latest_high_court_number, $row->latest_magistrate_court_number, $row->latest_dispatched_to)
             : null;
+        // The AG's grounds, once the appeal on them is decided and the findings are missing.
+        $row->findings_due_id = $row->status === 'accepted' && $row->confirmed_grounds_count > 0
+            && ($row->judged_court_of_appeal_count > 0 || $row->judged_appeal_count > 0 || $row->latest_appeal_status === 'dismissed')
+            ? \App\Support\AppealResult::findingsDue((int) $row->id)?->id : null;
         // A decided High Court appeal can be taken further.
         $row->can_take_further = $row->status === 'accepted' && ! $row->lodge_appeal_in && $row->court_of_appeal_count == 0
             && $row->pending_appeal_count == 0

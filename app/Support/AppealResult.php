@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\OAG\Crime\AppealAssessment;
+use App\Models\OAG\Crime\AppealDetail;
+use App\Models\OAG\Crime\CourtOfAppeal;
+use App\Models\OAG\Crime\CriminalCase;
+use App\Models\User;
+use App\Notifications\AppealNeedsAction;
+use App\Repositories\Oag\Crime\CriminalCaseRepository;
+
+/** What follows once a lawyer has recorded how an appeal ended. */
+class AppealResult
+{
+    /** 'win', 'lose' or 'retrial' for the OAG; null until the appeal is decided. */
+    public static function of(AppealDetail|CourtOfAppeal|null $appeal): ?string
+    {
+        if ($appeal && in_array($appeal->appeal_status, CaseResult::FAILED_APPEAL, true)) {
+            return CaseResult::ofFailedAppeal($appeal->filing_date_source);
+        }
+
+        return $appeal?->judgment_delivered_date ? $appeal->court_outcome : null;
+    }
+
+    /** Tells the AG and DPP, and the Registrar when the file goes back to the Police. New trials have their own notice. */
+    public static function announce(AppealDetail|CourtOfAppeal $appeal, ?string $before): void
+    {
+        $result = self::of($appeal);
+        if ($result === $before || ! in_array($result, ['win', 'lose'], true) || ! ($case = CriminalCase::find($appeal->case_id))) {
+            return;
+        }
+
+        $court = $appeal instanceof CourtOfAppeal ? 'Court of Appeal' : 'High Court';
+        $message = ($appeal->appeal_status === 'withdrawn' ? "The appeal in the $court was withdrawn" : "The $court decided the appeal")
+            . '. Result for the OAG: ' . ['win' => 'won', 'lose' => 'lost'][$result];
+        $row = app(CriminalCaseRepository::class)->getForDataTable()->firstWhere('id', $case->id);
+        $url = route('crime.criminalCase.show', $case->id);
+        $others = fn (array $roles) => User::role($roles)->get()->where('id', '!=', auth()->id());
+
+        AppealNeedsAction::send($others(['ag', 'dpp']), $case, $message, $url);
+        if ($row?->can_return_after_judgment) {
+            AppealNeedsAction::send($others(['registrar']), $case, $message . '. The file can go back to the Police', $url);
+        }
+    }
+
+    /** The AG's grounds on a case that still need the court's findings, now that the appeal is decided. */
+    public static function findingsDue(int $caseId): ?AppealAssessment
+    {
+        return AppealAssessment::where('case_id', $caseId)->where('has_grounds', true)
+            ->whereHas('grounds', fn ($q) => $q->whereNull('court_finding'))
+            ->latest('id')->get()->first(fn ($a) => $a->canRecordOutcome());
+    }
+}

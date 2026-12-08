@@ -170,7 +170,7 @@ class AppealProcedureTest extends TestCase
         // A defence appeal can't be recorded until the appeal is allocated.
         $appeal = [
             'case_id' => $case->id, 'appeal_case_number' => 'CA-' . uniqid(), 'filing_date_type' => 'defendant',
-            'filing_date_value' => now()->toDateString(), 'court_outcome' => 'win', 'appeal_status' => 'pending',
+            'filing_date_value' => now()->toDateString(), 'appeal_status' => 'pending',
         ];
         $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionHasErrors('filing_date_type');
 
@@ -213,7 +213,7 @@ class AppealProcedureTest extends TestCase
 
         // Now the allocated lawyer can record the defence appeal - without an
         // outcome, which is not known when the appeal is first recorded.
-        unset($appeal['court_outcome']);
+        $this->post(route('crime.appeal.store'), $appeal + ['court_outcome' => 'win'])->assertSessionHasErrors('judgment_delivered_date');
         $this->actingAs($this->otherLawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('appeal_details', ['case_id' => $case->id, 'court_outcome' => null, 'filing_date_source' => 'defendant']);
     }
@@ -425,7 +425,21 @@ class AppealProcedureTest extends TestCase
         $this->get(route('crime.appeal-notices.index'))->assertOk()->assertSee('Handle the appeal in court');
 
         $higher = \App\Models\OAG\Crime\CourtOfAppeal::sole();
-        $higher->update(['judgment_delivered_date' => now(), 'court_outcome' => 'win']);
+        $this->assertSame($higher->id, (int) $row->open_court_of_appeal_id);
+        $this->get(route('crime.criminalCase.show', $case->id))->assertOk()->assertSee('Record the appeal result');
+        $edit = route('crime.courtOfAppeal.update', $higher->id);
+        $this->get(route('crime.courtOfAppeal.edit', $higher->id))->assertOk()->assertSee('Result for the OAG')->assertDontSee('Date from Court');
+        $result = $data + ['filing_date_source' => 'defendant', 'court_outcome' => 'win'];
+        $this->put($edit, $result)->assertSessionHasErrors('judgment_delivered_date');
+        $this->actingAs($this->otherLawyer)->put($edit, $result)->assertForbidden();
+
+        // The AG, DPP and Registrar are told once, when the result is recorded.
+        $told = fn (User $u) => $u->notifications()->where('data', 'like', '%Result for the OAG: won%')->count();
+        $result['judgment_delivered_date'] = $data['appeal_filing_date'];
+        foreach ([$this->lawyer, $this->dpp] as $user) {
+            $this->actingAs($user)->put($edit, $result)->assertSessionHasNoErrors()->assertRedirect(route('crime.courtOfAppeal.show', $higher->id));
+            $this->assertSame([1, 1, 1], [$told($this->ag), $told($this->dpp), $told($this->registrar)]);
+        }
         $row = $this->row($case, $this->lawyer);
         $this->assertFalse($row->can_take_further);
         $this->assertNull($row->lodge_appeal_in);
@@ -487,7 +501,7 @@ class AppealProcedureTest extends TestCase
         // and the case can't be closed.
         $appeal = [
             'case_id' => $case->id, 'appeal_case_number' => 'RA-' . uniqid(), 'filing_date_type' => 'court',
-            'filing_date_value' => now()->toDateString(), 'court_outcome' => 'lose', 'appeal_status' => 'pending',
+            'filing_date_value' => now()->toDateString(), 'appeal_status' => 'pending',
         ];
         $this->actingAs($this->lawyer)->post(route('crime.appeal.store'), $appeal)->assertSessionHasErrors('filing_date_type');
         $this->assertFalse($this->row($case, $this->dpp)->can_close);

@@ -60,6 +60,15 @@
             }
         }
     }
+    // An appeal in court: the lawyer records its result, then the findings on the AG's grounds.
+    if (! $nextAction && $case->status === 'accepted' && $user->hasRole('user') && (int) $case->lawyer_id === (int) $user->id) {
+        $nextAction = match (true) {
+            !empty($row->open_court_of_appeal_id) => ['Record the appeal result', route('crime.courtOfAppeal.edit', $row->open_court_of_appeal_id), 'fa-gavel'],
+            !empty($row->open_appeal_id) => ['Record the appeal result', route('crime.appeal.edit', $row->open_appeal_id), 'fa-gavel'],
+            !empty($row->findings_due_id) => ["Record the court's findings", route('crime.appeal-assessments.outcome.edit', $row->findings_due_id), 'fa-list-ol'],
+            default => null,
+        };
+    }
     if ($assessmentId && $canSeeRecords || ($assessmentId && $user->hasRole('ag'))) {
         $groundsLink = route('crime.appeal-assessments.show', $assessmentId);
     }

@@ -161,6 +161,9 @@
         policeReturn: @json(route('crime.PoliceReturn.create', ':id')),
         appealNoticeCreate: @json(route('crime.AppealNotice.create', ':id')),
         adviseAppeal: @json(route('crime.appeal-assessments.advise', ':id')),
+        appealEdit: @json(route('crime.appeal.edit', ':id')),
+        courtOfAppealEdit: @json(route('crime.courtOfAppeal.edit', ':id')),
+        findings: @json(route('crime.appeal-assessments.outcome.edit', ':id')),
         assessmentShow: @json(route('crime.appeal-assessments.show', ':id')),
         appealNoticeShow: @json(route('crime.appeal-notices.show', ':id')),
         closeCase: @json(route('crime.criminalCase.close', ':id')),
@@ -308,6 +311,8 @@ $(document).ready(function () {
                     const mayAppeal = userRoles.canAppeal && row.latest_ag_decision === 'approved';
                     const canLodgeNow = mayAppeal && row.lodge_appeal_in;
                     const canTakeFurtherNow = mayAppeal && row.can_take_further;
+                    const canRecordResultNow = userRoles.canAppeal && row.status === 'accepted' && (row.open_court_of_appeal_id || row.open_appeal_id);
+                    const canRecordFindingsNow = userRoles.canAppeal && row.findings_due_id;
                     // Procedure 16: on a lost case the AG advises an appeal.
                     const lostVerdict = ['not_guilty', 'dismissed'].includes(row.latest_verdict);
                     // Procedure 16: the AG advises an appeal on a lost case;
@@ -341,7 +346,7 @@ $(document).ready(function () {
                     const canAllocateAppealNow = (userRoles.canAgDecide && row.latest_appeal_notice_status === 'with_ag')
                         || (userRoles.canDppReview && row.latest_appeal_notice_status === 'with_dpp');
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow
-                        || canLodgeNow || canTakeFurtherNow || canSubmitToAgNow || canDispatchNow || canCloseNow
+                        || canLodgeNow || canTakeFurtherNow || canRecordResultNow || canRecordFindingsNow || canSubmitToAgNow || canDispatchNow || canCloseNow
                         || canDppReviewNow || canAgDecideNow || canReturnToPoliceNow || canReceiveBackNow
                         || canRecordAppealNoticeNow || canAllocateAppealNow 
                         || canAdviseAppealNow || canPassAppealNow;
@@ -495,6 +500,25 @@ $(document).ready(function () {
                             wf += `<li>
                                 <a class="dropdown-item" href="${(inHighCourt ? routeUrls.appeal : routeUrls.courtOfAppeal).replace(':id', row.id)}">
                                     <i class="fas fa-balance-scale text-danger"></i> ${row.lodge_for_accused ? "Record the accused's appeal" : 'Lodge appeal'} in the ${inHighCourt ? 'High Court' : 'Court of Appeal'}
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canRecordResultNow) {
+                            const resultUrl = row.open_court_of_appeal_id
+                                ? routeUrls.courtOfAppealEdit.replace(':id', row.open_court_of_appeal_id)
+                                : routeUrls.appealEdit.replace(':id', row.open_appeal_id);
+                            wf += `<li>
+                                <a class="dropdown-item" href="${resultUrl}">
+                                    <i class="fas fa-gavel text-primary"></i> Record the appeal result
+                                </a>
+                            </li>`;
+                        }
+
+                        if (canRecordFindingsNow) {
+                            wf += `<li>
+                                <a class="dropdown-item" href="${routeUrls.findings.replace(':id', row.findings_due_id)}">
+                                    <i class="fas fa-list-ol text-primary"></i> Record the court's findings
                                 </a>
                             </li>`;
                         }

@@ -130,6 +130,9 @@ class CourtOfAppealController extends Controller
         try {
             $record = CourtOfAppeal::findOrFail($id);
             NewTrial::saving((int) $record->case_id, $record, fn () => $this->courtOfAppealRepository->update($id, $validated));
+            if ($due = \App\Support\AppealResult::findingsDue((int) $record->case_id)) {
+                return redirect()->route('crime.appeal-assessments.outcome.edit', $due->id)->with('success', 'Result saved. Now record what the court decided on each ground.');
+            }
             return redirect()->route('crime.courtOfAppeal.show', $id)->with('success', 'Court of Appeal record updated.');
         } catch (\Illuminate\Validation\ValidationException $e) {
             throw $e;

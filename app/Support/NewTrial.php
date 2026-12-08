@@ -33,6 +33,7 @@ class NewTrial
      */
     public static function saving(int $caseId, ?Model $existing, Closure $save): Model
     {
+        $resultBefore = AppealResult::of($existing?->fresh());
         [$appeal, $trial] = DB::transaction(function () use ($caseId, $existing, $save) {
             $case = CriminalCase::lockForUpdate()->findOrFail($caseId);
             $before = $existing?->fresh()?->court_outcome;
@@ -51,6 +52,8 @@ class NewTrial
                 ->where('id', '!=', auth()->id());
             AppealNeedsAction::send($users, $trial->case, 'The court ordered a new trial. The case is back in court', route('crime.court-cases.show', $trial->id));
         }
+
+        AppealResult::announce($appeal->fresh(), $resultBefore);
 
         return $appeal;
     }

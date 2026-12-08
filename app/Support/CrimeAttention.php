@@ -59,6 +59,12 @@ class CrimeAttention
             $add('Appeals advised by the AG — lodge the appeal', $mine->filter(fn ($r) => $r->confirmed_grounds_count > 0 && $r->appeal_count == 0 && $r->court_of_appeal_count == 0)->count(), route('crime.criminalCase.index'), 'fa-balance-scale');
         }
 
+        if ($user->hasRole('user')) {
+            foreach ($mine->whereNotNull('findings_due_id')->unique('id') as $r) {
+                $add("Appeal decided — record the court's findings: " . $r->case_name, 1, route('crime.appeal-assessments.outcome.edit', $r->findings_due_id), 'fa-gavel');
+            }
+        }
+
         if ($user->can('DecideAgReview:Case')) {
             $add('Cases submitted for your approval', $rows->where('case_status', 'Submitted to AG')->count(), route('crime.ag-reviews.index'), 'fa-stamp');
             // Procedure 16(1): lost cases on which the AG decides whether to appeal.
