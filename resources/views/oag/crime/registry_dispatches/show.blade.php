@@ -20,7 +20,6 @@
 
 @push('styles')
 <style>
-    .rd-page { max-width: 1080px; }
     .rd-head, .rd-box { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
     .rd-head { padding: 1.25rem 1.5rem; }
     .rd-meta { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; color: #5d6779; font-size: .9rem; }

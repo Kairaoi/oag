@@ -9,7 +9,6 @@
 
 @push('styles')
 <style>
-    .ap-page { max-width: 860px; }
     .ap-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
     .ap-card .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
     .ap-card .sec:first-of-type { border-top: 0; }

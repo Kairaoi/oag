@@ -1,6 +1,5 @@
 @push('styles')
 <style>
-    .pr-page { max-width: 1080px; }
     .pr-card { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
     .pr-card .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
     .pr-card .sec:first-child { border-top: 0; }

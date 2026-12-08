@@ -9,7 +9,6 @@
 
 @push('styles')
 <style>
-    .cc-page { max-width: 860px; }
     .cc-form { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
     .cc-form .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
     .cc-form .sec:first-child { border-top: 0; }

@@ -18,7 +18,6 @@
 
 @push('styles')
 <style>
-    .hf-page { max-width: 760px; }
     .hf-form { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
     .hf-form .sec { padding: 1.1rem 1.5rem; border-top: 1px solid #eef1f6; }
     .hf-form .sec:first-of-type { border-top: 0; }

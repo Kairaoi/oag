@@ -17,7 +17,6 @@
 
 @push('styles')
 <style>
-    .submit-page { max-width: 960px; }
     .submit-card { border: 1px solid #e3e7ef; border-radius: 12px; box-shadow: 0 1px 3px rgba(16, 24, 40, .06); }
     .submit-card .card-header { background: #fff; border-bottom: 1px solid #eef1f6; padding: 1rem 1.25rem; }
     .submit-card .step-no { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem;

@@ -3,7 +3,7 @@
 @section('content')
 <div class="container py-5">
     <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6">
+        <div class="col-12">
             <div class="card shadow border-0 rounded-lg">
                 <div class="card-header bg-primary text-white text-center py-4">
                     <h4 class="mb-0">Edit Legal Task</h4>

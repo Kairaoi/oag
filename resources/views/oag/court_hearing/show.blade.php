@@ -10,7 +10,6 @@
 
 @push('styles')
 <style>
-    .hr-page { max-width: 860px; }
     .hr-box { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; padding: 1.25rem 1.5rem; }
     .hr-box.todo { border-left: 4px solid #f5a623; }
     .hr-meta { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; color: #5d6779; font-size: .9rem; }

@@ -11,7 +11,6 @@
 
 @push('styles')
 <style>
-    .cc-page { max-width: 1080px; }
     .cc-head, .cc-box { background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
     .cc-head { padding: 1.25rem 1.5rem; }
     .cc-meta { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; color: #5d6779; font-size: .9rem; }
