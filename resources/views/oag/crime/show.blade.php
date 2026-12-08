@@ -117,6 +117,13 @@
         </div>
     </div>
 
+    @if ($dateWarnings = $case->dateWarnings())
+        <div class="alert alert-warning">
+            <strong><i class="fas fa-exclamation-triangle me-1"></i> Check the dates against the Police file.</strong>
+            <ul class="mb-0 mt-1">@foreach ($dateWarnings as $warning)<li>{{ $warning }}</li>@endforeach</ul>
+        </div>
+    @endif
+
     <div class="row g-4">
         <!-- Main column -->
         <div class="col-lg-8">
@@ -204,7 +211,7 @@
             <div class="card mb-4">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center">
                     <span class="fw-semibold">Court hearings &amp; PTC dates ({{ $case->courtHearings->count() }})</span>
-                    @if (\App\Models\OAG\Crime\CourtHearing::canBeManagedBy($user, $case->lawyer_id))
+                    @if (\App\Models\OAG\Crime\CourtHearing::canBeManagedBy($user, $case->lawyer_id) && $case->mayHaveHearings())
                         <a href="{{ route('crime.court-hearings.create', ['case_id' => $case->id]) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-plus me-1"></i> Add hearing</a>
                     @endif
                 </div>

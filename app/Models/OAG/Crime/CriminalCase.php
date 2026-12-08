@@ -219,6 +219,55 @@ class CriminalCase extends Model
     /** Whole years from a date of birth to this case's reference date. */
     public function ageAtCase(string $dateOfBirth): int
     {
-        return max(0, (int) \Carbon\Carbon::parse($dateOfBirth)->diffInYears($this->ageReferenceDate()));
+        return max(0, (int) \Carbon\Carbon::parse($dateOfBirth)->diffInYears($this->ageReferenceDate(), false));
+    }
+
+    /** "the incident (12 Feb 2026)", or when the file was received. */
+    private function ageReferenceLabel(): string
+    {
+        return ($this->date_of_incident ? 'the incident' : 'the file was received') . ' (' . $this->ageReferenceDate()->format('j M Y') . ')';
+    }
+
+    private function bornAfterCase($dateOfBirth): bool
+    {
+        return $dateOfBirth && \Carbon\Carbon::parse($dateOfBirth)->toDateString() > $this->ageReferenceDate()->toDateString();
+    }
+
+    /** Validation rule: nobody on this case can be born after it happened. */
+    public function dateOfBirthRule(): \Closure
+    {
+        return function ($attribute, $value, $fail) {
+            if (strtotime((string) $value) && $this->bornAfterCase($value)) {
+                $fail('The :attribute is after ' . $this->ageReferenceLabel() . '. Check both dates.');
+            }
+        };
+    }
+
+    /** Dates on the case that cannot be right, or need a second look. */
+    public function dateWarnings(): array
+    {
+        $warnings = [];
+        foreach ([...$this->accused, ...$this->victims] as $person) {
+            $name = trim($person->first_name . ' ' . $person->last_name);
+            if ($this->bornAfterCase($person->date_of_birth)) {
+                $warnings[] = "$name was born after {$this->ageReferenceLabel()}.";
+            } elseif ($person instanceof Accused && $person->date_of_birth && ($age = $this->ageAtCase($person->date_of_birth)) < 10) {
+                $warnings[] = "$name, the accused, was only $age years old when " . ($this->date_of_incident ? 'it happened' : 'the file was received') . ' (' . $this->ageReferenceDate()->format('j M Y') . ').';
+            }
+        }
+
+        return $warnings;
+    }
+
+    /** No more court dates on a closed case, or a lost one that nobody has appealed. */
+    public function mayHaveHearings(): bool
+    {
+        if ($this->status === 'closed') {
+            return false;
+        }
+        $trial = CourtCase::where('case_id', $this->id)->latest('id')->first();
+
+        return ! $trial || ! in_array($trial->verdict, ['not_guilty', 'dismissed'], true) || $trial->is_appealed
+            || AppealDetail::where('case_id', $this->id)->exists() || CourtOfAppeal::where('case_id', $this->id)->exists();
     }
 }

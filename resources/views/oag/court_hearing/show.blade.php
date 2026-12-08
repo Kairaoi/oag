@@ -42,7 +42,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2">
                 @if ($canManage)
-                    @if ($hearing->is_completed && $case?->status === 'accepted')
+                    @if ($hearing->is_completed && $case?->status === 'accepted' && $case->mayHaveHearings())
                         <a href="{{ route('crime.court-hearings.create', ['case_id' => $case->id]) }}" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i> Add next hearing</a>
                     @endif
                     <a href="{{ route('crime.court-hearings.edit', $hearing->id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-edit me-1"></i> Edit</a>

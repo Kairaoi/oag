@@ -174,7 +174,7 @@
             const when = form.dataset.ageRef ? ' ' + form.dataset.ageWhen : '';
             let age = t.getFullYear() - b.getFullYear();
             if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) age--;
-            if (age < 0) { hint.textContent = ''; return; }
+            if (age < 0) { hint.textContent = 'Not born yet' + when + '. Check the date.'; return; }
             const group = age < 13 ? 'Under 13' : age < 15 ? 'Under 15' : age < 18 ? 'Under 18' : 'Above 18';
             hint.textContent = 'Age ' + age + when + ' · ' + group;
         }

@@ -107,7 +107,7 @@ public function store(Request $request)
         'first_name'    => 'required|string|max:255',
         'last_name'     => 'required|string|max:255',
         'gender'        => 'required|in:Male,Female,Other',
-        'date_of_birth' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
+        'date_of_birth' => array_filter(['bail', 'required', 'date', 'before_or_equal:' . now('Pacific/Tarawa')->toDateString(), $chosenCase?->dateOfBirthRule()]),
         'address'       => 'nullable|string',
         'contact'       => 'nullable|string|max:255',
         'phone'         => 'nullable|string|max:20',
@@ -273,7 +273,7 @@ public function update(Request $request, $id)
         // Not asked for at registration, so it may be blank.
         'accused_particulars' => 'nullable|string',
         'gender' => 'required|in:Male,Female,Other',
-        'date_of_birth' => 'required|date',
+        'date_of_birth' => array_filter(['bail', 'required', 'date', \App\Models\OAG\Crime\CriminalCase::find((int) $request->input('case_id'))?->dateOfBirthRule()]),
         'offences' => 'nullable|array',
         'offences.*' => 'exists:offences,id',
         'custom_offence' => 'nullable|string|max:255',

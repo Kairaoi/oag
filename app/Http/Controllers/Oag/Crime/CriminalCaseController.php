@@ -309,6 +309,14 @@ class CriminalCaseController extends Controller
         unset($data['lawyer_id'], $data['status']);
 
         $before = $criminalCase->ageReferenceDate()->toDateString();
+        // A corrected date cannot put someone's birth after the incident.
+        $corrected = (clone $criminalCase)->fill(\Illuminate\Support\Arr::only($data, ['date_of_incident', 'date_file_received']));
+        if ($corrected->ageReferenceDate()->toDateString() !== $before) {
+            $bornAfter = array_filter($corrected->dateWarnings(), fn ($warning) => str_contains($warning, 'was born after'));
+            if ($bornAfter) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['date_of_incident' => array_map(fn ($w) => "$w Check both dates.", array_values($bornAfter))]);
+            }
+        }
         $this->criminalCaseRepository->update($id, $data);
 
         // Ages are counted to the incident (or received) date; if that date

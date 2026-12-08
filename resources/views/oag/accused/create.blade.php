@@ -148,7 +148,8 @@
             const when = form.dataset.ageRef ? ' ' + form.dataset.ageWhen : '';
             let age = t.getFullYear() - b.getFullYear();
             if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) age--;
-            hint.textContent = age >= 0 ? 'Age ' + age + when + (age < 18 ? ' (a child)' : '') : '';
+            hint.textContent = age < 0 ? 'Not born yet' + when + '. Check the date.'
+                : 'Age ' + age + when + (age < 10 ? '. Check the date.' : age < 18 ? ' (a child)' : '');
         }
 
         list.addEventListener('input', function (e) { if (e.target.classList.contains('dob')) showAge(e.target.closest('.ac-person')); });
