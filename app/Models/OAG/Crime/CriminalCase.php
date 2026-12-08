@@ -262,16 +262,16 @@ class CriminalCase extends Model
     /** The court's latest verdict went against the OAG and no appeal is recorded. */
     public function lostWithoutAppeal(): bool
     {
-        $trial = CourtCase::where('case_id', $this->id)->latest('id')->first();
+        $trial = CourtCase::currentRound()->where('case_id', $this->id)->latest('id')->first();
 
         return $trial && in_array($trial->verdict, ['not_guilty', 'dismissed'], true)
-            && ! AppealDetail::where('case_id', $this->id)->exists() && ! CourtOfAppeal::where('case_id', $this->id)->exists();
+            && ! AppealDetail::currentRound()->where('case_id', $this->id)->exists() && ! CourtOfAppeal::currentRound()->where('case_id', $this->id)->exists();
     }
 
     /** No more court dates on a closed case, or a lost one that nobody has appealed. */
     public function mayHaveHearings(): bool
     {
         return $this->status !== 'closed'
-            && (! $this->lostWithoutAppeal() || CourtCase::where('case_id', $this->id)->latest('id')->value('is_appealed'));
+            && (! $this->lostWithoutAppeal() || CourtCase::currentRound()->where('case_id', $this->id)->latest('id')->value('is_appealed'));
     }
 }
