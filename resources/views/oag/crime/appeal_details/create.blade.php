@@ -34,7 +34,7 @@
         {{ Breadcrumbs::render() }}
     </nav>
 
-    <h1 class="h3 mb-1">Record an appeal</h1>
+    <h1 class="h3 mb-1">Record an appeal in the High Court</h1>
     <div class="text-muted mb-3">
         @if ($originalCase)
             <strong class="text-dark">{{ $originalCase->case_name }}</strong>
@@ -50,6 +50,13 @@
         <div class="alert alert-danger">
             <strong>The appeal was not recorded.</strong>
             <ul class="mb-0 mt-1">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        </div>
+    @endif
+
+    @if ($goesToCourtOfAppeal)
+        <div class="alert alert-warning">
+            This form is for appeals from the Magistrate's Court. This judgment was given by the High Court, so the appeal goes to the Court of Appeal.
+            <a href="{{ route('crime.courtOfAppeal.create', $originalCase->id) }}" class="alert-link">Open the Court of Appeal form</a>
         </div>
     @endif
 

@@ -11,6 +11,8 @@
         AppealAssessment::STATUS_ADVISED => 'bg-primary',
     ][$assessment->status] ?? 'bg-secondary';
 
+    $appealResult = $assessment->appealResult();
+
     // Workflow steps: done / current / upcoming
     $steps = $assessment->isAgAdvice()
         // Procedure 16: AG advises -> DPP passes the file to the lawyer.
@@ -24,7 +26,7 @@
             ['label' => 'AG confirmation', 'done' => $assessment->status === AppealAssessment::STATUS_CONFIRMED, 'who' => $assessment->ag->name ?? null, 'when' => $assessment->ag_decided_at],
         ];
     if ($assessment->has_grounds) {
-        $steps[] = ['label' => 'Appeal outcome', 'done' => (bool) $assessment->appeal_outcome, 'who' => null, 'when' => $assessment->appeal_outcome_date];
+        $steps[] = ['label' => 'Appeal outcome', 'done' => $assessment->appeal_outcome || $appealResult, 'who' => $appealResult, 'when' => $appealResult ? null : $assessment->appeal_outcome_date];
     }
 @endphp
 
@@ -191,12 +193,17 @@
                 <span>Grounds of appeal ({{ $assessment->grounds->count() }})</span>
                 @if ($canRecordOutcome)
                     <a href="{{ route('crime.appeal-assessments.outcome.edit', $assessment->id) }}" class="btn btn-sm btn-primary">
-                        <i class="fas fa-gavel me-1"></i>{{ $assessment->appeal_outcome ? 'Update appeal outcome' : 'Record appeal outcome' }}
+                        <i class="fas fa-gavel me-1"></i>Record the court's findings
                     </a>
                 @endif
             </div>
             <div class="card-body">
-                @if ($assessment->appeal_outcome)
+                @if ($appealResult)
+                    <div class="alert alert-light border mb-4 fw-semibold">{{ $appealResult }}</div>
+                @elseif (! $assessment->appeal_outcome)
+                    <p class="text-muted">The lawyer records the result on the appeal once the court has decided. The court's finding on each ground is added here after that.</p>
+                @endif
+                @if ($assessment->appeal_outcome && ! $appealResult)
                     <div class="alert alert-light border mb-4">
                         <div class="fw-semibold">{{ AppealAssessment::OUTCOMES[$assessment->appeal_outcome] ?? $assessment->appeal_outcome }}
                             <span class="text-muted fw-normal">&middot; {{ optional($assessment->appeal_outcome_date)->format('j M Y') }}</span></div>

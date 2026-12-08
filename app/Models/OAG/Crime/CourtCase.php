@@ -156,6 +156,20 @@ class CourtCase extends Model
         return $this->verdict === 'withdrawn' ? null : self::appealDeadline($this->judgment_delivered_date, $this->appeal_deadline);
     }
 
+    public const APPEAL_COURTS = ['high_court' => 'High Court', 'court_of_appeal' => 'Court of Appeal'];
+
+    /**
+     * Where a judgment is appealed: the Magistrate's Court's in the High
+     * Court, the High Court's in the Court of Appeal. The court case number
+     * says which court it was; without one, the court the charge was sent to.
+     */
+    public static function appealCourt(?string $highCourtNumber, ?string $magistrateNumber, ?string $dispatchedTo): string
+    {
+        $magistrates = ! $highCourtNumber && ($magistrateNumber || stripos((string) $dispatchedTo, 'magistrate') !== false);
+
+        return $magistrates ? 'high_court' : 'court_of_appeal';
+    }
+
     /** Days from today in Tarawa to a deadline; negative once it has passed. */
     public static function daysLeft(\Carbon\CarbonInterface $deadline): int
     {

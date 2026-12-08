@@ -31,6 +31,22 @@ class CourtOfAppealStoreRequest extends FormRequest
         return true;
     }
 
+    /** Straight from the judgment, the party named must be cleared to appeal, as in the High Court. */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $caseId = (int) $this->input('case_id');
+            if ($validator->errors()->isNotEmpty() || \App\Models\OAG\Crime\AppealDetail::currentRound()->where('case_id', $caseId)->exists()) {
+                return;
+            }
+            if ($this->input('filing_date_source') === 'defendant' && ! $this->hasAllocatedAppealNotice($caseId)) {
+                $validator->errors()->add('filing_date_source', 'An appeal by the accused must first be recorded by the Registry and allocated by the AG or DPP (Appeals by the Accused).');
+            } elseif ($this->input('filing_date_source') === 'court' && ! $this->hasAgConfirmedGroundsForAppeal($caseId)) {
+                $validator->errors()->add('filing_date_source', $this->groundsNotConfirmedMessage());
+            }
+        });
+    }
+
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */

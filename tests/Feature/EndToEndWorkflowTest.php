@@ -335,7 +335,6 @@ class EndToEndWorkflowTest extends TestCase
         ])->assertSessionHasNoErrors();
         $ground = $assessment->grounds()->first();
         $this->actingAs($this->lawyer)->put(route('crime.appeal-assessments.outcome.update', $assessment->id), [
-            'appeal_outcome' => 'dismissed', 'appeal_outcome_date' => now()->toDateString(),
             'findings' => [$ground->id => ['court_finding' => 'rejected', 'court_principles' => 'Identification evidence was adequate.']],
         ])->assertRedirect();
 

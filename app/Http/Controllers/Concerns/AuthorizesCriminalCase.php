@@ -247,7 +247,8 @@ trait AuthorizesCriminalCase
 
     /**
      * Procedure 15(3): an appeal lodged by the accused is "open" until it has
-     * been allocated and the lawyer has recorded it under Appeal.
+     * been allocated and the lawyer has recorded it, in the High Court or the
+     * Court of Appeal.
      */
     private function hasOpenAppealNotice(int $caseId): bool
     {
@@ -259,7 +260,12 @@ trait AuthorizesCriminalCase
                             ->where('appeal_details.case_id', $caseId)
                             ->whereNull('appeal_details.deleted_at')
                             ->whereNull('appeal_details.retrial_id')
-                            ->where('appeal_details.filing_date_source', 'defendant')));
+                            ->where('appeal_details.filing_date_source', 'defendant'))
+                        ->whereNotExists(fn ($c) => $c->from('court_of_appeals')
+                            ->where('court_of_appeals.case_id', $caseId)
+                            ->whereNull('court_of_appeals.deleted_at')
+                            ->whereNull('court_of_appeals.retrial_id')
+                            ->where('court_of_appeals.filing_date_source', 'defendant')));
             })
             ->exists();
     }
@@ -317,6 +323,13 @@ trait AuthorizesCriminalCase
 
         return $appealed ? null : \App\Models\OAG\Crime\CourtCase::currentRound()->where('case_id', $case->id)
             ->whereNotNull('judgment_delivered_date')->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
+    }
+
+    /** 'high_court' or 'court_of_appeal': where this judgment is appealed. */
+    private function appealCourtFor(\App\Models\OAG\Crime\CourtCase $judgment): string
+    {
+        return \App\Models\OAG\Crime\CourtCase::appealCourt($judgment->high_court_case_number, $judgment->magistrate_court_case_number,
+            \App\Models\OAG\Crime\RegistryDispatch::where('case_id', $judgment->case_id)->latest('id')->value('dispatched_to'));
     }
 
     private function groundsNotConfirmedMessage(): string

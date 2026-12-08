@@ -77,6 +77,7 @@ class AppealDetailController extends Controller
                 'defendant' => $this->hasAllocatedAppealNotice($originalCase->id),
             ];
             $originalCase->loadMissing(['accused', 'lawyer']);
+            $goesToCourtOfAppeal = $courtCase && $this->appealCourtFor($courtCase) === 'court_of_appeal';
         } else {
             $cases = $this->criminalCaseRepository->getNonAppealCases();
             $suggestedValues = [];
@@ -96,6 +97,7 @@ class AppealDetailController extends Controller
             ->with('suggestedValues', $suggestedValues)
             ->with('eligibility', $eligibility)
             ->with('originalCase', $originalCase)
+            ->with('goesToCourtOfAppeal', $goesToCourtOfAppeal ?? false)
             ->with('courtCase', $courtCase);
     }
 

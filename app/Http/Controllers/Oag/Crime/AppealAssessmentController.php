@@ -19,8 +19,8 @@ use Illuminate\Validation\Rule;
  *   The AG decides not to appeal (the DPP then closes the case), or
  *   AG (DecideAppealGrounds) advises an appeal and sets out the grounds  ->  DPP (Allocate:Case)
  *   passes the file to the assigned lawyer  ->  the lawyer lodges the
- *   Republic's appeal and later records the outcome and the court's
- *   finding/principles on each ground.
+ *   Republic's appeal, records its result there, and then the court's
+ *   finding/principles on each ground here.
  *
  * Lawyers no longer start a grounds assessment themselves.
  */
@@ -190,7 +190,7 @@ class AppealAssessmentController extends Controller
     {
         $assessment = AppealAssessment::with(['courtCase.case', 'grounds'])->findOrFail($id);
         $this->authorizeLawyer($assessment->courtCase, requireActionable: false);
-        abort_unless($assessment->canRecordOutcome(), 403, 'The outcome can only be recorded for an AG-confirmed appeal with grounds.');
+        abort_unless($assessment->canRecordOutcome(), 403, 'Record the result on the appeal first. The findings on each ground come after the court has decided.');
 
         return view('oag.crime.appeal_assessments.outcome', compact('assessment'));
     }
@@ -199,26 +199,18 @@ class AppealAssessmentController extends Controller
     {
         $assessment = AppealAssessment::with(['courtCase.case', 'grounds'])->findOrFail($id);
         $this->authorizeLawyer($assessment->courtCase, requireActionable: false);
-        abort_unless($assessment->canRecordOutcome(), 403, 'The outcome can only be recorded for an AG-confirmed appeal with grounds.');
+        abort_unless($assessment->canRecordOutcome(), 403, 'Record the result on the appeal first. The findings on each ground come after the court has decided.');
 
         $groundIds = $assessment->grounds->pluck('id')->all();
 
         $data = $request->validate([
-            'appeal_outcome' => ['required', Rule::in(array_keys(AppealAssessment::OUTCOMES))],
-            'appeal_outcome_date' => 'required|date',
-            'appeal_outcome_notes' => 'nullable|string',
             'findings' => 'array',
             'findings.*.court_finding' => ['nullable', Rule::in(array_keys(\App\Models\OAG\Crime\AppealAssessmentGround::FINDINGS))],
             'findings.*.court_principles' => 'nullable|string',
         ]);
 
         DB::transaction(function () use ($assessment, $data, $groundIds) {
-            $assessment->update([
-                'appeal_outcome' => $data['appeal_outcome'],
-                'appeal_outcome_date' => $data['appeal_outcome_date'],
-                'appeal_outcome_notes' => $data['appeal_outcome_notes'] ?? null,
-                'updated_by' => auth()->id(),
-            ]);
+            $assessment->update(['updated_by' => auth()->id()]);
 
             foreach ($data['findings'] ?? [] as $groundId => $finding) {
                 if (! in_array((int) $groundId, $groundIds, true)) {
@@ -232,7 +224,7 @@ class AppealAssessmentController extends Controller
         });
 
         return redirect()->route('crime.appeal-assessments.show', $assessment->id)
-            ->with('status', 'Appeal outcome recorded.');
+            ->with('status', 'Findings saved.');
     }
 
     /**

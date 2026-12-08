@@ -303,7 +303,7 @@ class AppealProcedureTest extends TestCase
         $id = DB::table('appeal_details')->where('case_id', $case->id)->value('id');
         $update = fn (array $data) => $this->actingAs($this->lawyer)->put(route('crime.appeal.update', $id), $data + ['appeal_status' => 'pending']);
         $notice = route('crime.appeal-notices.show', AppealNotice::where('case_id', $case->id)->value('id'));
-        $this->get($notice)->assertOk()->assertSee('records the result under Appeals');
+        $this->get($notice)->assertOk()->assertSee('records the result on it');
         $returnable = function (bool $expected) use ($case) {
             $this->assertSame($expected, $this->row($case, $this->registrar)->can_return_after_judgment);
             $this->get(route('crime.PoliceReturn.create', $case->id))->assertStatus($expected ? 200 : 403);
@@ -391,6 +391,47 @@ class AppealProcedureTest extends TestCase
             'allocated_by' => $this->ag->id, 'allocated_at' => now(),
         ]);
         $this->actingAs($this->lawyer)->post(route('crime.courtOfAppeal.store'), ['case_id' => $case->id])->assertStatus(302);
+    }
+
+    public function test_an_appeal_is_lodged_in_the_court_above_the_one_that_gave_judgment(): void
+    {
+        [$case, $courtCase] = $this->judgedCase('guilty');
+        $this->assertNull($this->row($case, $this->lawyer)->lodge_appeal_in);
+        $notice = AppealNotice::create([
+            'case_id' => $case->id, 'court_case_id' => $courtCase->id, 'received_date' => now()->toDateString(),
+            'status' => 'allocated', 'registered_by' => $this->registrar->id, 'allocated_lawyer_id' => $this->lawyer->id,
+            'allocated_by' => $this->ag->id, 'allocated_at' => now(),
+        ]);
+        $highCourtForm = fn () => $this->actingAs($this->lawyer)->get(route('crime.appeal.create', $case->id))->assertOk();
+
+        $courtCase->update(['magistrate_court_case_number' => 'MC 1']);
+        $this->assertSame('high_court', $this->row($case, $this->lawyer)->lodge_appeal_in);
+        $highCourtForm()->assertDontSee('Open the Court of Appeal form');
+        $courtCase->update(['high_court_case_number' => 'HC 1']);
+        $row = $this->row($case, $this->lawyer);
+        $this->assertSame('court_of_appeal', $row->lodge_appeal_in);
+        $this->assertTrue($row->lodge_for_accused);
+        $this->assertFalse($row->can_take_further);
+        $highCourtForm()->assertSee('Open the Court of Appeal form');
+
+        // Recording it in the Court of Appeal settles the accused's notice.
+        $data = ['case_id' => $case->id, 'appeal_filing_date' => now('Pacific/Tarawa')->toDateString()];
+        $this->post(route('crime.courtOfAppeal.store'), $data + ['filing_date_source' => 'court'])->assertSessionHasErrors('filing_date_source');
+        $this->post(route('crime.courtOfAppeal.store'), $data + ['filing_date_source' => 'defendant'])->assertSessionHasNoErrors();
+        $row = $this->row($case, $this->lawyer);
+        $this->assertSame('Court of Appeal', $row->case_status);
+        $this->assertNull($row->lodge_appeal_in);
+        $this->assertEquals(0, $row->open_appeal_notice_count);
+        $this->get(route('crime.appeal-notices.index'))->assertOk()->assertSee('Handle the appeal in court');
+
+        $higher = \App\Models\OAG\Crime\CourtOfAppeal::sole();
+        $higher->update(['judgment_delivered_date' => now(), 'court_outcome' => 'win']);
+        $row = $this->row($case, $this->lawyer);
+        $this->assertFalse($row->can_take_further);
+        $this->assertNull($row->lodge_appeal_in);
+        $this->assertTrue($row->can_close);
+        $this->get(route('crime.appeal-notices.show', $notice->id))->assertOk()->assertSee('The result of the appeal is recorded.');
+        $this->actingAs($this->dpp)->get(route('crime.criminalCase.close', $case->id))->assertOk()->assertDontSee("can't be closed yet", false);
     }
 
     public function test_won_and_lost_cases_are_labelled_and_filterable(): void

@@ -130,13 +130,17 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             // latest judged court case is where grounds are assessed.
             DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.retrial_id IS NULL AND appeal_assessments.status = 'confirmed' AND appeal_assessments.has_grounds = 1) as confirmed_grounds_count"),
             DB::raw('(SELECT court_cases.id FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_judged_court_case_id'),
+            // Which court gave that judgment: see CourtCase::appealCourt().
+            DB::raw('(SELECT court_cases.high_court_case_number FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_high_court_number'),
+            DB::raw('(SELECT court_cases.magistrate_court_case_number FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_magistrate_court_number'),
+            DB::raw('(SELECT rd.dispatched_to FROM registry_dispatches rd WHERE rd.case_id = cases.id AND rd.deleted_at IS NULL ORDER BY rd.id DESC LIMIT 1) as latest_dispatched_to'),
             DB::raw('(SELECT appeal_assessments.id FROM appeal_assessments WHERE appeal_assessments.court_case_id = (SELECT cc.id FROM court_cases cc WHERE cc.case_id = cases.id AND cc.deleted_at IS NULL AND cc.retrial_id IS NULL AND cc.judgment_delivered_date IS NOT NULL ORDER BY cc.judgment_delivered_date DESC, cc.id DESC LIMIT 1) LIMIT 1) as latest_assessment_id'),
             DB::raw('(SELECT appeal_assessments.status FROM appeal_assessments WHERE appeal_assessments.court_case_id = (SELECT cc.id FROM court_cases cc WHERE cc.case_id = cases.id AND cc.deleted_at IS NULL AND cc.retrial_id IS NULL AND cc.judgment_delivered_date IS NOT NULL ORDER BY cc.judgment_delivered_date DESC, cc.id DESC LIMIT 1) LIMIT 1) as latest_assessment_status'),
             // Procedure 15(3): appeal lodged by the accused, until allocated
             // and recorded under Appeal (see AuthorizesCriminalCase::hasOpenAppealNotice).
             DB::raw("(SELECT appeal_notices.id FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL AND appeal_notices.retrial_id IS NULL ORDER BY appeal_notices.id DESC LIMIT 1) as latest_appeal_notice_id"),
             DB::raw("(SELECT appeal_notices.status FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL AND appeal_notices.retrial_id IS NULL ORDER BY appeal_notices.id DESC LIMIT 1) as latest_appeal_notice_status"),
-            DB::raw("(SELECT COUNT(*) FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL AND appeal_notices.retrial_id IS NULL AND (appeal_notices.status IN ('with_ag','with_dpp') OR NOT EXISTS (SELECT 1 FROM appeal_details d WHERE d.case_id = cases.id AND d.deleted_at IS NULL AND d.retrial_id IS NULL AND d.filing_date_source = 'defendant'))) as open_appeal_notice_count"),
+            DB::raw("(SELECT COUNT(*) FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL AND appeal_notices.retrial_id IS NULL AND (appeal_notices.status IN ('with_ag','with_dpp') OR NOT EXISTS (SELECT 1 FROM appeal_details d WHERE d.case_id = cases.id AND d.deleted_at IS NULL AND d.retrial_id IS NULL AND d.filing_date_source = 'defendant') AND NOT EXISTS (SELECT 1 FROM court_of_appeals c WHERE c.case_id = cases.id AND c.deleted_at IS NULL AND c.retrial_id IS NULL AND c.filing_date_source = 'defendant'))) as open_appeal_notice_count"),
             DB::raw('(SELECT COUNT(*) FROM registry_dispatches WHERE registry_dispatches.case_id = cases.id AND registry_dispatches.deleted_at IS NULL) as registry_dispatch_count'),
             'cases.closed_at',
             'cases.lawyer_id',
@@ -188,6 +192,19 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
         // Procedure 16: the DPP should not close a lost case before the AG has decided on an appeal.
         $row->awaiting_ag_appeal = $row->case_status === 'Judgment — Lost' && $row->status === 'accepted' && ! $row->latest_assessment_id;
         $row->ag_declined_appeal = $row->case_status === 'Judgment — Lost' && $row->latest_assessment_status === 'confirmed' && $row->confirmed_grounds_count == 0;
+        // An appeal to lodge: the accused's, once allocated, or the Republic's, on the AG's
+        // grounds. It goes to one court only, depending on which court gave the judgment.
+        $row->lodge_for_accused = $row->latest_appeal_notice_status === 'allocated' && $row->open_appeal_notice_count > 0;
+        $republic = $row->confirmed_grounds_count > 0 && $row->court_of_appeal_count == 0
+            && ($row->appeal_count == 0 || $row->latest_appeal_status === 'withdrawn');
+        $row->lodge_appeal_in = $row->status === 'accepted' && $row->judged_court_case_count > 0 && ($row->lodge_for_accused || $republic)
+            && $row->pending_appeal_count == 0 && $row->open_court_of_appeal_count == 0
+            ? \App\Models\OAG\Crime\CourtCase::appealCourt($row->latest_high_court_number, $row->latest_magistrate_court_number, $row->latest_dispatched_to)
+            : null;
+        // A decided High Court appeal can be taken further.
+        $row->can_take_further = $row->status === 'accepted' && ! $row->lodge_appeal_in && $row->court_of_appeal_count == 0
+            && $row->pending_appeal_count == 0
+            && ($row->judged_appeal_count > 0 || in_array($row->latest_appeal_status, ['appealed', 'dismissed'], true));
         // Procedure 15(1): a won case's file goes back to the Police via the Registry.
         // Not when the accused won on appeal, or the appeal's result is missing.
         $row->final_result = \App\Support\CaseResult::final($row);

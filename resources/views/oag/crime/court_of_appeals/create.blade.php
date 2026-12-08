@@ -5,7 +5,7 @@
     $fmt = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : null;
     $outcomeLabel = fn ($o) => ['win' => 'Won', 'lose' => 'Lost'][$o] ?? null;
     // Who took the matter further: "court" = the Republic, "defendant" = the accused.
-    $who = old('filing_date_source', $priorAppeal?->filing_date_source ?? '');
+    $who = old('filing_date_source', $priorAppeal?->filing_date_source ?? $appellant ?? '');
 @endphp
 
 @push('styles')
@@ -74,6 +74,8 @@
                             @if ($courtCase->judgment_delivered_date) &middot; judgment {{ $fmt($courtCase->judgment_delivered_date) }}@endif
                             @if ($courtCase->verdict) &middot; {{ $courtCase->verdictLabel() }}@endif
                         </div>
+                        <div class="coa-hint">Was this judgment given by the Magistrate's Court? Then the appeal goes to the High Court.
+                            <a href="{{ route('crime.court-cases.edit', $courtCase->id) }}">Correct the court case numbers first</a>.</div>
                     @else
                         <div class="text-muted">No judgment recorded yet.</div>
                     @endif

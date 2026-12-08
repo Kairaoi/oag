@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * Procedure step 15(3): an appeal lodged by the accused. The law clerk
  * (Registrar) brings it to the AG, who allocates it to a lawyer directly or
  * sends it to the DPP for allocation. The allocated lawyer then handles the
- * appeal (records it under Appeal as the respondent).
+ * appeal (records it as the respondent).
  */
 class AppealNotice extends Model
 {
@@ -54,10 +54,16 @@ class AppealNotice extends Model
         return $this->hasMany(AppealDetail::class, 'case_id', 'case_id')->where('filing_date_source', 'defendant')->oldest('id');
     }
 
-    /** The appeal the lawyer recorded for this notice, not one from before it. */
-    public function recordedAppeal(): ?AppealDetail
+    /** The same, when the judgment was the High Court's. */
+    public function defenceCourtOfAppeals()
     {
-        return $this->defenceAppeals->first(fn ($appeal) => $appeal->created_at >= $this->created_at);
+        return $this->hasMany(CourtOfAppeal::class, 'case_id', 'case_id')->where('filing_date_source', 'defendant')->oldest('id');
+    }
+
+    /** The appeal the lawyer recorded for this notice, not one from before it. */
+    public function recordedAppeal(): AppealDetail|CourtOfAppeal|null
+    {
+        return $this->defenceAppeals->concat($this->defenceCourtOfAppeals)->first(fn ($appeal) => $appeal->created_at >= $this->created_at);
     }
 
     public function registeredBy()

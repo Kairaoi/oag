@@ -304,13 +304,10 @@ $(document).ready(function () {
                     // Procedure 15(3)/16: after judgment a lawyer appeals only
                     // with AG-confirmed grounds (Republic appeal) or when the
                     // accused's appeal has been allocated (defence appeal).
-                    const appealCleared = row.confirmed_grounds_count > 0
-                        || (row.latest_appeal_notice_status === 'allocated' && row.open_appeal_notice_count > 0);
-                    const canAppealNow = userRoles.canAppeal && row.status === 'accepted' && row.latest_ag_decision === 'approved'
-                        && row.judged_court_case_count > 0 && appealCleared && !row.pending_appeal_count;
-                    const canCourtOfAppealNow = userRoles.canAppeal && row.status === 'accepted' && row.latest_ag_decision === 'approved'
-                        && !row.open_court_of_appeal_count
-                        && (row.judged_appeal_count > 0 || (row.judged_court_case_count > 0 && appealCleared));
+                    // The list says which court it goes to (lodge_appeal_in).
+                    const mayAppeal = userRoles.canAppeal && row.latest_ag_decision === 'approved';
+                    const canLodgeNow = mayAppeal && row.lodge_appeal_in;
+                    const canTakeFurtherNow = mayAppeal && row.can_take_further;
                     // Procedure 16: on a lost case the AG advises an appeal.
                     const lostVerdict = ['not_guilty', 'dismissed'].includes(row.latest_verdict);
                     // Procedure 16: the AG advises an appeal on a lost case;
@@ -344,7 +341,7 @@ $(document).ready(function () {
                     const canAllocateAppealNow = (userRoles.canAgDecide && row.latest_appeal_notice_status === 'with_ag')
                         || (userRoles.canDppReview && row.latest_appeal_notice_status === 'with_dpp');
                     const hasWorkflowItems = canReviewNow || canCourtCaseNow || canAllocateNow || canReallocateNow
-                        || canAppealNow || canCourtOfAppealNow || canSubmitToAgNow || canDispatchNow || canCloseNow
+                        || canLodgeNow || canTakeFurtherNow || canSubmitToAgNow || canDispatchNow || canCloseNow
                         || canDppReviewNow || canAgDecideNow || canReturnToPoliceNow || canReceiveBackNow
                         || canRecordAppealNoticeNow || canAllocateAppealNow 
                         || canAdviseAppealNow || canPassAppealNow;
@@ -493,20 +490,19 @@ $(document).ready(function () {
                             </li>`;
                         }
 
-                        if (canAppealNow) {
+                        if (canLodgeNow) {
+                            const inHighCourt = row.lodge_appeal_in === 'high_court';
                             wf += `<li>
-                                <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.appeal.replace(':id', row.id)}">
-                                    <span><i class="fas fa-balance-scale text-danger"></i> Appeal</span>
-                                    ${row.appeal_count > 0 ? '<span class="badge bg-danger">✓</span>' : ''}
+                                <a class="dropdown-item" href="${(inHighCourt ? routeUrls.appeal : routeUrls.courtOfAppeal).replace(':id', row.id)}">
+                                    <i class="fas fa-balance-scale text-danger"></i> ${row.lodge_for_accused ? "Record the accused's appeal" : 'Lodge appeal'} in the ${inHighCourt ? 'High Court' : 'Court of Appeal'}
                                 </a>
                             </li>`;
                         }
 
-                        if (canCourtOfAppealNow) {
+                        if (canTakeFurtherNow) {
                             wf += `<li>
-                                <a class="dropdown-item d-flex justify-content-between align-items-center" href="${routeUrls.courtOfAppeal.replace(':id', row.id)}">
-                                    <span><i class="fas fa-balance-scale text-danger"></i> Court of Appeal</span>
-                                    ${row.court_of_appeal_count > 0 ? '<span class="badge bg-danger">✓</span>' : ''}
+                                <a class="dropdown-item" href="${routeUrls.courtOfAppeal.replace(':id', row.id)}">
+                                    <i class="fas fa-balance-scale text-danger"></i> Take to the Court of Appeal
                                 </a>
                             </li>`;
                         }

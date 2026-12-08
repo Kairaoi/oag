@@ -30,7 +30,7 @@
     $judgedId = $row->latest_judged_court_case_id ?? null;
     $assessmentId = $row->latest_assessment_id ?? null;
     $assessmentStatus = $row->latest_assessment_status ?? null;
-    if ($case->status === 'accepted' && $lost && $judgedId && empty($row->appeal_count)) {
+    if ($case->status === 'accepted' && $lost && $judgedId && empty($row->appeal_count) && empty($row->court_of_appeal_count)) {
         if (!$assessmentId) {
             $who = 'AG';
             $nextNote = 'The case was lost. The AG decides whether to appeal (procedure 16). If not, the DPP closes the case.';
@@ -53,9 +53,10 @@
             }
         } elseif ($assessmentStatus === 'confirmed' && ($row->confirmed_grounds_count ?? 0) > 0) {
             $who = 'Lawyer';
-            $nextNote = 'The AG advised an appeal and the DPP passed it on. The lawyer lodges the appeal (Appellant).';
+            $inHighCourt = ($row->lodge_appeal_in ?? null) === 'high_court';
+            $nextNote = 'The AG advised an appeal and the DPP passed it on. The lawyer lodges it in the ' . ($inHighCourt ? 'High Court' : 'Court of Appeal') . '.';
             if ($user->hasRole('user') && (int) $case->lawyer_id === (int) $user->id) {
-                $nextAction = ['Lodge the appeal', route('crime.appeal.create', $case->id), 'fa-balance-scale'];
+                $nextAction = ['Lodge the appeal', route($inHighCourt ? 'crime.appeal.create' : 'crime.courtOfAppeal.create', $case->id), 'fa-balance-scale'];
             }
         }
     }

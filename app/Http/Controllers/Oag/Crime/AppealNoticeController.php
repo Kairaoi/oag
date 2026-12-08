@@ -28,7 +28,7 @@ class AppealNoticeController extends Controller
     public function index()
     {
         $user = auth()->user();
-        $rows = $this->visibleCaseRecords(AppealNotice::with(['case.lawyer', 'defenceAppeals']))
+        $rows = $this->visibleCaseRecords(AppealNotice::with(['case.lawyer', 'defenceAppeals', 'defenceCourtOfAppeals']))
             ->orderByDesc('received_date')->orderByDesc('id')->get()
             ->map(function (AppealNotice $notice) use ($user) {
                 $appeal = $notice->recordedAppeal();
@@ -133,7 +133,7 @@ class AppealNoticeController extends Controller
         return view('oag.crime.appeal_notices.show', compact('notice', 'lawyers', 'appeal', 'appealDecided'));
     }
 
-    private function isDecided(?AppealDetail $appeal): bool
+    private function isDecided(AppealDetail|\App\Models\OAG\Crime\CourtOfAppeal|null $appeal): bool
     {
         return $appeal && ($appeal->judgment_delivered_date || in_array($appeal->appeal_status, CaseResult::FAILED_APPEAL, true));
     }
@@ -254,7 +254,7 @@ class AppealNoticeController extends Controller
         });
 
         AppealNeedsAction::send(User::whereKey($validated['allocated_lawyer_id'])->get(), $notice->case,
-            'An appeal by the accused has been allocated to you. Record it under Appeal', route('crime.criminalCase.show', $notice->case_id));
+            'An appeal by the accused has been allocated to you. Open the case and record it', route('crime.criminalCase.show', $notice->case_id));
 
         return redirect()->route('crime.appeal-notices.index')->with('success', 'Appeal allocated.');
     }

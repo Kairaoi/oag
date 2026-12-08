@@ -46,6 +46,7 @@ class CourtOfAppealController extends Controller
         $case = null;
         $priorAppeal = null;
         $courtCase = null;
+        $appellant = null;
         if ($caseId) {
             $case = $this->criminalCaseRepository->getById($caseId);
 
@@ -60,10 +61,16 @@ class CourtOfAppealController extends Controller
             $priorAppeal = \App\Models\OAG\Crime\AppealDetail::currentRound()->where('case_id', $case->id)->orderByDesc('id')->first();
             $courtCase = \App\Models\OAG\Crime\CourtCase::currentRound()->where('case_id', $case->id)
                 ->orderByDesc('judgment_delivered_date')->orderByDesc('id')->first();
+            // Straight from the judgment, only a cleared party can appeal.
+            if (! $priorAppeal) {
+                $republic = $this->hasAgConfirmedGroundsForAppeal($case->id);
+                $accused = $this->hasAllocatedAppealNotice($case->id);
+                $appellant = $republic === $accused ? null : ($accused ? 'defendant' : 'court');
+            }
         }
 
         $cases = $this->criminalCaseRepository->pluck();
-        return view('oag.crime.court_of_appeals.create', compact('cases', 'caseId', 'case', 'priorAppeal', 'courtCase'));
+        return view('oag.crime.court_of_appeals.create', compact('cases', 'caseId', 'case', 'priorAppeal', 'courtCase', 'appellant'));
     }
 
     public function store(\App\Http\Requests\Oag\Crime\CourtOfAppealStoreRequest $request)

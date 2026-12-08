@@ -98,12 +98,26 @@ class AppealAssessmentWorkflowTest extends TestCase
         $this->assertNotSame('closed', $courtCase->case->fresh()->status);
 
         $this->actingAs($this->lawyer)->get(route('crime.appeal-assessments.show', $assessment->id))
-            ->assertOk()->assertSee('Record appeal outcome');
+            ->assertOk()->assertDontSee("Record the court's findings", false);
+
+        // The findings wait until the appeal is lodged and its result recorded.
+        $outcome = route('crime.appeal-assessments.outcome.edit', $assessment->id);
+        $this->get($outcome)->assertForbidden();
+        $this->approveByAg($courtCase);
+        $today = now('Pacific/Tarawa')->toDateString();
+        $filing = ['case_id' => $courtCase->case_id, 'appeal_filing_date' => $today];
+        $html = $this->get(route('crime.courtOfAppeal.create', $courtCase->case_id))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/id="who_court" value="court"\s+checked/', $html);
+        $this->post(route('crime.courtOfAppeal.store'), $filing + ['filing_date_source' => 'defendant'])->assertSessionHasErrors('filing_date_source');
+        $this->post(route('crime.courtOfAppeal.store'), $filing + ['filing_date_source' => 'court'])->assertSessionHasNoErrors();
+        $this->get($outcome)->assertForbidden();
+        $appeal = \App\Models\OAG\Crime\CourtOfAppeal::sole();
+        $this->put(route('crime.courtOfAppeal.update', $appeal->id), $filing + ['filing_date_source' => 'court', 'judgment_delivered_date' => $today, 'court_outcome' => 'win'])->assertSessionHasNoErrors();
+        $this->get(route('crime.appeal-assessments.show', $assessment->id))->assertOk()->assertSee("Record the court's findings", false)->assertSee('Court of Appeal: Won');
+        $this->get($outcome)->assertOk()->assertSee('Court of Appeal: Won')->assertDontSee('name="appeal_outcome"', false);
 
         $grounds = $assessment->grounds;
         $this->actingAs($this->lawyer)->put(route('crime.appeal-assessments.outcome.update', $assessment->id), [
-            'appeal_outcome' => 'partly_allowed',
-            'appeal_outcome_date' => now()->toDateString(),
             'findings' => [
                 $grounds[0]->id => ['court_finding' => 'upheld', 'court_principles' => 'Self-defence direction must address honest belief.'],
                 $grounds[1]->id => ['court_finding' => 'rejected', 'court_principles' => null],
@@ -111,7 +125,6 @@ class AppealAssessmentWorkflowTest extends TestCase
         ])->assertRedirect();
 
         $assessment->refresh();
-        $this->assertSame('partly_allowed', $assessment->appeal_outcome);
         $this->assertSame('upheld', $assessment->grounds[0]->court_finding);
         $this->assertSame('Self-defence direction must address honest belief.', $assessment->grounds[0]->court_principles);
     }

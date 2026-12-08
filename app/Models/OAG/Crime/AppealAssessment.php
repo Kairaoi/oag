@@ -140,7 +140,36 @@ class AppealAssessment extends Model
 
     public function canRecordOutcome(): bool
     {
-        return $this->status === self::STATUS_CONFIRMED && $this->has_grounds;
+        $decided = $this->decidedAppeal();
+
+        return $this->status === self::STATUS_CONFIRMED && $this->has_grounds
+            && $decided && $decided->appeal_status !== 'withdrawn';
+    }
+
+    /** The Republic's appeal on these grounds, at the highest court that has decided it. */
+    public function decidedAppeal(): AppealDetail|CourtOfAppeal|null
+    {
+        $own = fn (string $model) => $model::where('case_id', $this->case_id)->where('retrial_id', $this->retrial_id)->latest('id');
+        $appeals = $own(AppealDetail::class)->where('filing_date_source', 'court')->get();
+
+        // After the Republic's High Court appeal, either side may have gone further.
+        return $own(CourtOfAppeal::class)->whereNotNull('judgment_delivered_date')
+                ->when($appeals->isEmpty(), fn ($q) => $q->where('filing_date_source', 'court'))->first()
+            ?? $appeals->first(fn ($a) => $a->judgment_delivered_date || in_array($a->appeal_status, \App\Support\CaseResult::FAILED_APPEAL, true));
+    }
+
+    /** The result typed on that appeal, in words. */
+    public function appealResult(): ?string
+    {
+        $appeal = $this->decidedAppeal();
+        if (! $appeal) {
+            return null;
+        }
+        $result = ['dismissed' => 'Dismissed', 'withdrawn' => 'Withdrawn'][$appeal->appeal_status]
+            ?? CourtOfAppeal::OUTCOMES[$appeal->court_outcome] ?? 'Decided';
+
+        return ($appeal instanceof CourtOfAppeal ? 'Court of Appeal' : 'High Court') . ': ' . $result
+            . ($appeal->judgment_delivered_date ? ', ' . \Carbon\Carbon::parse($appeal->judgment_delivered_date)->format('j M Y') : '');
     }
 
     public function getStatusLabelAttribute(): string

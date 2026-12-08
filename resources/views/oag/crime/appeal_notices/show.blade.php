@@ -15,9 +15,9 @@
         $notice->trashed() => ['Nobody', 'This entry was cancelled. There is nothing to do.'],
         $notice->status === AppealNotice::STATUS_WITH_AG => ['The AG', 'The AG gives the appeal to a lawyer, or passes it to the DPP to choose one.'],
         $notice->status === AppealNotice::STATUS_WITH_DPP => ['The DPP', 'The DPP gives the appeal to a lawyer.'],
-        $appeal === null => [$lawyer, 'The lawyer records the appeal under Appeal, with the accused as the one appealing.'],
+        $appeal === null => [$lawyer, 'The lawyer records the appeal from the case\'s Next step menu, with the accused as the one appealing.'],
         $appealDecided => ['Nobody', 'The result of the appeal is recorded.'],
-        default => [$lawyer, 'The lawyer handles the appeal and records the result under Appeals.'],
+        default => [$lawyer, 'The lawyer handles the appeal and records the result on it.'],
     };
 @endphp
 
