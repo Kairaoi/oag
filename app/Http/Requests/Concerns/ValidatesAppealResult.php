@@ -20,7 +20,7 @@ trait ValidatesAppealResult
     {
         return [
             'court_outcome.required_with' => 'Choose whether the OAG won or lost the appeal, or a new trial was ordered.',
-            'court_outcome.in' => 'Choose Won, Lost or New trial ordered.',
+            'court_outcome.in' => 'Choose the result of the appeal from the list.',
             'appeal_status.in' => 'If this court ordered a new trial, choose "In this court".',
             'judgment_delivered_date.required_if' => 'Enter the date the court ordered the new trial.',
             'judgment_delivered_date.required_with' => 'Enter the date the appeal judgment was delivered.',

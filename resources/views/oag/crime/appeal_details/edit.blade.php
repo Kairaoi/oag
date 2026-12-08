@@ -62,14 +62,7 @@
                     <div class="ap-hint mt-1">Leave blank until the court has decided.</div>
                 </div>
                 <div class="col-md-6">
-                    <label for="court_outcome" class="form-label">Result for the OAG</label>
-                    <select name="court_outcome" id="court_outcome" class="form-select @error('court_outcome') is-invalid @enderror">
-                        <option value="">Not decided yet</option>
-                        <option value="win" @selected(old('court_outcome', $appeal->court_outcome) === 'win')>Won</option>
-                        <option value="lose" @selected(old('court_outcome', $appeal->court_outcome) === 'lose')>Lost</option>
-                        <option value="retrial" @selected(old('court_outcome', $appeal->court_outcome) === 'retrial')>New trial ordered</option>
-                    </select>
-                    <div class="ap-hint mt-1">If the accused wins the appeal, choose Lost. If the court orders a new trial, the case goes back to court.</div>
+                    @include('oag.crime.appeal_details._result_select', ['selected' => old('court_outcome', $appeal->court_outcome), 'filedBy' => $filedBy])
                 </div>
                 <div class="col-12">
                     <label for="appeal_decision" class="form-label">What the court decided <span class="text-muted fw-normal">(optional)</span></label>

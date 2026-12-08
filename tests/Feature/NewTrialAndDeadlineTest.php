@@ -65,7 +65,7 @@ class NewTrialAndDeadlineTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->actingAs($this->ag)->post(route('crime.appeal-notices.allocate', AppealNotice::latest('id')->value('id')), ['allocated_lawyer_id' => $this->lawyer->id])->assertSessionHasNoErrors();
         $this->assertSame('Appeal Allocated', $this->row($case)->case_status);
-        $this->actingAs($this->lawyer)->get(route('crime.appeal.create', $case->id))->assertOk()->assertSee('New trial ordered');
+        $this->actingAs($this->lawyer)->get(route('crime.appeal.create', $case->id))->assertOk()->assertDontSee('name="court_outcome"', false)->assertSee('Record the appeal result');
         $this->post(route('crime.appeal.store'), [
             'case_id' => $case->id, 'appeal_case_number' => $number, 'filing_date_type' => 'defendant',
             'filing_date_value' => now('Pacific/Tarawa')->toDateString(), 'appeal_status' => 'pending',

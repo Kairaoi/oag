@@ -51,17 +51,7 @@
                            value="{{ old('judgment_delivered_date', $date($appeal->judgment_delivered_date)) }}">
                 </div>
                 <div class="col-md-6">
-                    <label for="court_outcome" class="form-label">Result for the OAG</label>
-                    <select name="court_outcome" id="court_outcome" class="form-select @error('court_outcome') is-invalid @enderror">
-                        <option value="">Not decided yet</option>
-                        @foreach (\App\Models\OAG\Crime\CourtOfAppeal::OUTCOMES as $value => $label)
-                            <option value="{{ $value }}" @selected(old('court_outcome', $appeal->court_outcome) === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-12 ap-hint" id="result-hint" data-court="If our appeal succeeded, choose Won. If it failed or we withdrew it, choose Lost."
-                     data-defendant="If the accused's appeal failed or was withdrawn, choose Won. If it succeeded, choose Lost.">
-                    Choose the result for the OAG, not for the accused.
+                    @include('oag.crime.appeal_details._result_select', ['selected' => old('court_outcome', $appeal->court_outcome), 'filedBy' => $filedBy])
                 </div>
                 <div class="col-12">
                     <label for="decision_principle_established" class="form-label">What the court decided <span class="text-muted fw-normal">(optional)</span></label>
@@ -103,15 +93,3 @@
     </form>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-    (function () {
-        const who = document.getElementById('filing_date_source');
-        const hint = document.getElementById('result-hint');
-        const apply = () => { if (hint.dataset[who.value]) hint.textContent = hint.dataset[who.value]; };
-        who.addEventListener('change', apply);
-        apply();
-    })();
-</script>
-@endpush

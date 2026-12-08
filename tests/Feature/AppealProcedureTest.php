@@ -317,7 +317,7 @@ class AppealProcedureTest extends TestCase
         $this->actingAs($this->otherLawyer)->get(route('crime.appeal.edit', $id))->assertForbidden();
         $this->put(route('crime.appeal.update', $id), ['appeal_status' => 'dismissed'])->assertForbidden();
         $this->delete(route('crime.appeal.destroy', $id))->assertForbidden();
-        $this->actingAs($this->lawyer)->get(route('crime.appeal.edit', $id))->assertOk()->assertSee('Result for the OAG');
+        $this->actingAs($this->lawyer)->get(route('crime.appeal.edit', $id))->assertOk()->assertSee("The accused's appeal failed (OAG won)");
         $this->get(route('crime.appeal.index'))->assertOk()->assertSee('const canDelete = false', false);
 
         // The date and the result go together.
@@ -418,6 +418,9 @@ class AppealProcedureTest extends TestCase
         $this->assertFalse($row->can_take_further);
         $highCourtForm()->assertSee('Open the Court of Appeal form');
 
+        // The result is recorded later, not when the appeal is lodged.
+        $this->get(route('crime.courtOfAppeal.create', $case->id))->assertOk()->assertDontSee('name="court_outcome"', false);
+
         // Recording it in the Court of Appeal settles the accused's notice.
         $data = ['case_id' => $case->id, 'appeal_filing_date' => now('Pacific/Tarawa')->toDateString()];
         $this->post(route('crime.courtOfAppeal.store'), $data + ['filing_date_source' => 'court'])->assertSessionHasErrors('filing_date_source');
@@ -432,7 +435,7 @@ class AppealProcedureTest extends TestCase
         $this->assertSame($higher->id, (int) $row->open_court_of_appeal_id);
         $this->get(route('crime.criminalCase.show', $case->id))->assertOk()->assertSee('Record the appeal result');
         $edit = route('crime.courtOfAppeal.update', $higher->id);
-        $this->get(route('crime.courtOfAppeal.edit', $higher->id))->assertOk()->assertSee('Result for the OAG')->assertDontSee('Date from Court');
+        $this->get(route('crime.courtOfAppeal.edit', $higher->id))->assertOk()->assertSee("The accused's appeal failed (OAG won)")->assertDontSee('Date from Court');
         $result = $data + ['filing_date_source' => 'defendant', 'court_outcome' => 'win'];
         $this->put($edit, $result)->assertSessionHasErrors('judgment_delivered_date');
         $this->actingAs($this->otherLawyer)->put($edit, $result)->assertForbidden();

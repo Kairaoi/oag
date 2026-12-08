@@ -126,30 +126,8 @@
             </div>
         </div>
 
-        {{-- 3. Outcome, filled in later --}}
-        <div class="sec">
-            <div class="sec-title"><span class="coa-step">3</span> Outcome <span class="text-muted fw-normal small">(leave blank until the Court of Appeal decides)</span></div>
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label for="judgment_delivered_date" class="form-label">Judgment delivered</label>
-                    <input type="date" name="judgment_delivered_date" id="judgment_delivered_date"
-                           class="form-control @error('judgment_delivered_date') is-invalid @enderror" value="{{ old('judgment_delivered_date') }}">
-                </div>
-                <div class="col-md-6">
-                    <label for="court_outcome" class="form-label">Outcome for the OAG</label>
-                    <select name="court_outcome" id="court_outcome" class="form-select @error('court_outcome') is-invalid @enderror">
-                        <option value="">Not decided yet</option>
-                        <option value="win" @selected(old('court_outcome') === 'win')>Won</option>
-                        <option value="lose" @selected(old('court_outcome') === 'lose')>Lost</option>
-                        <option value="retrial" @selected(old('court_outcome') === 'retrial')>New trial ordered</option>
-                    </select>
-                </div>
-                <div class="col-12">
-                    <label for="decision_principle_established" class="form-label">Decision principle established</label>
-                    <textarea name="decision_principle_established" id="decision_principle_established" rows="3"
-                              class="form-control @error('decision_principle_established') is-invalid @enderror">{{ old('decision_principle_established') }}</textarea>
-                </div>
-            </div>
+        <div class="sec coa-hint">
+            When the court decides, record the result from the case list: <strong>Next step &rarr; Record the appeal result</strong>.
         </div>
 
         <div class="sec d-flex justify-content-end gap-2">
