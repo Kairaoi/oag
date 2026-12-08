@@ -227,8 +227,12 @@ class AppealProcedureTest extends TestCase
         ]);
 
         $this->actingAs($this->dpp)->post(route('crime.appeal-notices.send-to-dpp', $notice->id))->assertForbidden();
+        // It waits on the submissions page for whoever has it.
+        $waits = fn (User $u) => str_contains($this->actingAs($u)->get(route('crime.ag-reviews.index'))->assertOk()->getContent(), route('crime.appeal-notices.show', $notice->id) . '" class="btn btn-primary');
+        $this->assertSame([true, false, false], [$waits($this->ag), $waits($this->dpp), $waits($this->lawyer)]);
         $this->actingAs($this->ag)->post(route('crime.appeal-notices.send-to-dpp', $notice->id), ['ag_comments' => 'Please allocate.'])->assertRedirect();
         $this->assertSame('with_dpp', $notice->fresh()->status);
+        $this->assertSame([false, true], [$waits($this->ag), $waits($this->dpp)]);
 
         $this->actingAs($this->ag)->post(route('crime.appeal-notices.allocate', $notice->id), ['allocated_lawyer_id' => $this->lawyer->id])->assertForbidden();
         $this->actingAs($this->dpp)->get(route('crime.boards.index'))->assertOk()->assertSee('Appeals by the accused to allocate');
@@ -446,6 +450,17 @@ class AppealProcedureTest extends TestCase
         $this->assertTrue($row->can_close);
         $this->get(route('crime.appeal-notices.show', $notice->id))->assertOk()->assertSee('The result of the appeal is recorded.');
         $this->actingAs($this->dpp)->get(route('crime.criminalCase.close', $case->id))->assertOk()->assertDontSee("can't be closed yet", false);
+
+        // The AG sees where the case is now, and is told when it is closed.
+        $now = fn () => $this->actingAs($this->ag)->getJson(route('crime.ag-reviews.datatables'))->assertOk()->json('data.0.case_now');
+        $closed = fn () => $this->ag->notifications()->where('data', 'like', '%closed%Final result for the OAG: won%')->count();
+        $this->assertSame('Appeal Decided', $now());
+        $this->actingAs($this->registrar)->post(route('crime.police-returns.store'), ['case_id' => $case->id, 'date_returned' => $data['appeal_filing_date']])->assertSessionHasNoErrors();
+        $this->assertSame(1, $closed());
+        $this->assertSame('Returned to Police', $now());
+        $case->fresh()->update(['status' => 'accepted', 'closed_at' => null]);
+        $this->actingAs($this->dpp)->post(route('crime.criminalCase.close.store', $case->id), ['closed_at' => $data['appeal_filing_date'], 'closure_notes' => 'Done.'])->assertSessionHasNoErrors();
+        $this->assertSame(2, $closed());
     }
 
     public function test_won_and_lost_cases_are_labelled_and_filterable(): void

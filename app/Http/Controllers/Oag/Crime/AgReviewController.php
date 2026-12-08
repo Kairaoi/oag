@@ -75,7 +75,13 @@ class AgReviewController extends Controller
             ? $this->criminalCaseRepository->getForDataTable()->where('awaiting_ag_appeal', true)->unique('id')->sortBy('appeal_deadline')->values()
             : collect();
 
-        return view('oag.crime.ag_reviews.index', compact('lostCases', 'queue', 'queueTitle', 'queueSince', 'stageCounts'));
+        // Procedure 15(3): so do appeals by the accused, for the AG or the DPP to allocate.
+        $accusedAppeals = \App\Models\OAG\Crime\AppealNotice::with('case')->whereHas('case')
+            ->whereIn('status', ['with_ag', 'with_dpp'])->oldest('received_date')->get()
+            ->filter(fn ($notice) => $notice->canAllocate($user))->values();
+        $waiting = $queue->count() + $lostCases->count() + $accusedAppeals->count();
+
+        return view('oag.crime.ag_reviews.index', compact('waiting', 'accusedAppeals', 'lostCases', 'queue', 'queueTitle', 'queueSince', 'stageCounts'));
     }
 
     /** The criminal-division roles, or anyone given its permissions directly (e.g. a deputy allocator). */
@@ -108,6 +114,10 @@ class AgReviewController extends Controller
         if (array_key_exists((string) $request->input('stage'), AgReview::STATUSES)) {
             $rows = $rows->where('stage', $request->input('stage'))->values();
         }
+
+        // Where each case is today, long after its charge was approved.
+        $now = $this->criminalCaseRepository->getForDataTable()->pluck('case_status', 'id');
+        $rows->each(fn ($row) => $row->case_now = $now[$row->case_id] ?? null);
 
         return DataTables::of($rows)->make(true);
     }

@@ -104,6 +104,10 @@ class PoliceReturnController extends Controller
             ]);
         });
 
+        if ($reason !== PoliceReturn::FURTHER_INVESTIGATION) {
+            \App\Support\AppealResult::announceClosed($case, 'The file went back to the Police and the case is closed');
+        }
+
         return redirect()->route('crime.police-returns.index')
             ->with('success', 'Return to the Police recorded. ' . ($reason === PoliceReturn::FURTHER_INVESTIGATION
                 ? 'The case stays open as "Waiting for Police"; record it here when the file comes back.'

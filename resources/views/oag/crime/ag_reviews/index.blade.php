@@ -60,12 +60,27 @@
     @if ($queueTitle)
         <div class="d-flex align-items-center gap-2 mb-2">
             <h2 class="h5 mb-0" style="color:#0a2463;">{{ $queueTitle }}</h2>
-            <span class="badge rounded-pill {{ $queue->isEmpty() && $lostCases->isEmpty() ? 'bg-light text-muted border' : 'bg-warning text-dark' }}">{{ $queue->count() + $lostCases->count() }}</span>
+            <span class="badge rounded-pill {{ $waiting ? 'bg-warning text-dark' : 'bg-light text-muted border' }}">{{ $waiting }}</span>
         </div>
-        @if ($queue->isEmpty() && $lostCases->isEmpty())
+        @if (! $waiting)
             <div class="sb-clear mb-4"><i class="fas fa-check-circle"></i><div><div class="fw-semibold text-dark">All clear</div><div class="small">Nothing is waiting on you.</div></div></div>
         @else
             <div class="sb-queue mb-4">
+                @foreach ($accusedAppeals as $notice)
+                    @php $days = $daysSince($notice->received_date); @endphp
+                    <div class="sb-item {{ $days >= 7 ? 'overdue' : '' }}">
+                        <div class="d-flex justify-content-between gap-2">
+                            <div class="name">{{ $notice->case->case_name }}</div>
+                            <span class="badge bg-primary align-self-start">Appeal by the accused</span>
+                        </div>
+                        <div class="sub">{{ $notice->case->case_file_number }} &middot; received {{ $fmt($notice->received_date) }}</div>
+                        <div class="rec"><i class="fas fa-user-tie me-1 text-muted"></i>Give it to a lawyer{{ $notice->canSendToDpp($user) ? ', or send it to the DPP' : '' }}</div>
+                        <div class="wait"><i class="far fa-clock me-1"></i>{{ $days === 0 ? 'Arrived today' : 'Received '.$days.' '.\Illuminate\Support\Str::plural('day', $days).' ago' }}</div>
+                        <div class="mt-1">
+                            <a href="{{ route('crime.appeal-notices.show', $notice->id) }}" class="btn btn-primary btn-sm"><i class="fas fa-user-check me-1"></i> Allocate</a>
+                        </div>
+                    </div>
+                @endforeach
                 @foreach ($lostCases as $row)
                     @php
                         $lastDay = $row->appeal_deadline ? \Carbon\Carbon::parse($row->appeal_deadline) : null;
@@ -140,6 +155,7 @@
                     <th>Submitted</th>
                     <th>Stage</th>
                     <th>AG decision</th>
+                    <th>Case now</th>
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
@@ -182,6 +198,7 @@ $(document).ready(function () {
             { data: 'submitted_at', render: (d) => date(d) },
             { data: 'stage', render: (d) => `<span class="badge ${stageBadges[d] || 'bg-secondary'}">${esc(stages[d] || d)}</span>` },
             { data: 'decision_date', render: (d) => date(d) },
+            { data: 'case_now', defaultContent: '', searchable: false, render: (d) => d ? `<span class="badge bg-light text-dark border">${esc(d)}</span>` : '<span class="sb-muted">—</span>' },
             {
                 data: null, orderable: false, searchable: false, className: 'text-end text-nowrap',
                 render: function (row) {

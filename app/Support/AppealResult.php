@@ -44,6 +44,19 @@ class AppealResult
         }
     }
 
+    /** Tells the AG that a case which had gone to appeal is now closed. $what says who closed it and how. */
+    public static function announceClosed(CriminalCase $case, string $what): void
+    {
+        if (! AppealDetail::where('case_id', $case->id)->exists() && ! CourtOfAppeal::where('case_id', $case->id)->exists()) {
+            return;
+        }
+        $row = app(CriminalCaseRepository::class)->getForDataTable()->firstWhere('id', $case->id);
+        $result = ['win' => 'won', 'lose' => 'lost'][$row?->final_result] ?? null;
+
+        AppealNeedsAction::send(User::role('ag')->get()->where('id', '!=', auth()->id()), $case,
+            $what . ' after an appeal' . ($result ? '. Final result for the OAG: ' . $result : ''), route('crime.criminalCase.show', $case->id));
+    }
+
     /** The AG's grounds on a case that still need the court's findings, now that the appeal is decided. */
     public static function findingsDue(int $caseId): ?AppealAssessment
     {

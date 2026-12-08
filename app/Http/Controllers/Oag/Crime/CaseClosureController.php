@@ -64,6 +64,8 @@ class CaseClosureController extends Controller
             'updated_by' => auth()->id(),
         ]);
 
+        \App\Support\AppealResult::announceClosed($case, 'The DPP closed the case');
+
         return redirect()->route('crime.criminalCase.index')
             ->with('success', "Case {$case->case_file_number} closed.");
     }
