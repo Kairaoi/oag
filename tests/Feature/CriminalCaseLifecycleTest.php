@@ -160,7 +160,22 @@ class CriminalCaseLifecycleTest extends TestCase
         $case = $this->makeCase();
         $court = $this->addCourtCase($case, judged: true);
         $court->update(['verdict' => 'not_guilty']);
-        $this->assertTrue($this->datatableRow($case, $this->hod)->can_close);
+        $row = $this->datatableRow($case, $this->hod);
+        $this->assertTrue($row->can_close);
+        $this->assertTrue($row->awaiting_ag_appeal);
+        $this->get(route('home'))->assertOk()->assertDontSee('Finished matters ready to close');
+
+        // The DPP confirms that the AG decided not to appeal.
+        $other = $this->makeCase();
+        $this->addCourtCase($other, judged: true)->update(['verdict' => 'dismissed']);
+        $close = route('crime.criminalCase.close.store', $other->id);
+        $data = ['closed_at' => now()->toDateString(), 'closure_notes' => 'Dismissed.'];
+        $this->get(route('crime.criminalCase.close', $other->id))->assertOk()->assertSee('The AG has decided not to appeal');
+        $this->post($close, $data)->assertSessionHasErrors('no_appeal');
+        $this->assertSame('accepted', $other->fresh()->status);
+        $this->post($close, $data + ['no_appeal' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame('closed', $other->fresh()->status);
+        $this->assertStringContainsString('the AG decided not to appeal', $other->fresh()->closure_notes);
 
         $this->actingAs($this->ag)->post(route('crime.appeal-assessments.advise.store', $court->id), ['grounds' => ['Misdirection']]);
         $this->assertFalse($this->datatableRow($case, $this->hod)->can_close);

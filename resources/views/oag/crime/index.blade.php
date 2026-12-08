@@ -510,13 +510,22 @@ $(document).ready(function () {
                             </li>`;
                         }
 
-                        if (canCloseNow) {
+                        if (canCloseNow && !row.awaiting_ag_appeal) {
                             wf += `<li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item text-danger" href="${routeUrls.closeCase.replace(':id', row.id)}">
-                                <i class="fas fa-lock"></i> Close Case
+                                <i class="fas fa-lock"></i> ${lostVerdict && !row.appeal_count && !row.court_of_appeal_count ? 'Close case (no appeal)' : 'Close case'}
                             </a></li>`;
                         }
 
+                    }
+
+                    // A lost case is the AG's to decide on first, so closing it is not the DPP's next step.
+                    const waitingForAg = canCloseNow && row.awaiting_ag_appeal;
+                    if (waitingForAg) {
+                        recordItems += `<li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="${routeUrls.closeCase.replace(':id', row.id)}">
+                                <i class="fas fa-lock"></i> Close case (no appeal)
+                            </a></li>`;
                     }
 
 
@@ -530,6 +539,7 @@ $(document).ready(function () {
                         <div class="dropdown d-inline-block">
                             <button class="btn btn-sm ${wf ? 'btn-success' : 'btn-outline-secondary'} dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">${label}</button>
                             <ul class="dropdown-menu dropdown-menu-end">
+                                ${waitingForAg && !canAdviseAppealNow ? '<li><span class="dropdown-item-text small text-muted"><i class="fas fa-hourglass-half me-1"></i> Waiting for the AG to decide on an appeal</span></li><li><hr class="dropdown-divider"></li>' : ''}
                                 ${wf ? `<li><h6 class="dropdown-header">Your next step</h6></li>${wf}` : ''}
                                 ${wf && recordItems ? '<li><hr class="dropdown-divider"></li>' : ''}
                                 ${recordItems ? `<li><h6 class="dropdown-header">Case</h6></li>${recordItems}` : ''}

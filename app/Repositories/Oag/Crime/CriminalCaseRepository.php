@@ -181,6 +181,8 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             && $row->open_court_of_appeal_count == 0
             && $row->open_assessment_count == 0
             && $row->open_appeal_notice_count == 0;
+        // Procedure 16: the DPP should not close a lost case before the AG has decided on an appeal.
+        $row->awaiting_ag_appeal = $row->case_status === 'Judgment — Lost' && $row->status === 'accepted' && ! $row->latest_assessment_id;
         // Procedure 15(1): a won case's file goes back to the Police via the Registry.
         // Not when the accused won on appeal, or the appeal's result is missing.
         $row->final_result = \App\Support\CaseResult::final($row);

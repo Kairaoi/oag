@@ -42,7 +42,7 @@ class CrimeAttention
             foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_ADVISED)->latest('id')->get() as $a) {
                 $add('AG advised an appeal — pass to the lawyer: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-share');
             }
-            $add('Finished matters ready to close', $rows->where('can_close', true)->count(), route('crime.criminalCase.index'), 'fa-lock');
+            $add('Finished matters ready to close', $rows->where('can_close', true)->where('awaiting_ag_appeal', false)->count(), route('crime.criminalCase.index'), 'fa-lock');
         }
 
         if ($user->hasRole('user')) {

@@ -46,13 +46,23 @@
                         <label for="closure_notes" class="form-label">Reason / final outcome</label>
                         <textarea name="closure_notes" id="closure_notes" rows="4" required
                                   class="form-control @error('closure_notes') is-invalid @enderror"
-                                  placeholder="e.g. Convicted and sentenced; no appeal lodged within time.">{{ old('closure_notes') }}</textarea>
+                                  placeholder="{{ $lost ? 'e.g. Found not guilty; the AG decided not to appeal.' : 'e.g. Convicted and sentenced; no appeal lodged within time.' }}">{{ old('closure_notes') }}</textarea>
                         @error('closure_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
+                    @if ($lost)
+                        <div class="alert alert-warning">
+                            <p class="mb-2">This case was lost. The AG decides whether to appeal before it is closed.</p>
+                            <div class="form-check">
+                                <input type="checkbox" name="no_appeal" id="no_appeal" value="1" required class="form-check-input @error('no_appeal') is-invalid @enderror" @checked(old('no_appeal'))>
+                                <label for="no_appeal" class="form-check-label fw-semibold">The AG has decided not to appeal</label>
+                                @error('no_appeal')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+                    @endif
                     <div class="d-flex justify-content-end gap-2">
                         <a href="{{ route('crime.criminalCase.index') }}" class="btn btn-outline-secondary">Cancel</a>
                         <button type="submit" class="btn btn-danger" onclick="return confirm('Close this case?');">
-                            <i class="fas fa-lock me-1"></i>Close case
+                            <i class="fas fa-lock me-1"></i>{{ $lost ? 'Close case (no appeal)' : 'Close case' }}
                         </button>
                     </div>
                 </form>
