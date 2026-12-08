@@ -113,7 +113,6 @@ class PtcNoticeAndReminderTest extends TestCase
         $this->ptc('2026-12-14');
         $this->ptc('2026-12-09');
         $this->ptc('2026-12-12', ['is_completed' => true]);
-        $this->ptc('2026-12-12', ['hearing_type' => 'Trial']);
 
         $remind = fn () => $this->artisan('hearings:remind-ptc')->assertSuccessful()->run();
         $count = fn (User $user) => Notification::sent($user, PtcReminder::class, fn ($n, $channels) => $channels === ['database'])->count();
@@ -130,6 +129,17 @@ class PtcNoticeAndReminderTest extends TestCase
         $remind();
         $this->assertSame(1, $count($newLawyer));
         $this->assertSame(2, $count($this->lawyer));
+    }
+
+    public function test_the_lawyer_is_reminded_of_every_kind_of_hearing(): void
+    {
+        foreach (['Trial' => 'Trial', 'Bail' => 'Bail hearing', 'Other' => 'Court hearing', 'PTC' => 'PTC'] as $type => $name) {
+            $this->ptc('2026-12-12', ['hearing_type' => $type]);
+            $this->artisan('hearings:remind-ptc')->assertSuccessful()->run();
+            $messages = $this->lawyer->notifications()->get()->pluck('data.message');
+            $this->assertContains("Reminder: $name on Saturday 12 Dec 2026 — Republic vs PTC.", $messages);
+        }
+        $this->assertCount(4, $messages);
     }
 
     public function test_closed_cases_get_no_reminder(): void

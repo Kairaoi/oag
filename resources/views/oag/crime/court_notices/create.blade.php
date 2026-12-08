@@ -62,7 +62,7 @@
                 <div class="col-md-6" data-for="PTC,Hearing Notice">
                     <label for="hearing_date" class="form-label">Court date on the notice</label>
                     <input type="date" name="hearing_date" id="hearing_date" class="form-control @error('hearing_date') is-invalid @enderror" value="{{ old('hearing_date') }}">
-                    <div class="form-text">Goes into Court Hearings automatically.<span data-for="PTC"> The lawyer is reminded {{ $days }} days before.</span></div>
+                    <div class="form-text">Goes into Court Hearings automatically. The lawyer is reminded {{ $days }} days before.</div>
                 </div>
                 <div class="col-12">
                     <label for="notice_details" class="form-label">Details <span class="text-muted fw-normal">(optional)</span></label>
