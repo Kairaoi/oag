@@ -448,7 +448,7 @@ class ProsecutionProcedureTest extends TestCase
 
         // With the DPP: nothing left for the lawyer to do on it.
         $this->submit($ready, 'closure')->assertRedirect();
-        $this->get($page)->assertOk()->assertSee('With DPP')->assertDontSee($submit, false);
+        $this->get($page)->assertOk()->assertSee('With DPP')->assertSee('Waiting for the DPP')->assertSee('Waiting for ' . $this->lawyer->name)->assertDontSee($submit, false);
 
         // The DPP sees every review but not the lawyer's steps; another lawyer sees none.
         $this->actingAs($this->dpp)->get($page)->assertOk()->assertSee('Case resolved out of court')
@@ -558,6 +558,7 @@ class ProsecutionProcedureTest extends TestCase
         $record = PoliceReturn::create(['case_id' => $case->id, 'reason' => 'further_investigation', 'date_returned' => now()->subMonth(),
             'returned_by' => $this->registrar->id, 'created_by' => $this->registrar->id]);
         $this->assertSame('Returned to Police', $this->label($case, $this->registrar));
+        $this->get(route('crime.CaseReview.index'))->assertOk()->assertSee('Waiting for the Police');
 
         $this->actingAs($this->registrar)->post(route('crime.police-returns.receive-back', $record->id), ['received_back_at' => now()->toDateString()])
             ->assertSessionHasNoErrors();

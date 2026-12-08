@@ -415,6 +415,7 @@ class AppealProcedureTest extends TestCase
         $row = $this->row($case, $this->lawyer);
         $this->assertSame('court_of_appeal', $row->lodge_appeal_in);
         $this->assertTrue($row->lodge_for_accused);
+        $this->assertSame($row->lawyer_name, \App\Support\CrimeWorkflow::waitingFor($row));
         $this->assertFalse($row->can_take_further);
         $highCourtForm()->assertSee('Open the Court of Appeal form');
 
@@ -427,6 +428,7 @@ class AppealProcedureTest extends TestCase
         $this->post(route('crime.courtOfAppeal.store'), $data + ['filing_date_source' => 'defendant'])->assertSessionHasNoErrors();
         $row = $this->row($case, $this->lawyer);
         $this->assertSame('Court of Appeal', $row->case_status);
+        $this->assertSame('the court', \App\Support\CrimeWorkflow::waitingFor($row));
         $this->assertNull($row->lodge_appeal_in);
         $this->assertEquals(0, $row->open_appeal_notice_count);
         $this->get(route('crime.appeal-notices.index'))->assertOk()->assertSee('Handle the appeal in court');
@@ -451,6 +453,7 @@ class AppealProcedureTest extends TestCase
         $this->assertFalse($row->can_take_further);
         $this->assertNull($row->lodge_appeal_in);
         $this->assertTrue($row->can_close);
+        $this->assertSame('the Registrar', \App\Support\CrimeWorkflow::waitingFor($row));
         $this->get(route('crime.appeal-notices.show', $notice->id))->assertOk()->assertSee('The result of the appeal is recorded.');
         $this->actingAs($this->dpp)->get(route('crime.criminalCase.close', $case->id))->assertOk()->assertDontSee("can't be closed yet", false);
 
@@ -464,6 +467,12 @@ class AppealProcedureTest extends TestCase
         $case->fresh()->update(['status' => 'accepted', 'closed_at' => null]);
         $this->actingAs($this->dpp)->post(route('crime.criminalCase.close.store', $case->id), ['closed_at' => $data['appeal_filing_date'], 'closure_notes' => 'Done.'])->assertSessionHasNoErrors();
         $this->assertSame(2, $closed());
+
+        // Case reviews: how a closed case ended, whether or not its file went back to the Police.
+        \DB::table('case_reviews')->updateOrInsert(['case_id' => $case->id], ['evidence_status' => 'sufficient_evidence', 'review_date' => now(), 'created_by' => $this->lawyer->id]);
+        $this->get(route('crime.CaseReview.index'))->assertOk()->assertSee('Returned to Police')->assertSee('The case was won')->assertDontSee('Waiting for');
+        \App\Models\OAG\Crime\PoliceReturn::where('case_id', $case->id)->delete();
+        $this->get(route('crime.CaseReview.index'))->assertOk()->assertSee('Closed: won');
     }
 
     public function test_won_and_lost_cases_are_labelled_and_filterable(): void

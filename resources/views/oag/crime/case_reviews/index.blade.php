@@ -71,7 +71,12 @@
                             @endif
                         </td>
                         <td class="text-nowrap" data-order="{{ $row->review_date?->format('Y-m-d H:i') }}">{{ $row->review_date?->format('j M Y') ?? '—' }}</td>
-                        <td>{{ $row->case_status }}</td>
+                        <td>
+                            {{ $row->case_status }}
+                            @if ($row->status_note)
+                                <div class="small text-muted">{{ $row->status_note }}</div>
+                            @endif
+                        </td>
                         <td class="text-end text-nowrap">
                             @if ($row->next)
                                 <a href="{{ $row->next['url'] }}" class="btn btn-sm btn-primary">{{ $row->next['label'] }}</a>

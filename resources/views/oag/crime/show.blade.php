@@ -68,6 +68,10 @@
             $nextAction = ['Close case', route('crime.criminalCase.close', $case->id), 'fa-lock'];
         }
     }
+    if ($caseStatus === 'Appeal Decided' && !empty($row->findings_due_id)) {
+        $who = 'Lawyer';
+        $nextNote = "The appeal is decided. The lawyer records the court's findings. The DPP closes the case.";
+    }
     // An appeal in court: the lawyer records its result, then the findings on the AG's grounds.
     if (! $nextAction && $case->status === 'accepted' && $user->hasRole('user') && (int) $case->lawyer_id === (int) $user->id) {
         $nextAction = match (true) {

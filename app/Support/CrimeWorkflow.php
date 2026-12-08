@@ -99,4 +99,50 @@ class CrimeWorkflow
 
         return 'allocation';
     }
+
+    /**
+     * Who acts next on a case, e.g. "the DPP" or the lawyer's name; null when
+     * nobody does. $row comes from CriminalCaseRepository::getForDataTable().
+     */
+    public static function waitingFor(object $row): ?string
+    {
+        $lawyer = $row->lawyer_name ?: 'the lawyer';
+
+        if ($row->awaiting_police_return_id) {
+            return 'the Police';
+        }
+        if ($row->status === 'closed' || $row->case_status === 'Returned to Police') {
+            return null;
+        }
+        // An appeal to lodge, or the court's findings to record.
+        if ($row->lodge_appeal_in || $row->findings_due_id) {
+            return $lawyer;
+        }
+
+        return match ($row->case_status) {
+            'Pending Allocation', 'Rejected', 'With DPP', 'Returned by AG' => 'the DPP',
+            'Allocated', 'Under Review', 'Reviewed', 'Returned for Revision', 'Dispatched', 'Appeal Allocated' => $lawyer,
+            'Submitted to AG' => 'the AG',
+            'AG Approved', 'Approved — Return to Police' => 'the Registrar',
+            'Pending in Court', 'New Trial' => 'the court',
+            // Without an open appeal on record, the lawyer still has to enter it.
+            'Appealed', 'Court of Appeal' => $row->open_appeal_id || $row->open_court_of_appeal_id ? 'the court' : $lawyer,
+            'Appeal Lodged by Accused' => $row->latest_appeal_notice_status === 'with_ag' ? 'the AG' : 'the DPP',
+            default => self::waitingForAfterJudgment($row, $lawyer),
+        };
+    }
+
+    private static function waitingForAfterJudgment(object $row, string $lawyer): ?string
+    {
+        return match (true) {
+            $row->open_court_case_count > 0 => 'the court',
+            // Procedure 16: the AG decides on an appeal, then the DPP passes it on or closes the case.
+            $row->awaiting_ag_appeal, $row->latest_assessment_status === 'pending_ag' => 'the AG',
+            $row->latest_assessment_status === 'returned' => $lawyer,
+            in_array($row->latest_assessment_status, ['pending_hod', 'advised_by_ag'], true) => 'the DPP',
+            $row->can_return_after_judgment => 'the Registrar',
+            $row->can_close => 'the DPP',
+            default => null,
+        };
+    }
 }

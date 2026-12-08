@@ -88,6 +88,8 @@ class CaseReviewController extends Controller
             $open = $c->status === 'accepted' && in_array($c->case_status, ['Under Review', 'Reviewed', 'Returned for Revision'], true);
             $mine = $open && $isLawyer && (int) $c->lawyer_id === (int) $user->id;
             $finished = \App\Support\DppSubmission::needsRecommendation($finding);
+            $result = $c->status === 'closed' ? (['win' => 'won', 'lose' => 'lost'][$c->final_result] ?? null) : null;
+            $waitingFor = \App\Support\CrimeWorkflow::waitingFor($c);
             $problem = $open && $finished ? \App\Support\DppSubmission::problemWith($review) : null;
 
             return (object) [
@@ -95,7 +97,14 @@ class CaseReviewController extends Controller
                 'case_name' => $c->case_name,
                 'case_file_number' => $c->case_file_number,
                 'lawyer_name' => $c->lawyer_name,
-                'case_status' => $c->case_status,
+                // A closed case says how it ended; an open one, who acts next.
+                'case_status' => $c->case_status . ($result && in_array($c->case_status, ['Closed', 'Completed'], true) ? ": $result" : ''),
+                'status_note' => match (true) {
+                    $c->case_status === 'Waiting for Police' => null,
+                    $waitingFor !== null => "Waiting for $waitingFor",
+                    $result && $c->case_status === 'Returned to Police' => "The case was $result",
+                    default => null,
+                },
                 'review_id' => $review?->id,
                 'review_date' => $review?->review_date ? \Carbon\Carbon::parse($review->review_date) : null,
                 'finding' => $finding,
