@@ -60,6 +60,14 @@
             }
         }
     }
+    if ($caseStatus === 'Appeal Decided' && !empty($row->can_close)) {
+        $returns = !empty($row->can_return_after_judgment);
+        $who = $returns ? 'Registrar' : 'DPP';
+        $nextNote = 'The appeal is decided. ' . ($returns ? 'The Registrar returns the file to the Police.' : 'The DPP closes the case.');
+        if (! $returns && $user->can('Close:Case')) {
+            $nextAction = ['Close case', route('crime.criminalCase.close', $case->id), 'fa-lock'];
+        }
+    }
     // An appeal in court: the lawyer records its result, then the findings on the AG's grounds.
     if (! $nextAction && $case->status === 'accepted' && $user->hasRole('user') && (int) $case->lawyer_id === (int) $user->id) {
         $nextAction = match (true) {

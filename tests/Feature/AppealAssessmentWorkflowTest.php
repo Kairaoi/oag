@@ -116,10 +116,16 @@ class AppealAssessmentWorkflowTest extends TestCase
             ->assertSessionHasNoErrors()->assertRedirect($outcome);
         $this->get(route('crime.criminalCase.show', $courtCase->case_id))->assertOk()->assertSee("Record the court's findings");
         $this->get(route('home'))->assertOk()->assertSee('Appeal decided');
+        $this->actingAs($this->hod)->get(route('crime.criminalCase.show', $courtCase->case_id))->assertOk()
+            ->assertSee('Appeal Decided')->assertSee('The DPP closes the case.')->assertSee(route('crime.criminalCase.close', $courtCase->case_id), false);
+        $this->actingAs($this->lawyer);
         $this->get(route('crime.appeal-assessments.show', $assessment->id))->assertOk()->assertSee("Record the court's findings", false)->assertSee('Court of Appeal: Won');
         $this->get($outcome)->assertOk()->assertSee('Court of Appeal: Won')->assertDontSee('name="appeal_outcome"', false);
 
         $grounds = $assessment->grounds;
+        $this->put(route('crime.appeal-assessments.outcome.update', $assessment->id), ['findings' => [$grounds[0]->id => ['court_finding' => 'upheld']]])
+            ->assertSessionHasErrors(["findings.{$grounds[1]->id}.court_finding" => 'Choose a finding for ground 2.']);
+        $this->assertNull($grounds[0]->fresh()->court_finding);
         $this->actingAs($this->lawyer)->put(route('crime.appeal-assessments.outcome.update', $assessment->id), [
             'findings' => [
                 $grounds[0]->id => ['court_finding' => 'upheld', 'court_principles' => 'Self-defence direction must address honest belief.'],

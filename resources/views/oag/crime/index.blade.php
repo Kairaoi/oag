@@ -246,6 +246,7 @@ $(document).ready(function () {
                         'Appealed': 'bg-purple',
                         'Court of Appeal': 'bg-danger',
                         'Appeal Withdrawn': 'bg-secondary',
+                        'Appeal Decided': 'bg-primary',
                         'Rejected': 'bg-danger',
                         'Under Review': 'bg-info',
                         'Reviewed': 'bg-info',

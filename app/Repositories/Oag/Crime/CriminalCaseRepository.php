@@ -253,8 +253,11 @@ private function determineCaseStatus($row): string
         return 'Closed';
     }
 
+    // The court is done, but the DPP still closes the case (or the Registry returns the file).
+    $appealDecided = $row->status === 'closed' ? 'Completed' : 'Appeal Decided';
+
     if ($row->judged_court_of_appeal_count > 0) {
-        return 'Completed';
+        return $appealDecided;
     }
 
     // Procedure 15(3): the accused has appealed; the AG/DPP allocate it.
@@ -284,14 +287,14 @@ private function determineCaseStatus($row): string
         }
 
         if ($row->latest_appeal_status === 'dismissed') {
-            return 'Completed';
+            return $appealDecided;
         }
 
         if ($row->latest_appeal_status === 'withdrawn') {
             return 'Appeal Withdrawn';
         }
 
-        return $row->judged_appeal_count > 0 ? 'Judgment Delivered' : 'Appealed';
+        return $row->judged_appeal_count > 0 ? $appealDecided : 'Appealed';
     }
 
     if ($row->flagged_appealed_court_case_count > 0) {

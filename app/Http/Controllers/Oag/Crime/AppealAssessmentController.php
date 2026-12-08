@@ -203,11 +203,14 @@ class AppealAssessmentController extends Controller
 
         $groundIds = $assessment->grounds->pluck('id')->all();
 
-        $data = $request->validate([
-            'findings' => 'array',
-            'findings.*.court_finding' => ['nullable', Rule::in(array_keys(\App\Models\OAG\Crime\AppealAssessmentGround::FINDINGS))],
-            'findings.*.court_principles' => 'nullable|string',
-        ]);
+        // Every ground needs a finding ("Not determined" when the court left it open).
+        $rules = ['findings' => 'required|array', 'findings.*.court_principles' => 'nullable|string'];
+        $messages = [];
+        foreach ($groundIds as $i => $groundId) {
+            $rules["findings.$groundId.court_finding"] = ['required', Rule::in(array_keys(\App\Models\OAG\Crime\AppealAssessmentGround::FINDINGS))];
+            $messages["findings.$groundId.court_finding.required"] = 'Choose a finding for ground ' . ($i + 1) . '.';
+        }
+        $data = $request->validate($rules, $messages);
 
         DB::transaction(function () use ($assessment, $data, $groundIds) {
             $assessment->update(['updated_by' => auth()->id()]);
