@@ -106,6 +106,8 @@ class NewTrialAndDeadlineTest extends TestCase
         $this->assertNull($row->final_result);
         $this->assertSame(1, $this->registrar->notifications()->where('data', 'like', '%new trial%')->count());
 
+        $this->get(route('crime.criminalCase.show', $case->id))->assertOk()->assertSeeInOrder(['High Court appeal', 'New trial ordered'])->assertDontSee('Result so far');
+
         // The earlier round stays on record but cannot be used again.
         $this->get(route('crime.court-cases.show', $trial->id))->assertOk()->assertSee('The court ordered this new trial on');
         $this->get(route('crime.court-cases.show', $first->id))->assertOk()->assertSee('replaced by a new trial');

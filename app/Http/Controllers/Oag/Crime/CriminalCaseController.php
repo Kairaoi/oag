@@ -220,7 +220,9 @@ class CriminalCaseController extends Controller
         $caseStatus = $row->case_status ?? ucfirst((string) $criminalCase->status);
         $stage = \App\Support\CrimeWorkflow::stageFor($caseStatus);
 
-        return view('oag.crime.show', compact('criminalCase', 'row', 'caseStatus', 'stage'));
+        $courtResults = \App\Support\CaseResult::history((int) $criminalCase->id);
+
+        return view('oag.crime.show', compact('criminalCase', 'row', 'caseStatus', 'stage', 'courtResults'));
     }
 
     /**

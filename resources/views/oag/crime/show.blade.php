@@ -128,7 +128,7 @@
                 &middot; {{ $case->island->island_name ?? 'island not recorded' }}
             </div>
         </div>
-        <span class="badge fs-6 bg-primary">{{ $caseStatus }}</span>
+        <span class="badge fs-6 bg-primary">{{ $row->status_label ?? $caseStatus }}</span>
     </div>
 
     <!-- Progress through the procedure -->
@@ -278,7 +278,7 @@
                     <div class="card-body">
                         <div class="fw-semibold">{{ $stageInfo['label'] ?? $caseStatus }}</div>
                         <div class="text-muted small mb-0">
-                            {{ $caseStatus }}@if ($who) &middot; with the {{ $who }}@endif
+                            {{ $row->status_label ?? $caseStatus }}@if ($who) &middot; with the {{ $who }}@endif
                         </div>
                         @if ($nextNote)
                             <p class="small mt-2 mb-0">{{ $nextNote }}</p>
@@ -293,6 +293,28 @@
                         @endif
                     </div>
                 </div>
+
+                {{-- What each court decided, and when --}}
+                @if ($courtResults->isNotEmpty())
+                    @php $won = $row ? ($case->status === 'closed' ? $row->final_result : \App\Support\CaseResult::current($row)) : null;
+                        $won = in_array($won, ['win', 'lose'], true) ? $won : null; @endphp
+                    <div class="card mb-3">
+                        <div class="card-header bg-white fw-semibold">Result</div>
+                        <div class="card-body">
+                            @if ($won)
+                                <div class="fw-semibold mb-2 {{ $won === 'win' ? 'text-success' : 'text-danger' }}">
+                                    {{ $case->status === 'closed' ? 'The OAG ' . ($won === 'win' ? 'won' : 'lost') . ' the case' : 'Result so far: OAG ' . ($won === 'win' ? 'won' : 'lost') }}
+                                </div>
+                            @endif
+                            @foreach ($courtResults as $item)
+                                <div class="person-row">
+                                    <span><span class="detail-label d-block">{{ $item->court }}</span>{{ $item->text }}@if ($item->result) (OAG {{ $item->result === 'win' ? 'won' : 'lost' }})@endif</span>
+                                    <span class="text-muted small text-nowrap">{{ $date($item->date) }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
 
                 <div class="card mb-3">
                     <div class="card-header bg-white fw-semibold">Records</div>

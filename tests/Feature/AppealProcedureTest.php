@@ -473,6 +473,8 @@ class AppealProcedureTest extends TestCase
         $this->get(route('crime.CaseReview.index'))->assertOk()->assertSee('Returned to Police')->assertSee('The case was won')->assertDontSee('Waiting for');
         \App\Models\OAG\Crime\PoliceReturn::where('case_id', $case->id)->delete();
         $this->get(route('crime.CaseReview.index'))->assertOk()->assertSee('Closed: won');
+        $this->get(route('crime.criminalCase.show', $case->id))->assertOk()->assertSee('Closed: won')->assertSee('The OAG won the case')
+            ->assertSeeInOrder(['Trial', 'Guilty', 'Court of Appeal', "The accused's appeal failed", now('Pacific/Tarawa')->format('j M Y')]);
         $this->assertSame('Closed: won', $this->getJson(route('crime.criminalCase.datatables'))->assertOk()->json('data.0.status_label'));
     }
 
