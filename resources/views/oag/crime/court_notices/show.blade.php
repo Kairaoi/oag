@@ -88,13 +88,13 @@
                     <div class="col-sm-6"><div class="cn-label">Collected by</div><div class="cn-value">{{ $notice->receivedBy->name ?? '—' }}</div></div>
                     <div class="col-sm-6"><div class="cn-label">Given to {{ $lawyer }}</div><div class="cn-value">
                         @if ($notice->given_to_lawyer_at)
-                            {{ $fmtTime($notice->given_to_lawyer_at) }}<span class="text-muted small"> by {{ $notice->givenToLawyerBy->name ?? '—' }}</span>
+                            {{ $fmtTime($notice->given_to_lawyer_at->copy()->timezone('Pacific/Tarawa')) }}<span class="text-muted small"> by {{ $notice->givenToLawyerBy->name ?? '—' }}</span>
                         @else
                             <span class="text-warning">Not yet</span>
                         @endif
                     </div></div>
                     @if ($notice->hearing_date)
-                        <div class="col-12"><div class="cn-label">PTC date</div><div class="cn-value fw-semibold">{{ $notice->hearing_date->format('l j M Y') }}</div></div>
+                        <div class="col-12"><div class="cn-label">{{ $notice->notice_type === 'PTC' ? 'PTC date' : 'Hearing date' }}</div><div class="cn-value fw-semibold">{{ $notice->hearing_date->format('l j M Y') }}</div></div>
                     @endif
                     <div class="col-12">
                         <div class="cn-label mb-1">Details</div>
@@ -140,7 +140,7 @@
                     @endforelse
                     @can('RecordCourtNotice:Case')
                         @if ($case)
-                            <a href="{{ route('crime.court-notices.create', $case->id) }}" class="btn btn-outline-primary btn-sm mt-3"><i class="fas fa-plus me-1"></i> Log another notice</a>
+                            <a href="{{ route('crime.court-notices.create', $case->id) }}" class="btn btn-outline-primary btn-sm mt-3"><i class="fas fa-plus me-1"></i> Record another notice</a>
                         @endif
                     @endcan
                 </div>

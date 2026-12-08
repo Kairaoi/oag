@@ -344,7 +344,7 @@ Breadcrumbs::for('crime.court-notices.index', function (BreadcrumbTrail $trail) 
 
 Breadcrumbs::for('crime.court-notices.create', function (BreadcrumbTrail $trail, $caseId) {
     $trail->parent('crime.court-notices.index');
-    $trail->push('Log Court Notice');
+    $trail->push('Record a court notice');
 });
 
 Breadcrumbs::for('crime.court-notices.show', function (BreadcrumbTrail $trail, $id) {

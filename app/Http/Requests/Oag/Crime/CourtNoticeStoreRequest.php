@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Oag\Crime;
 
+use App\Models\OAG\Crime\CourtHearing;
 use App\Repositories\Oag\Crime\CriminalCaseRepository;
 use App\Repositories\Oag\Crime\RegistryDispatchRepository;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class CourtNoticeStoreRequest extends FormRequest
 {
@@ -37,14 +39,15 @@ class CourtNoticeStoreRequest extends FormRequest
             'case_id' => 'required|exists:cases,id',
             'notice_type' => 'required|string|max:255',
             'notice_details' => 'nullable|string',
-            // A PTC notice carries the date; it goes into the hearings list.
-            'hearing_date' => 'exclude_unless:notice_type,PTC|required|date',
+            // The court date goes into the hearings list, with the type of hearing.
+            'hearing_date' => 'exclude_unless:notice_type,PTC,Hearing Notice|required|date',
+            'hearing_type' => ['exclude_unless:notice_type,Hearing Notice', 'required', Rule::in(array_keys(CourtHearing::TYPES))],
             'received_at' => 'required|date',
         ];
     }
 
     public function attributes(): array
     {
-        return ['hearing_date' => 'PTC date'];
+        return ['hearing_date' => 'court date', 'hearing_type' => 'type of hearing'];
     }
 }

@@ -59,7 +59,7 @@ class PtcNoticeAndReminderTest extends TestCase
 
     public function test_logging_a_ptc_notice_records_the_ptc_once(): void
     {
-        $this->actingAs($this->registrar)->get(route('crime.court-notices.create', $this->case->id))->assertOk()->assertSee('PTC Date');
+        $this->actingAs($this->registrar)->get(route('crime.court-notices.create', $this->case->id))->assertOk()->assertSee('Record a court notice');
         $this->log()->assertSessionHasNoErrors();
         $this->log()->assertSessionHasNoErrors();
 
@@ -78,6 +78,24 @@ class PtcNoticeAndReminderTest extends TestCase
         $this->log(['notice_type' => 'Other'])->assertSessionHasNoErrors();
         $this->assertNull(CourtNotice::sole()->hearing_date);
         $this->assertSame(0, CourtHearing::count());
+    }
+
+    public function test_a_hearing_notice_puts_its_date_in_court_hearings(): void
+    {
+        $this->ptc('2026-12-18');
+        $notice = ['notice_type' => 'Hearing Notice', 'hearing_type' => 'Trial'];
+        $this->log(['hearing_date' => ''] + $notice)->assertSessionHasErrors('hearing_date');
+        $this->log(['hearing_type' => ''] + $notice)->assertSessionHasErrors('hearing_type');
+        $this->assertSame(0, CourtNotice::count());
+
+        $this->log($notice)->assertSessionHasNoErrors();
+        $this->log($notice)->assertSessionHasNoErrors();
+        $this->assertSame('2026-12-20', CourtHearing::where('hearing_type', 'Trial')->sole()->hearing_date->toDateString());
+        $this->assertSame(1, CourtHearing::where('hearing_type', 'PTC')->count());
+        $this->actingAs($this->lawyer)->get(route('crime.court-notices.show', CourtNotice::first()->id))->assertOk()
+            ->assertSee('Hearing date')->assertDontSee('Add the hearing date')->assertDontSee('This case also has a PTC on');
+        $message = (new \App\Notifications\CourtNoticeGivenToLawyer(CourtNotice::first()))->toArray($this->lawyer)['message'];
+        $this->assertStringContainsString('Hearing on 20 Dec 2026', $message);
     }
 
     public function test_a_postponed_ptc_is_pointed_out(): void

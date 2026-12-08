@@ -72,38 +72,39 @@ class CourtNoticeController extends Controller
         abort_if(!$case, 404);
 
         $data = $request->validated();
+        $hearingType = \Illuminate\Support\Arr::pull($data, 'hearing_type', CourtHearing::TYPE_PTC);
         $data['received_by'] = auth()->id();
         $data['created_by'] = auth()->id();
         $data['updated_by'] = null;
 
-        $notice = \Illuminate\Support\Facades\DB::transaction(function () use ($data) {
+        $notice = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $hearingType) {
             $notice = $this->courtNoticeRepository->create($data);
-            $this->recordPtcHearing($notice);
+            $this->recordHearing($notice, $hearingType);
 
             return $notice;
         });
 
-        $message = 'Court notice logged as received from the pigeon hole.';
+        $message = 'Court notice saved.';
         if ($notice->hearing_date) {
-            $message .= ' The PTC on ' . $notice->hearing_date->format('j M Y') . ' is now in Court Hearings.';
+            $message .= ' The ' . ($hearingType === CourtHearing::TYPE_PTC ? 'PTC' : 'hearing') . ' on ' . $notice->hearing_date->format('j M Y') . ' is now in Court Hearings.';
         }
 
         return redirect()->route('crime.court-notices.show', $notice->id)->with('success', $message);
     }
 
-    /** Put the PTC in the hearings list, unless the lawyer already added it. */
-    private function recordPtcHearing(CourtNotice $notice): void
+    /** Put the court date in the hearings list, unless the lawyer already added it. */
+    private function recordHearing(CourtNotice $notice, string $type): void
     {
         if (!$notice->hearing_date) {
             return;
         }
 
-        $ptc = ['case_id' => $notice->case_id, 'hearing_type' => CourtHearing::TYPE_PTC];
-        if (CourtHearing::where($ptc)->whereDate('hearing_date', $notice->hearing_date)->exists()) {
+        $hearing = ['case_id' => $notice->case_id, 'hearing_type' => $type];
+        if (CourtHearing::where($hearing)->whereDate('hearing_date', $notice->hearing_date)->exists()) {
             return;
         }
 
-        CourtHearing::create($ptc + [
+        CourtHearing::create($hearing + [
             'hearing_date' => $notice->hearing_date,
             'hearing_notes' => $notice->notice_details,
             'created_by' => $notice->created_by,
@@ -132,7 +133,7 @@ class CourtNoticeController extends Controller
         $courtCase = \App\Models\OAG\Crime\CourtCase::where('case_id', $notice->case_id)->orderByDesc('id')->first();
 
         // Postponed? The old PTC stays "upcoming" until someone completes it.
-        $otherPtcs = $notice->hearing_date
+        $otherPtcs = $notice->hearing_date && $notice->notice_type === 'PTC'
             ? CourtHearing::where('case_id', $notice->case_id)->where('hearing_type', CourtHearing::TYPE_PTC)
                 ->upcoming()->whereDate('hearing_date', '!=', $notice->hearing_date)->orderBy('hearing_date')->get()
             : collect();

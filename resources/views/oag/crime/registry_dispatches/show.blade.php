@@ -142,7 +142,7 @@
                         <p class="text-muted small mb-0">No notices from the court yet, such as PTC or hearing dates from the pigeon hole.</p>
                     @endforelse
                     @can('RecordCourtNotice:Case')
-                        <a href="{{ route('crime.court-notices.create', $dispatch->case_id) }}" class="btn btn-outline-primary btn-sm mt-3"><i class="fas fa-plus me-1"></i> Log a court notice</a>
+                        <a href="{{ route('crime.court-notices.create', $dispatch->case_id) }}" class="btn btn-outline-primary btn-sm mt-3"><i class="fas fa-plus me-1"></i> Record a court notice</a>
                     @endcan
                 </div>
             </div>

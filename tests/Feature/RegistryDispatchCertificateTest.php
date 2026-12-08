@@ -187,9 +187,9 @@ class RegistryDispatchCertificateTest extends TestCase
             ->assertSee('Filed in court')->assertSee('Signed copy back')
             ->assertSee("Waiting for the court's signed copy", false)
             ->assertSee('HCCrC 31/2026')
-            ->assertSee('Log a court notice');
+            ->assertSee('Record a court notice');
         $this->actingAs($dpp)->get(route('crime.registry-dispatches.show', $dispatch->id))->assertOk()
-            ->assertDontSee("Waiting for the court's signed copy", false)->assertDontSee('Log a court notice');
+            ->assertDontSee("Waiting for the court's signed copy", false)->assertDontSee('Record a court notice');
         $this->actingAs($lawClerk)->post(route('crime.registry-dispatches.copyReceived', $dispatch->id))->assertRedirect();
         $this->actingAs($lawClerk)->get(route('crime.registry-dispatches.show', $dispatch->id))->assertOk()
             ->assertDontSee("Waiting for the court's signed copy", false);
