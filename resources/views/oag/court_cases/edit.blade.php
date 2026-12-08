@@ -96,6 +96,15 @@
                     </select>
                     <div class="hint">Follows the verdict. Choose it only for Withdrawn or Other.</div>
                 </div>
+                <div class="col-md-4">
+                    <label for="appeal_deadline" class="form-label">Last day to appeal <span class="text-muted fw-normal">(optional)</span></label>
+                    <input type="date" name="appeal_deadline" id="appeal_deadline"
+                           class="form-control @error('appeal_deadline') is-invalid @enderror"
+                           value="{{ old('appeal_deadline', $dateVal($courtCase->appeal_deadline)) }}">
+                </div>
+                <div class="col-md-8 d-flex align-items-end">
+                    <div class="hint">Leave blank to use {{ config('crime.appeal_days', 30) }} days after the judgment. Enter a date if the law or the court gives a different one, such as an extension.</div>
+                </div>
                 <div class="col-12">
                     <label class="form-label d-block">Appeal</label>
                     @foreach (['' => 'Not recorded', '1' => 'Appealed', '0' => 'Not appealed'] as $value => $label)

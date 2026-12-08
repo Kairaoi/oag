@@ -91,26 +91,26 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             'latest_review.closure_decision',
             'reasons_for_closure.reason_description',
             DB::raw('(SELECT COUNT(*) FROM case_reviews WHERE case_reviews.case_id = cases.id AND case_reviews.deleted_at IS NULL) as reviewed_count'),
-            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL) as court_case_count'),
-            DB::raw('(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL) as appeal_count'),
-            DB::raw('(SELECT COUNT(*) FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL) as court_of_appeal_count'),
+            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL) as court_case_count'),
+            DB::raw('(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.retrial_id IS NULL) as appeal_count'),
+            DB::raw('(SELECT COUNT(*) FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.retrial_id IS NULL) as court_of_appeal_count'),
             DB::raw('(SELECT COUNT(*) FROM accused WHERE accused.case_id = cases.id AND accused.deleted_at IS NULL) as accused_count'),
             DB::raw("(SELECT GROUP_CONCAT(CONCAT(first_name, ' ', last_name) SEPARATOR ', ') FROM accused WHERE accused.case_id = cases.id AND accused.deleted_at IS NULL) as accused_names"),
             DB::raw("(SELECT GROUP_CONCAT(CONCAT(first_name, ' ', last_name) SEPARATOR ', ') FROM victims WHERE victims.case_id = cases.id AND victims.deleted_at IS NULL) as victim_names"),
-            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NULL) as open_court_case_count'),
-            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL) as judged_court_case_count'),
+            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NULL) as open_court_case_count'),
+            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL) as judged_court_case_count'),
             // Judgments the accused can appeal: not an acquittal, dismissal or withdrawal.
-            DB::raw("(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL AND (court_cases.verdict IS NULL OR court_cases.verdict NOT IN ('not_guilty','dismissed','withdrawn'))) as appealable_by_accused_count"),
-            DB::raw('(SELECT appeal_status FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_status'),
-            DB::raw('(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.judgment_delivered_date IS NOT NULL) as judged_appeal_count'),
+            DB::raw("(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL AND (court_cases.verdict IS NULL OR court_cases.verdict NOT IN ('not_guilty','dismissed','withdrawn'))) as appealable_by_accused_count"),
+            DB::raw('(SELECT appeal_status FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.retrial_id IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_status'),
+            DB::raw('(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.retrial_id IS NULL AND appeal_details.judgment_delivered_date IS NOT NULL) as judged_appeal_count'),
             // For App\Support\CaseResult: did an appeal change the trial's result?
-            DB::raw('(SELECT appeal_details.judgment_delivered_date IS NOT NULL FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_judged'),
-            DB::raw('(SELECT appeal_details.court_outcome FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_outcome'),
-            DB::raw('(SELECT court_of_appeals.court_outcome FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.judgment_delivered_date IS NOT NULL ORDER BY court_of_appeals.judgment_delivered_date DESC, court_of_appeals.id DESC LIMIT 1) as latest_court_of_appeal_outcome'),
-            DB::raw('(SELECT COUNT(*) FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.judgment_delivered_date IS NULL) as open_court_of_appeal_count'),
-            DB::raw('(SELECT COUNT(*) FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.judgment_delivered_date IS NOT NULL) as judged_court_of_appeal_count'),
-            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.is_appealed = 1) as flagged_appealed_court_case_count'),
-            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL AND court_cases.is_appealed = 0) as confirmed_not_appealed_court_case_count'),
+            DB::raw('(SELECT appeal_details.judgment_delivered_date IS NOT NULL FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.retrial_id IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_judged'),
+            DB::raw('(SELECT appeal_details.court_outcome FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.retrial_id IS NULL ORDER BY appeal_details.id DESC LIMIT 1) as latest_appeal_outcome'),
+            DB::raw('(SELECT court_of_appeals.court_outcome FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.retrial_id IS NULL AND court_of_appeals.judgment_delivered_date IS NOT NULL ORDER BY court_of_appeals.judgment_delivered_date DESC, court_of_appeals.id DESC LIMIT 1) as latest_court_of_appeal_outcome'),
+            DB::raw('(SELECT COUNT(*) FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.retrial_id IS NULL AND court_of_appeals.judgment_delivered_date IS NULL) as open_court_of_appeal_count'),
+            DB::raw('(SELECT COUNT(*) FROM court_of_appeals WHERE court_of_appeals.case_id = cases.id AND court_of_appeals.deleted_at IS NULL AND court_of_appeals.retrial_id IS NULL AND court_of_appeals.judgment_delivered_date IS NOT NULL) as judged_court_of_appeal_count'),
+            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.is_appealed = 1) as flagged_appealed_court_case_count'),
+            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL AND court_cases.is_appealed = 0) as confirmed_not_appealed_court_case_count'),
             DB::raw('(SELECT ag_decision FROM ag_reviews WHERE ag_reviews.case_id = cases.id AND ag_reviews.deleted_at IS NULL ORDER BY ag_reviews.id DESC LIMIT 1) as latest_ag_decision'),
             // DPP/AG submission round (see AgReview): where the latest one is,
             // and what the lawyer recommended, decide the next step.
@@ -121,23 +121,27 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             DB::raw('(SELECT COUNT(*) FROM police_returns WHERE police_returns.case_id = cases.id AND police_returns.deleted_at IS NULL AND police_returns.received_back_at IS NULL) as police_return_count'),
             DB::raw("(SELECT MAX(police_returns.id) FROM police_returns WHERE police_returns.case_id = cases.id AND police_returns.deleted_at IS NULL AND police_returns.received_back_at IS NULL AND police_returns.reason = 'further_investigation') as awaiting_police_return_id"),
             // Procedure 15(1): latest judgment's verdict (guilty = won).
-            DB::raw('(SELECT court_cases.verdict FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_verdict'),
+            DB::raw('(SELECT court_cases.verdict FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_verdict'),
+            DB::raw('(SELECT court_cases.judgment_delivered_date FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_judgment_date'),
+            DB::raw('(SELECT court_cases.appeal_deadline FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_appeal_deadline'),
+            // Earlier trials replaced by a new one (App\Support\NewTrial); the rest of this list leaves them out.
+            DB::raw('(SELECT COUNT(*) FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NOT NULL) as new_trial_count'),
             // Procedure 16: AG-confirmed grounds let the Republic appeal; the
             // latest judged court case is where grounds are assessed.
-            DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.status = 'confirmed' AND appeal_assessments.has_grounds = 1) as confirmed_grounds_count"),
-            DB::raw('(SELECT court_cases.id FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_judged_court_case_id'),
-            DB::raw('(SELECT appeal_assessments.id FROM appeal_assessments WHERE appeal_assessments.court_case_id = (SELECT cc.id FROM court_cases cc WHERE cc.case_id = cases.id AND cc.deleted_at IS NULL AND cc.judgment_delivered_date IS NOT NULL ORDER BY cc.judgment_delivered_date DESC, cc.id DESC LIMIT 1) LIMIT 1) as latest_assessment_id'),
-            DB::raw('(SELECT appeal_assessments.status FROM appeal_assessments WHERE appeal_assessments.court_case_id = (SELECT cc.id FROM court_cases cc WHERE cc.case_id = cases.id AND cc.deleted_at IS NULL AND cc.judgment_delivered_date IS NOT NULL ORDER BY cc.judgment_delivered_date DESC, cc.id DESC LIMIT 1) LIMIT 1) as latest_assessment_status'),
+            DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.retrial_id IS NULL AND appeal_assessments.status = 'confirmed' AND appeal_assessments.has_grounds = 1) as confirmed_grounds_count"),
+            DB::raw('(SELECT court_cases.id FROM court_cases WHERE court_cases.case_id = cases.id AND court_cases.deleted_at IS NULL AND court_cases.retrial_id IS NULL AND court_cases.judgment_delivered_date IS NOT NULL ORDER BY court_cases.judgment_delivered_date DESC, court_cases.id DESC LIMIT 1) as latest_judged_court_case_id'),
+            DB::raw('(SELECT appeal_assessments.id FROM appeal_assessments WHERE appeal_assessments.court_case_id = (SELECT cc.id FROM court_cases cc WHERE cc.case_id = cases.id AND cc.deleted_at IS NULL AND cc.retrial_id IS NULL AND cc.judgment_delivered_date IS NOT NULL ORDER BY cc.judgment_delivered_date DESC, cc.id DESC LIMIT 1) LIMIT 1) as latest_assessment_id'),
+            DB::raw('(SELECT appeal_assessments.status FROM appeal_assessments WHERE appeal_assessments.court_case_id = (SELECT cc.id FROM court_cases cc WHERE cc.case_id = cases.id AND cc.deleted_at IS NULL AND cc.retrial_id IS NULL AND cc.judgment_delivered_date IS NOT NULL ORDER BY cc.judgment_delivered_date DESC, cc.id DESC LIMIT 1) LIMIT 1) as latest_assessment_status'),
             // Procedure 15(3): appeal lodged by the accused, until allocated
             // and recorded under Appeal (see AuthorizesCriminalCase::hasOpenAppealNotice).
-            DB::raw("(SELECT appeal_notices.id FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL ORDER BY appeal_notices.id DESC LIMIT 1) as latest_appeal_notice_id"),
-            DB::raw("(SELECT appeal_notices.status FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL ORDER BY appeal_notices.id DESC LIMIT 1) as latest_appeal_notice_status"),
-            DB::raw("(SELECT COUNT(*) FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL AND (appeal_notices.status IN ('with_ag','with_dpp') OR NOT EXISTS (SELECT 1 FROM appeal_details d WHERE d.case_id = cases.id AND d.deleted_at IS NULL AND d.filing_date_source = 'defendant'))) as open_appeal_notice_count"),
+            DB::raw("(SELECT appeal_notices.id FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL AND appeal_notices.retrial_id IS NULL ORDER BY appeal_notices.id DESC LIMIT 1) as latest_appeal_notice_id"),
+            DB::raw("(SELECT appeal_notices.status FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL AND appeal_notices.retrial_id IS NULL ORDER BY appeal_notices.id DESC LIMIT 1) as latest_appeal_notice_status"),
+            DB::raw("(SELECT COUNT(*) FROM appeal_notices WHERE appeal_notices.case_id = cases.id AND appeal_notices.deleted_at IS NULL AND appeal_notices.retrial_id IS NULL AND (appeal_notices.status IN ('with_ag','with_dpp') OR NOT EXISTS (SELECT 1 FROM appeal_details d WHERE d.case_id = cases.id AND d.deleted_at IS NULL AND d.retrial_id IS NULL AND d.filing_date_source = 'defendant'))) as open_appeal_notice_count"),
             DB::raw('(SELECT COUNT(*) FROM registry_dispatches WHERE registry_dispatches.case_id = cases.id AND registry_dispatches.deleted_at IS NULL) as registry_dispatch_count'),
             'cases.closed_at',
             'cases.lawyer_id',
-            DB::raw("(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.appeal_status = 'pending' AND appeal_details.judgment_delivered_date IS NULL) as pending_appeal_count"),
-            DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.status IN ('pending_hod','pending_ag','returned','advised_by_ag')) as open_assessment_count"),
+            DB::raw("(SELECT COUNT(*) FROM appeal_details WHERE appeal_details.case_id = cases.id AND appeal_details.deleted_at IS NULL AND appeal_details.retrial_id IS NULL AND appeal_details.appeal_status = 'pending' AND appeal_details.judgment_delivered_date IS NULL) as pending_appeal_count"),
+            DB::raw("(SELECT COUNT(*) FROM appeal_assessments WHERE appeal_assessments.case_id = cases.id AND appeal_assessments.retrial_id IS NULL AND appeal_assessments.status IN ('pending_hod','pending_ag','returned','advised_by_ag')) as open_assessment_count"),
         ]);
 
     // 🔐 A lawyer sees only their own cases; the Criminal Division sees every case.
@@ -190,6 +194,11 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             && $row->latest_verdict === 'guilty'
             && $row->final_result === 'win'
             && $row->police_return_count == 0;
+        // Last day to appeal, while a judgment stands and nobody has appealed.
+        $row->appeal_deadline = $row->status === 'accepted' && $row->appeal_count == 0 && $row->latest_verdict !== 'withdrawn'
+            && in_array($row->case_status, ['Judgment Delivered', 'Judgment — Won', 'Judgment — Lost'], true)
+            ? \App\Models\OAG\Crime\CourtCase::appealDeadline($row->latest_judgment_date, $row->latest_appeal_deadline)?->toDateString()
+            : null;
         return $row;
     });
 }
@@ -286,7 +295,7 @@ private function determineCaseStatus($row): string
     }
 
     if ($row->open_court_case_count > 0) {
-        return 'Pending in Court';
+        return $row->new_trial_count > 0 ? 'New Trial' : 'Pending in Court';
     }
 
     // A court case can now only be filed once the case has been dispatched

@@ -24,6 +24,7 @@ class CaseClosureController extends Controller
 
         return view('oag.crime.close', [
             'case' => $case,
+            'judgment' => $this->judgmentStillAppealable($case),
             'blockers' => $this->caseClosureBlockers($case),
             'lost' => $case->lostWithoutAppeal(),
         ]);

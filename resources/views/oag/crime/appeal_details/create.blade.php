@@ -169,6 +169,7 @@
                         <option value="">Not decided yet</option>
                         <option value="win" @selected(old('court_outcome') === 'win')>Won</option>
                         <option value="lose" @selected(old('court_outcome') === 'lose')>Lost</option>
+                        <option value="retrial" @selected(old('court_outcome') === 'retrial')>New trial ordered</option>
                     </select>
                 </div>
                 <div class="col-12">

@@ -12,7 +12,7 @@ use App\Models\OAG\Crime\Island;
 
 class AppealDetail extends Model
 {
-    use HasFactory, SoftDeletes;
+    use Concerns\HasTrialRound, HasFactory, SoftDeletes;
 
     protected $table = 'appeal_details';
     protected $primaryKey = 'id';

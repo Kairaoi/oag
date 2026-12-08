@@ -36,6 +36,9 @@
     <div class="row g-4">
         <div class="col-lg-8">
             @include('oag.crime.police_returns._why')
+            @if ($judgment?->lastDayToAppeal())
+                @include('oag.crime._appeal_deadline', ['deadline' => $judgment->lastDayToAppeal(), 'lost' => false])
+            @endif
 
             <form action="{{ route('crime.police-returns.store') }}" method="POST" class="pr-card" id="police-return-form">
                 @csrf

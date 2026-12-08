@@ -86,9 +86,10 @@ class AppealDetailStoreRequest extends FormRequest
             'filing_date_type' => 'required|in:court,defendant',
             'filing_date_value' => 'required|date',
             // Usually not known when the appeal is first recorded.
-            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose',
+            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose,retrial',
             'judgment_delivered_date' => $this->appealJudgmentDateRule('filing_date_value'),
-            'appeal_status' => 'required|in:pending,appealed,dismissed,withdrawn',
+            // A new trial is ordered by this court, so the appeal has not gone on.
+            'appeal_status' => 'required|in:' . ($this->input('court_outcome') === 'retrial' ? 'pending' : 'pending,appealed,dismissed,withdrawn'),
             'decision_principle_established' => 'nullable|string',
         ];
     }

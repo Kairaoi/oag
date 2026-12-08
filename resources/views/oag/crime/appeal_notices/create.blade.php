@@ -65,6 +65,7 @@
                         <span class="s">
                             Judgment delivered {{ $cc->judgment_delivered_date->format('j M Y') }}
                             @if ($cc->verdict) &middot; Verdict: {{ $cc->verdictLabel() }}@endif
+                            @if ($cc->lastDayToAppeal()) &middot; Last day to appeal: {{ $cc->lastDayToAppeal()->format('j M Y') }}@endif
                         </span>
                     </span>
                 </label>

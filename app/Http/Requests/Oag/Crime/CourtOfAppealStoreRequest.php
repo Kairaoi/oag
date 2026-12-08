@@ -44,7 +44,7 @@ class CourtOfAppealStoreRequest extends FormRequest
             'filing_date_source' => 'required|in:court,defendant',
             'judgment_delivered_date' => $this->appealJudgmentDateRule('appeal_filing_date'),
             // The last court's result decides whether the case was won.
-            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose',
+            'court_outcome' => 'required_with:judgment_delivered_date|nullable|in:win,lose,retrial',
             'decision_principle_established' => 'nullable|string',
         ];
     }

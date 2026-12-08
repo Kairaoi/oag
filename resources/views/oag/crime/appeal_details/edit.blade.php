@@ -67,8 +67,9 @@
                         <option value="">Not decided yet</option>
                         <option value="win" @selected(old('court_outcome', $appeal->court_outcome) === 'win')>Won</option>
                         <option value="lose" @selected(old('court_outcome', $appeal->court_outcome) === 'lose')>Lost</option>
+                        <option value="retrial" @selected(old('court_outcome', $appeal->court_outcome) === 'retrial')>New trial ordered</option>
                     </select>
-                    <div class="ap-hint mt-1">If the accused wins the appeal, choose Lost.</div>
+                    <div class="ap-hint mt-1">If the accused wins the appeal, choose Lost. If the court orders a new trial, the case goes back to court.</div>
                 </div>
                 <div class="col-12">
                     <label for="appeal_decision" class="form-label">What the court decided <span class="text-muted fw-normal">(optional)</span></label>
