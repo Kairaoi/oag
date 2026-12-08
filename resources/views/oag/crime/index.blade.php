@@ -265,7 +265,8 @@ $(document).ready(function () {
                         'AG Approved': 'bg-success',
                         'Dispatched': 'bg-primary',
                     };
-                    let html = `<span class="badge status-badge ${badgeClasses[caseStatus] || 'bg-secondary'}">${caseStatus}</span>`;
+                    let html = `<span class="badge status-badge ${badgeClasses[caseStatus] || 'bg-secondary'}">${row.status_label}</span>`;
+                    if (row.status_note) html += ` <div class="small text-muted mt-1">${row.status_note}</div>`;
                     @if (auth()->user()->hasRole('user'))
                         if (row.status === 'allocated' || row.status === 'reallocated') {
                             html += `

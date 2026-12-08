@@ -139,6 +139,28 @@ class CrimeWorkflow
         };
     }
 
+    /**
+     * A case's status as shown in lists: a closed case says how it ended, an
+     * open one who acts next.
+     *
+     * @return array{0: string, 1: ?string} the label and the note under it
+     */
+    public static function statusText(object $row): array
+    {
+        $result = $row->status === 'closed' ? (['win' => 'won', 'lose' => 'lost'][$row->final_result] ?? null) : null;
+        $waitingFor = self::waitingFor($row);
+
+        return [
+            $row->case_status . ($result && in_array($row->case_status, ['Closed', 'Completed'], true) ? ": $result" : ''),
+            match (true) {
+                $row->case_status === 'Waiting for Police' && $waitingFor === 'the Police' => null,
+                $waitingFor !== null => "Waiting for $waitingFor",
+                $result && $row->case_status === 'Returned to Police' => "The case was $result",
+                default => null,
+            },
+        ];
+    }
+
     private static function waitingForAfterJudgment(object $row, string $lawyer): ?string
     {
         return match (true) {

@@ -482,6 +482,9 @@ class ProsecutionProcedureTest extends TestCase
         $this->get(route('crime.CaseReview.index'))->assertOk()->assertSee('With DPP')->assertSee('Waiting for Lawyer New to accept');
         $this->assertEquals($review, DB::table('case_reviews')->where('case_id', $case->id)->first());
 
+        $list = $this->getJson(route('crime.criminalCase.datatables'))->assertOk();
+        $this->assertSame(['With DPP', 'Waiting for Lawyer New to accept'], [$list->json('data.0.status_label'), $list->json('data.0.status_note')]);
+
         // The new lawyer finds it on the board, and accepts before touching the review.
         $edit = route('crime.CaseReview.edit', $review->id);
         $this->actingAs($new)->get(route('crime.boards.index'))->assertOk()->assertSee('Cases allocated to you to accept or reject');

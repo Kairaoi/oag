@@ -224,6 +224,7 @@ public function getForDataTable($search = '', $order_by = '', $sort = 'asc', $tr
             && in_array($row->case_status, ['Judgment Delivered', 'Judgment — Won', 'Judgment — Lost'], true)
             ? \App\Models\OAG\Crime\CourtCase::appealDeadline($row->latest_judgment_date, $row->latest_appeal_deadline)?->toDateString()
             : null;
+        [$row->status_label, $row->status_note] = \App\Support\CrimeWorkflow::statusText($row);
         return $row;
     });
 }
