@@ -118,4 +118,11 @@ return [
     */
     'practice_passwords' => (bool) env('ALLOW_PRACTICE_PASSWORDS', false),
 
+    /*
+    | Whether connecting a phone for MFA needs a setup code from the administrator.
+    | Without it, anyone who knows a person's password can connect their own phone
+    | to that account before the person does.
+    */
+    'mfa_setup_code' => (bool) env('MFA_SETUP_CODE', true),
+
 ];

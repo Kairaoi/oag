@@ -13,19 +13,19 @@
             <div class="qr" id="qr" data-uri="{{ $uri }}"></div>
             <details class="small"><summary>Cannot scan it?</summary>Type this key in the phone app, not on this page: <span class="key">{{ implode(' ', str_split($secret, 4)) }}</span></details>
         </li>
-        <li>Type the 6-digit code the app shows{{ $ownSetup ? '.' : ', and the setup code the administrator gave you.' }}</li>
+        <li>Type the 6-digit code the app shows{{ $askSetupCode ? ', and the setup code the administrator gave you.' : '.' }}</li>
     </ol>
     <form method="POST" action="{{ route('mfa.confirm') }}">
         @csrf
         <label for="code">6-digit code</label>
         <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus>
         @error('code')<div class="error" role="alert">{{ $message }}</div>@enderror
-        @unless ($ownSetup)
+        @if ($askSetupCode)
             <label for="setup_code" style="margin-top:1rem">Setup code from the administrator</label>
             <input id="setup_code" class="text" name="setup_code" autocomplete="off" autocapitalize="none" maxlength="40" placeholder="like abcde-fghjk" required value="{{ old('setup_code') }}">
             @error('setup_code')<div class="error" role="alert">{{ $message }}</div>@enderror
             <div class="small">The administrator gives it to you in person. It is not on this page or in the phone app.</div>
-        @endunless
+        @endif
         <button type="submit" class="btn">Continue</button>
     </form>
 @endsection

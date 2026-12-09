@@ -56,6 +56,11 @@ class Mfa
         return $code;
     }
 
+    public static function needsSetupCode(): bool
+    {
+        return config('auth.mfa_setup_code');
+    }
+
     public static function isSetupCode(User $user, string $code): bool
     {
         return self::state($user) === self::WAITING && in_array(self::hash($code), $user->mfa_recovery_codes ?? [], true);

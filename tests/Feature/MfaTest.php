@@ -206,6 +206,21 @@ class MfaTest extends TestCase
         $this->assertFalse(Mfa::accepts($this->lawyer, $setup));
     }
 
+    public function test_the_setup_code_can_be_switched_off(): void
+    {
+        config(['auth.mfa_setup_code' => false]);
+        $this->actingAs($this->admin);
+        Livewire::test(ListUsers::class)->callTableBulkAction('slips', [$this->lawyer])->assertRedirect('/admin/users');
+        $this->assertSame(Mfa::WAITING, Mfa::state($this->lawyer->fresh()));
+        $this->assertNull(collect(session('filament.notifications'))->firstWhere('title', 'Write down the setup code'));
+
+        $this->signIn($this->lawyer);
+        $this->get(route('mfa.setup'))->assertOk()->assertDontSee('etup code');
+        $secret = Crypt::decryptString(session('mfa_pending'));
+        $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep())])->assertRedirect(route('mfa.codes'));
+        $this->assertSame(Mfa::ON, Mfa::state($this->lawyer->fresh()));
+    }
+
     public function test_the_admin_prints_slips_and_needs_no_code_for_themselves(): void
     {
         $blocked = User::factory()->create(['name' => 'Gone Away']);

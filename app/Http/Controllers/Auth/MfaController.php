@@ -28,7 +28,7 @@ class MfaController extends Controller
         $secret = $this->pendingSecret($request) ?? Totp::newSecret();
         $request->session()->put('mfa_pending', Crypt::encryptString($secret));
 
-        return $this->page('auth.mfa.setup', ['secret' => $secret, 'uri' => Totp::uri($secret, $request->user()->email), 'ownSetup' => $this->ownSetupCode($request)]);
+        return $this->page('auth.mfa.setup', ['secret' => $secret, 'uri' => Totp::uri($secret, $request->user()->email), 'ownSetup' => Mfa::needsSetupCode() ? $this->ownSetupCode($request) : null, 'askSetupCode' => Mfa::needsSetupCode() && ! $this->ownSetupCode($request)]);
     }
 
     public function confirm(Request $request)
@@ -47,7 +47,7 @@ class MfaController extends Controller
         if ($step === null) {
             $this->wrongCode();
         }
-        if (! Mfa::isSetupCode($request->user(), $this->ownSetupCode($request) ?? (string) $request->input('setup_code'))) {
+        if (Mfa::needsSetupCode() && ! Mfa::isSetupCode($request->user(), $this->ownSetupCode($request) ?? (string) $request->input('setup_code'))) {
             throw ValidationException::withMessages(['setup_code' => 'This is not the setup code for ' . $request->user()->name . '. Ask the administrator for it. The 6-digit code was right, but type a new one from your phone.']);
         }
 
