@@ -80,6 +80,16 @@ class User extends Authenticatable implements FilamentUser
         });
     }
 
+    /** Checked before anything is touched: the roles package takes the roles away as soon as a delete starts. */
+    public function delete()
+    {
+        if ($this->isLastAdmin()) {
+            throw new \DomainException(self::LAST_ADMIN);
+        }
+
+        return parent::delete();
+    }
+
     /** When this password runs out, or null if passwords last for ever. */
     public function passwordExpiresAt(): ?Carbon
     {
@@ -118,9 +128,21 @@ class User extends Authenticatable implements FilamentUser
         $this->forceFill(['must_change_password' => true])->save();
     }
 
+    public const LAST_ADMIN = 'There must always be at least one administrator who can sign in. Make someone else an administrator first.';
+
+    /** Whether this is the only administrator who can sign in, so blocking, deleting or demoting them would lock everyone out of admin. */
+    public function isLastAdmin(): bool
+    {
+        return $this->hasRole('super_admin') && ! $this->blocked_at
+            && ! static::role('super_admin')->whereNull('blocked_at')->whereKeyNot($this->getKey())->exists();
+    }
+
     /** Blocked people keep their name on their cases, but cannot sign in. */
     public function setBlocked(bool $blocked): void
     {
+        if ($blocked && $this->isLastAdmin()) {
+            throw new \DomainException(self::LAST_ADMIN);
+        }
         $this->forceFill(['blocked_at' => $blocked ? now() : null])->save();
         Log::info($blocked ? 'Sign-in blocked' : 'Sign-in unblocked', ['user_id' => $this->id, 'by' => auth()->id()]);
     }

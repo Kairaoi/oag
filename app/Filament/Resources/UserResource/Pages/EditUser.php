@@ -61,7 +61,7 @@ class EditUser extends EditRecord
 
                     return $deleted;
                 })
-                ->failureNotificationTitle('Not deleted: this person has work in the system. Use Block sign-in instead.'),
+                ->failureNotificationTitle(fn (User $record) => $record->isLastAdmin() ? User::LAST_ADMIN : 'Not deleted: this person has work in the system. Use Block sign-in instead.'),
         ];
     }
 
@@ -74,7 +74,13 @@ class EditUser extends EditRecord
 
     private static function setBlocked(User $user, bool $blocked): void
     {
-        $user->setBlocked($blocked);
+        try {
+            $user->setBlocked($blocked);
+        } catch (\DomainException $e) {
+            Notification::make()->danger()->title($e->getMessage())->send();
+
+            return;
+        }
         AccountHistory::record(($blocked ? 'Blocked sign-in for ' : 'Unblocked sign-in for ') . $user->name, $user);
         Notification::make()->success()->title($user->name . ($blocked ? ' is blocked' : ' can sign in again'))->send();
     }
@@ -89,6 +95,9 @@ class EditUser extends EditRecord
     /** All or nothing: deleting a user takes their roles away first, even when the database then refuses. */
     private static function deleteUnused(User $user): bool
     {
+        if ($user->isLastAdmin()) {
+            return false;
+        }
         // The database would let these go and only blank out the name.
         foreach (['legal_tasks' => ['allocated_to', 'created_by', 'updated_by'], 'ag_reviews' => ['ag_signed_by'], 'court_hearings' => ['reminded_lawyer_id']] as $table => $columns) {
             if (DB::table($table)->whereAny($columns, '=', $user->id)->exists()) {

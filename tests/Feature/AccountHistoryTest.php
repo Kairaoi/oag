@@ -100,4 +100,26 @@ class AccountHistoryTest extends TestCase
         $this->assertModelMissing($mistake);
         $this->assertSame(['Deleted Typo Name (typo@example.com)'], $this->messages($this->otherAdmin));
     }
+
+    public function test_the_last_administrator_who_can_sign_in_cannot_be_blocked_or_deleted(): void
+    {
+        $this->otherAdmin->setBlocked(true);
+        $this->assertTrue($this->admin->fresh()->isLastAdmin());
+
+        try {
+            $this->admin->fresh()->setBlocked(true);
+            $this->fail('The last administrator was blocked.');
+        } catch (\DomainException $e) {
+            $this->assertSame(User::LAST_ADMIN, $e->getMessage());
+        }
+        $this->expectExceptionMessage(User::LAST_ADMIN);
+        $this->admin->fresh()->delete();
+    }
+
+    public function test_with_two_administrators_either_can_be_blocked(): void
+    {
+        $this->assertFalse($this->admin->isLastAdmin());
+        $this->otherAdmin->setBlocked(true);
+        $this->assertNotNull($this->otherAdmin->fresh()->blocked_at);
+    }
 }

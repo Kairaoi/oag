@@ -131,6 +131,8 @@ class UserResource extends Resource
                                 $admin = Role::findByName('super_admin', 'web')->id;
                                 if ($record?->is(auth()->user()) && ! in_array($admin, (array) $value)) {
                                     $fail('You cannot take Administrator away from yourself. Another administrator can do it.');
+                                } elseif ($record?->isLastAdmin() && ! in_array($admin, (array) $value)) {
+                                    $fail(User::LAST_ADMIN);
                                 }
                             }),
                     ]),
