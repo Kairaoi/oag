@@ -87,8 +87,7 @@ class AgReviewController extends Controller
     /** The criminal-division roles, or anyone given its permissions directly (e.g. a deputy allocator). */
     private function mayViewSubmissions($user): bool
     {
-        return $user->hasAnyRole(['dpp', 'ag', 'registrar', 'user', 'super_admin'])
-            || $user->canAny(['Allocate:Case', 'Reallocate:Case', 'Review:Case', 'DecideAgReview:Case', 'Create:Case', 'FileCourtCase:Case']);
+        return \App\Support\CrimeAccess::allowed($user);
     }
 
     /**
@@ -201,12 +200,12 @@ class AgReviewController extends Controller
     }
 
     /**
-     * Tells the DPP (whoever holds Review:Case through the dpp role) that a
+     * Tells the DPP (whoever has a role with Review:Case) that a
      * file is waiting in their queue. A failed mail never blocks the submission.
      */
     private function notifyDpp(AgReview $agReview): void
     {
-        foreach (\App\Models\User::role('dpp')->get() as $dpp) {
+        foreach (\App\Support\CaseSteps::people('Review:Case') as $dpp) {
             try {
                 $dpp->notify(new \App\Notifications\BriefSubmittedForDppReview($agReview));
             } catch (\Throwable $e) {
@@ -468,8 +467,8 @@ class AgReviewController extends Controller
         abort_if(!$doc, 404);
 
         $user = auth()->user();
-        abort_unless($user->hasAnyRole(['dpp', 'ag', 'registrar', 'user', 'super_admin']), 403);
-        if (!$user->hasAnyRole(['dpp', 'ag', 'registrar', 'super_admin'])) {
+        abort_unless(\App\Support\CrimeAccess::allowed($user), 403);
+        if (!\App\Support\CrimeAccess::seesAll($user)) {
             $this->assertCanActOnCase($agReview->case, $user);
         }
 

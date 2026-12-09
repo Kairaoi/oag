@@ -8,7 +8,7 @@
     $stageKeys = $stages->keys()->all();
     $currentIndex = array_search($stage, $stageKeys, true);
     $stageInfo = CrimeWorkflow::STAGES[$stage] ?? null;
-    $canSeeRecords = auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']);
+    $canSeeRecords = auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']) || auth()->user()->can('Review:Case');
     $date = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M Y') : '—';
     $person = fn ($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
     // Gender · born <date> · age at the incident (fixed when recorded) · island

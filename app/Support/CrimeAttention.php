@@ -31,6 +31,9 @@ class CrimeAttention
 
         if ($user->can('Allocate:Case')) {
             $add('Cases to allocate to a lawyer', $rows->where('case_status', 'Pending Allocation')->count(), $stageUrl('allocation'), 'fa-inbox');
+        }
+
+        if ($user->can('Reallocate:Case')) {
             $add('Rejected cases — choose another lawyer', $rows->where('status', 'rejected')->count(), route('crime.criminalCase.index'), 'fa-exchange-alt');
         }
 
@@ -38,10 +41,16 @@ class CrimeAttention
             // Procedure 5-9: the DPP reviews submissions and passes AG returns back to the lawyer.
             $add('Submissions to review (brief and charge)', $rows->where('case_status', 'With DPP')->count(), $stageUrl('dpp'), 'fa-user-tie');
             $add('Returned by the AG — send back to the lawyer', $rows->where('case_status', 'Returned by AG')->count(), $stageUrl('dpp'), 'fa-undo');
+        }
+
+        if ($user->can('Allocate:Case')) {
             $add('Appeals by the accused to allocate', \App\Models\OAG\Crime\AppealNotice::where('status', 'with_dpp')->count(), route('crime.appeal-notices.index'), 'fa-user-check');
             foreach (AppealAssessment::with('case')->where('status', AppealAssessment::STATUS_ADVISED)->latest('id')->get() as $a) {
                 $add('AG advised an appeal — pass to the lawyer: ' . ($a->case->case_name ?? 'case'), 1, route('crime.appeal-assessments.show', $a->id), 'fa-share');
             }
+        }
+
+        if ($user->can('Close:Case')) {
             $add('Finished matters ready to close', $rows->where('can_close', true)->where('awaiting_ag_appeal', false)->count(), route('crime.criminalCase.index'), 'fa-lock');
         }
 
@@ -86,10 +95,16 @@ class CrimeAttention
 
         if ($user->can('FileCourtCase:Case')) {
             $add('AG-approved cases to dispatch to the High Court Registry', $rows->where('case_status', 'AG Approved')->count(), $stageUrl('registry'), 'fa-paper-plane');
+        }
+
+        if ($user->can('RecordClosure:Case')) {
             $add('AG-approved files to return to the Police', $rows->where('case_status', 'Approved — Return to Police')->count(), $stageUrl('registry'), 'fa-undo-alt');
             $add('Files with the Police — record when they come back', $rows->where('case_status', 'Waiting for Police')->count(), route('crime.police-returns.index'), 'fa-hourglass-half');
             // Procedure 15(1)-(2).
             $add('Won cases to return to the Police', $rows->where('can_return_after_judgment', true)->count(), route('crime.criminalCase.index'), 'fa-undo-alt');
+        }
+
+        if ($user->can('RecordCourtNotice:Case')) {
             $add('Judgments to copy for the AG and law librarian', \App\Models\OAG\Crime\CourtCase::whereNotNull('judgment_delivered_date')->whereNull('judgment_copies_distributed_at')
                 ->whereHas('case', fn ($q) => $q->where('status', 'accepted'))->count(), route('crime.court-cases.index'), 'fa-copy');
         }

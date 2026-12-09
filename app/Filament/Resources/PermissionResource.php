@@ -3,16 +3,20 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\PermissionResource\Pages;
+use App\Support\CaseSteps;
+use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 /**
- * Read-only: each step of a criminal case and which roles may do it, in plain
- * words. RoleSeeder sets this. The admin panel's own permissions are left out,
- * because only administrators can open the panel.
+ * Each step of a criminal case and which roles may do it, in plain words. The
+ * admin panel's own permissions are left out, because only administrators can
+ * open the panel.
  */
 class PermissionResource extends Resource
 {
@@ -24,29 +28,11 @@ class PermissionResource extends Resource
 
     protected static ?int $navigationSort = 3;
 
-    /** In the order of a case. Reject:Case and AllocateAppeal:Case open no step of their own. */
-    public const STEPS = [
-        'Create:Case' => 'Register a new case',
-        'Allocate:Case' => 'Give a case or an appeal to a lawyer',
-        'AcceptReject:Case' => 'Accept or turn down a case they were given',
-        'Reallocate:Case' => 'Change the lawyer on a case',
-        'Review:Case' => 'Check the lawyer\'s review',
-        'DecideAgReview:Case' => 'Approve the charges sent by the DPP',
-        'FileCourtCase:Case' => 'File the signed charge in court',
-        'RecordCourtCase:Case' => 'Record the court case and its result',
-        'RecordCourtNotice:Case' => 'Record court notices, judgment copies and appeals by the accused',
-        'DecideAppealGrounds:Case' => 'Advise on an appeal after a lost case, and decide who handles an appeal by the accused',
-        'RecordCourtOfAppeal:Case' => 'Record a Court of Appeal case',
-        'RecordClosure:Case' => 'Return a file to the Police: more investigation needed, or case closed',
-        'ReturnMagistratesReferral:Case' => 'Return a file to the Police: for the Magistrates\' Court',
-        'RecordCourtCaseClosure:Case' => 'Return a file to the Police: case won',
-        'Close:Case' => 'Close a finished case',
-        'Delete:Case' => 'Delete a case registered by mistake',
-    ];
-
     public static function getEloquentQuery(): Builder
     {
-        return RoleResource::inOrder(parent::getEloquentQuery()->with('roles')->whereIn('name', array_keys(self::STEPS)), array_keys(self::STEPS));
+        $steps = array_keys(CaseSteps::STEPS);
+
+        return RoleResource::inOrder(parent::getEloquentQuery()->with('roles')->whereIn('name', $steps), $steps);
     }
 
     public static function table(Table $table): Table
@@ -55,15 +41,64 @@ class PermissionResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Step')
-                    ->formatStateUsing(fn (string $state) => self::STEPS[$state])
+                    ->formatStateUsing(fn (string $state) => CaseSteps::STEPS[$state])
                     ->wrap(),
                 Tables\Columns\TextColumn::make('who')
                     ->label('Who can do it')
                     ->state(fn (Permission $record) => $record->roles->pluck('name')->reject('super_admin')->map(UserResource::roleLabel(...))->values()->all())
                     ->badge()
+                    ->wrap()
                     ->placeholder('Administrator only'),
             ])
+            ->actions([
+                Tables\Actions\Action::make('locked')
+                    ->label('Always theirs')
+                    ->icon('heroicon-m-lock-closed')->color('gray')->disabled()
+                    ->visible(fn (Permission $record) => CaseSteps::isLocked($record->name)),
+                Tables\Actions\Action::make('change')
+                    ->icon('heroicon-m-pencil-square')
+                    ->visible(fn (Permission $record) => ! CaseSteps::isLocked($record->name))
+                    ->authorize(fn () => auth()->user()->hasRole('super_admin'))
+                    ->modalHeading(fn (Permission $record) => CaseSteps::STEPS[$record->name])
+                    ->modalDescription('Tick who can do this step. Anyone with a step here can see every criminal case.')
+                    ->modalWidth('lg')
+                    ->modalSubmitActionLabel('Save')
+                    ->fillForm(fn (Permission $record) => ['roles' => $record->roles->pluck('id')->intersect(CaseSteps::offeredRoles()->keys())->map(fn ($id) => (string) $id)->values()->all()])
+                    ->form([
+                        Forms\Components\CheckboxList::make('roles')
+                            ->hiddenLabel()
+                            ->options(fn () => CaseSteps::offeredRoles()->map(fn (Role $role) => UserResource::roleLabel($role->name))->all())
+                            ->required()
+                            ->validationMessages(['required' => 'Tick at least one role, so that somebody can do this step.']),
+                        self::approval(),
+                    ])
+                    ->action(function (Permission $record, array $data, Tables\Actions\Action $action) {
+                        self::attempt(fn () => CaseSteps::change($record->name, $data['roles'], $data['approval']), $action);
+                    }),
+            ])
             ->paginated(false);
+    }
+
+    public static function approval(): Forms\Components\TextInput
+    {
+        return Forms\Components\TextInput::make('approval')
+            ->label('Who approved this?')
+            ->placeholder('e.g. DPP, letter of 9 December')
+            ->helperText('The AG and the DPP will get a message about this change.')
+            ->required()
+            ->maxLength(200);
+    }
+
+    /** Does it, or says why not and leaves the window open. */
+    public static function attempt(\Closure $do, $action): void
+    {
+        try {
+            $do();
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            Notification::make()->danger()->title('Not saved')->body($e->getMessage())->send();
+            $action->halt();
+        }
+        Notification::make()->success()->title('Saved')->send();
     }
 
     public static function canCreate(): bool

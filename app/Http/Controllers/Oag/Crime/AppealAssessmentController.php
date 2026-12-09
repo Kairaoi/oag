@@ -34,7 +34,7 @@ class AppealAssessmentController extends Controller
             ->findOrFail($id);
 
         $user = auth()->user();
-        abort_unless($user->hasAnyRole(['user', 'dpp', 'ag', 'super_admin']), 403);
+        abort_unless($user->hasAnyRole(['user', 'dpp', 'ag', 'super_admin']) || $user->can('Allocate:Case'), 403);
 
         return view('oag.crime.appeal_assessments.show', [
             'assessment' => $assessment,
@@ -111,7 +111,7 @@ class AppealAssessmentController extends Controller
             return $assessment;
         });
         $this->storeDocuments($assessment, $request);
-        AppealNeedsAction::send(User::role('dpp')->get(), $courtCase->case,
+        AppealNeedsAction::send(\App\Support\CaseSteps::people('Allocate:Case'), $courtCase->case,
             'The AG advised an appeal. Pass the file to the lawyer', route('crime.appeal-assessments.show', $assessment->id));
 
         return redirect()->route('crime.appeal-assessments.show', $assessment->id)
@@ -136,7 +136,7 @@ class AppealAssessmentController extends Controller
             'ag_decided_at' => now(),
             'created_by' => auth()->id(),
         ]);
-        AppealNeedsAction::send(User::role('dpp')->get(), $courtCase->case,
+        AppealNeedsAction::send(\App\Support\CaseSteps::people('Close:Case'), $courtCase->case,
             'The AG decided not to appeal. You can close the case', route('crime.criminalCase.close', $courtCase->case_id));
 
         return redirect()->route('crime.appeal-assessments.show', $assessment->id)
@@ -244,7 +244,7 @@ class AppealAssessmentController extends Controller
      */
     public function download($id, string $document)
     {
-        abort_unless(auth()->user()->hasAnyRole(['user', 'dpp', 'ag', 'super_admin']), 403);
+        abort_unless(auth()->user()->hasAnyRole(['user', 'dpp', 'ag', 'super_admin']) || auth()->user()->can('Allocate:Case'), 403);
         abort_unless(isset(AppealAssessment::DOCUMENTS[$document]), 404);
 
         $assessment = AppealAssessment::findOrFail($id);

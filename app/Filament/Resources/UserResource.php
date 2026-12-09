@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Resources\UserResource\RelationManagers;
 use App\Models\User;
+use App\Support\CaseSteps;
 use App\Support\Mfa;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -113,7 +114,7 @@ class UserResource extends Resource
                             ->validationAttribute('job')
                             ->relationship('roles', 'name', fn (Builder $query) => $query->where('roles.name', 'not like', 'cm.%'))
                             ->options(fn () => self::currentRoles()->mapWithKeys(fn (Role $role) => [$role->id => self::roleLabel($role->name)])->all())
-                            ->descriptions(fn () => self::currentRoles()->mapWithKeys(fn (Role $role) => [$role->id => self::ROLE_WORK[$role->name] ?? null])->filter()->all())
+                            ->descriptions(fn () => self::currentRoles()->mapWithKeys(fn (Role $role) => [$role->id => CaseSteps::describe($role)])->filter()->all())
                             ->required(fn (string $context): bool => $context === 'create')
                             ->validationMessages(['required' => 'Tick at least one job.'])
                             // So there is always an administrator left.

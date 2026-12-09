@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\CaseSteps;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
@@ -106,56 +107,10 @@ class RoleSeeder extends Seeder
             Permission::whereIn('name', ['ViewAny:User', 'View:User'])->get(),
         );
 
-        // The generic lawyer role — case-handling permissions here are for
-        // actions that need a lawyer but not a *specific* one (Court Case /
-        // Court of Appeal recording, Accept/Reject). Submitting a brief and
-        // working an allocated appeal are deliberately NOT permission-gated
-        // — those are identity checks (lawyer_id / allocated_to ownership),
-        // not a blanket "any lawyer can do this" grant.
-        $user = Role::firstOrCreate([
-            'name' => 'user',
-            'guard_name' => 'web',
-        ]);
-
-        $user->syncPermissions(
-            Permission::whereIn('name', ['RecordCourtCase:Case', 'RecordCourtOfAppeal:Case', 'AcceptReject:Case'])->get(),
-        );
-
-        // Criminal Prosecution Division actors (Registrar / law clerk, DPP,
-        // AG). Each gets only the permissions their steps of the procedure
-        // need — "Submit to DPP" isn't here because it's gated by lawyer_id
-        // identity, not a permission.
-        //
-        // The Registrar and the law clerk are one person, so the registrar
-        // role holds all the registry work: registering files (procedure
-        // 1-2), filing the signed charge in court, returning files to the
-        // Police, judgment copies and notices from the court.
-        $registrar = Role::firstOrCreate(['name' => 'registrar', 'guard_name' => 'web']);
-        $registrar->syncPermissions(
-            Permission::whereIn('name', [
-                'Create:Case', 'RecordClosure:Case', 'FileCourtCase:Case',
-                'ReturnMagistratesReferral:Case', 'RecordCourtCaseClosure:Case', 'RecordCourtNotice:Case',
-            ])->get(),
-        );
-
-        // The DPP (Head of the Division, also doing the Deputy DPP's
-        // allocation): allocates files, reviews the lawyer's submission and
-        // forwards it to the AG, passes AG-advised appeals to the lawyer,
-        // allocates appeals by the accused, and closes finished matters.
-        $dpp = Role::firstOrCreate(['name' => 'dpp', 'guard_name' => 'web']);
-        $dpp->syncPermissions(
-            Permission::whereIn('name', [
-                'Allocate:Case', 'Reallocate:Case', 'Review:Case', 'Reject:Case', 'AllocateAppeal:Case',
-                'Close:Case', 'Delete:Case',
-            ])->get(),
-        );
-
-        $ag = Role::firstOrCreate(['name' => 'ag', 'guard_name' => 'web']);
-        $ag->syncPermissions(
-            // AllocateAppeal:Case: "the AG can also allocate direct" — the
-            // procedure's exception for a won-and-appealed case, letting AG
-            // allocate the appeal without waiting on DPP.
-            Permission::whereIn('name', ['DecideAgReview:Case', 'DecideAppealGrounds:Case', 'AllocateAppeal:Case'])->get(),
-        );
+        // The lawyer, Registrar, DPP and AG: what each may do is in CaseSteps.
+        // Running this again must not undo the administrator's own changes.
+        if (CaseSteps::history()->isEmpty()) {
+            CaseSteps::applyDefaults();
+        }
     }
 }

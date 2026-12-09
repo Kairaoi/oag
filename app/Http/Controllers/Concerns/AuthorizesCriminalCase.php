@@ -111,7 +111,7 @@ trait AuthorizesCriminalCase
      */
     private function assertCanViewRelatedRecords(): void
     {
-        abort_unless(auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']), 403);
+        abort_unless(auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']) || auth()->user()->can('Review:Case'), 403);
     }
 
     /**

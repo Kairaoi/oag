@@ -10,7 +10,6 @@ use App\Support\CrimeWorkflow;
 class HomeController extends Controller
 {
     /** Roles that work in the criminal workflow. */
-    private const CRIME_ROLES = ['registrar', 'dpp', 'ag', 'user', 'super_admin'];
 
     public function __construct()
     {
@@ -24,7 +23,7 @@ class HomeController extends Controller
     public function index(CriminalCaseRepository $cases)
     {
         $user = auth()->user();
-        $inCrime = $user->hasAnyRole(self::CRIME_ROLES);
+        $inCrime = \App\Support\CrimeAccess::allowed($user);
 
         $attention = [];
         $myCaseCount = null;

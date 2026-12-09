@@ -114,7 +114,7 @@ class CourtNoticeController extends Controller
     public function show($id)
     {
         $user = auth()->user();
-        abort_unless($user->hasAnyRole(['registrar', 'dpp', 'ag', 'user', 'super_admin']), 403);
+        abort_unless(\App\Support\CrimeAccess::allowed($user), 403);
 
         $notice = $this->courtNoticeRepository->getById($id);
         abort_if(!$notice, 404);

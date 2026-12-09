@@ -15,11 +15,11 @@
             <h1 class="h3 mb-1">Criminal Cases</h1>
             <p class="text-muted mb-0">Every criminal case file, its current stage, and the next step for you.</p>
         </div>
-        @hasanyrole('registrar')
+        @if (auth()->user()->can('Create:Case') && ! auth()->user()->hasRole('super_admin'))
             <a href="{{ route('crime.criminalCase.create') }}" class="btn btn-primary">
                 <i class="fas fa-plus me-1"></i> Register Case
             </a>
-        @endhasanyrole
+        @endif
     </div>
 
     <div class="card case-list-card">
@@ -131,6 +131,8 @@
         canallocate: {{ auth()->user()->can('Allocate:Case') ? 'true' : 'false' }},
         canSubmitToAg: {{ auth()->user()->hasRole('user') ? 'true' : 'false' }},
         canDispatch: {{ auth()->user()->can('FileCourtCase:Case') ? 'true' : 'false' }},
+        canReturnFiles: {{ auth()->user()->can('RecordClosure:Case') ? 'true' : 'false' }},
+        canRecordNotices: {{ auth()->user()->can('RecordCourtNotice:Case') ? 'true' : 'false' }},
         // Procedure 5-12: DPP reviews submissions, AG decides, Registry returns files to Police.
         canDppReview: {{ auth()->user()->can('Review:Case') ? 'true' : 'false' }},
         canAgDecide: {{ auth()->user()->can('DecideAgReview:Case') ? 'true' : 'false' }},
@@ -141,7 +143,7 @@
         canEditBeforeAcceptance: {{ auth()->user()->can('Create:Case') ? 'true' : 'false' }},
         registrarEditableStatuses: @json(\App\Models\OAG\Crime\CriminalCase::REGISTRAR_EDITABLE_STATUSES),
         canDeleteCase: {{ \App\Models\OAG\Crime\CriminalCase::canBeDeletedBy(auth()->user()) ? 'true' : 'false' }},
-        canViewRelatedRecords: {{ auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']) ? 'true' : 'false' }},
+        canViewRelatedRecords: {{ auth()->user()->hasAnyRole(['user', 'dpp', 'super_admin']) || auth()->user()->can('Review:Case') ? 'true' : 'false' }},
     };
 
     // Define route URLs for cleaner code
@@ -337,13 +339,13 @@ $(document).ready(function () {
                     const approvedFor = row.latest_ag_status === 'approved' ? (row.latest_ag_recommendation || 'prosecute') : null;
                     const canDispatchNow = userRoles.canDispatch && approvedFor === 'prosecute' && !row.registry_dispatch_count;
                     // ...or, procedure 15(1), a won case once everything is finished.
-                    const canReturnToPoliceNow = userRoles.canDispatch && !row.police_return_count
+                    const canReturnToPoliceNow = userRoles.canReturnFiles && !row.police_return_count
                         && ((approvedFor && approvedFor !== 'prosecute') || row.can_return_after_judgment);
                     // Further investigation: the Police have sent the file back.
-                    const canReceiveBackNow = userRoles.canDispatch && row.awaiting_police_return_id;
+                    const canReceiveBackNow = userRoles.canReturnFiles && row.awaiting_police_return_id;
                     // Procedure 15(3): the law clerk records an appeal by the
                     // accused; the AG allocates or sends it to the DPP.
-                    const canRecordAppealNoticeNow = userRoles.canDispatch && row.status === 'accepted'
+                    const canRecordAppealNoticeNow = userRoles.canRecordNotices && row.status === 'accepted'
                         && row.appealable_by_accused_count > 0 && !row.open_appeal_notice_count && !row.police_return_count;
                     const canAllocateAppealNow = (userRoles.canAgDecide && row.latest_appeal_notice_status === 'with_ag')
                         || (userRoles.canDppReview && row.latest_appeal_notice_status === 'with_dpp');

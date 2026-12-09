@@ -37,12 +37,9 @@ class CourtCaseController extends Controller
         $this->registryDispatchRepository = $registryDispatchRepository;
     }
 
-    /** Roles that see court cases; a lawyer sees only their own. */
-    private const VIEWER_ROLES = ['registrar', 'dpp', 'ag', 'user', 'super_admin'];
-
     public function index()
     {
-        abort_unless(auth()->user()->hasAnyRole(self::VIEWER_ROLES), 403);
+        abort_unless(\App\Support\CrimeAccess::allowed(auth()->user()), 403);
 
         return view('oag.court_cases.index', [
             'ownOnly' => $this->seesOwnOnly(auth()->user()),
@@ -52,7 +49,7 @@ class CourtCaseController extends Controller
     public function getDataTables(Request $request)
     {
         $user = auth()->user();
-        abort_unless($user->hasAnyRole(self::VIEWER_ROLES), 403);
+        abort_unless(\App\Support\CrimeAccess::allowed($user), 403);
 
         $search = $request->input('search.value', '');
         $rows = $this->courtCaseRepository->getForDataTable($search);
@@ -83,7 +80,7 @@ class CourtCaseController extends Controller
     private function findViewable($id): CourtCase
     {
         $user = auth()->user();
-        abort_unless($user->hasAnyRole(self::VIEWER_ROLES), 403);
+        abort_unless(\App\Support\CrimeAccess::allowed($user), 403);
         $courtCase = $this->courtCaseRepository->getById($id);
         abort_if(!$courtCase, 404, 'Court case not found.');
         if ($this->seesOwnOnly($user)) {

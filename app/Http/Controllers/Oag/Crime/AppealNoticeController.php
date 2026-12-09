@@ -170,7 +170,7 @@ class AppealNoticeController extends Controller
         }
 
         $roles = $notice->status === AppealNotice::STATUS_WITH_DPP ? ['ag', 'dpp'] : ['ag'];
-        foreach (User::role($roles)->get() as $user) {
+        foreach (User::role($roles)->get()->merge(count($roles) > 1 ? \App\Support\CaseSteps::people('Allocate:Case') : []) as $user) {
             try {
                 $user->notify(new \App\Notifications\AppealNoticeCancelled($notice, $validated['cancel_reason']));
             } catch (\Throwable $e) {
@@ -202,7 +202,7 @@ class AppealNoticeController extends Controller
             'ag_comments' => $validated['ag_comments'] ?? null,
         ]);
 
-        AppealNeedsAction::send(User::role('dpp')->get(), $notice->case,
+        AppealNeedsAction::send(\App\Support\CaseSteps::people('Allocate:Case'), $notice->case,
             'The AG sent you an appeal by the accused to allocate to a lawyer', route('crime.appeal-notices.show', $notice->id));
 
         return redirect()->route('crime.appeal-notices.index')->with('success', 'Appeal sent to the DPP for allocation.');

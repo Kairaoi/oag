@@ -65,7 +65,7 @@ class CaseReviewController extends Controller
         $user = auth()->user();
         $isLawyer = $user->hasRole('user');
         $ownOnly = \App\Support\CrimeAccess::ownOnly($user);
-        $mayView = $user->hasAnyRole(['user', 'dpp', 'super_admin']);
+        $mayView = $user->hasAnyRole(['user', 'dpp', 'super_admin']) || $user->can('Review:Case');
 
         $cases = $this->criminalCaseRepository->getForDataTable()
             ->filter(fn ($c) => ($c->reviewed_count > 0 || $c->case_status === 'Under Review')

@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\RoleResource\Pages;
 use App\Models\User;
+use App\Support\CaseSteps;
 use BezhanSalleh\FilamentShield\Contracts\HasShieldPermissions;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Filament\Resources\Resource;
@@ -13,10 +14,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Spatie\Permission\Models\Role;
 
 /**
- * The roles, what each is for and who has it. Read-only: the code depends on
- * these roles by name, and Shield's own edit form knows only the admin panel's
- * permissions, so saving a role there removed all its case permissions.
- * RoleSeeder sets what each role may do; people get roles on the Users page.
+ * The roles, what each is for and who has it. The main roles cannot be edited
+ * or deleted here, because the code depends on them by name. Shield's own edit
+ * form is not used: it knows only the admin panel's permissions, so saving a
+ * role there removed all its case permissions. The Permissions page (CaseSteps)
+ * changes what a role may do; people get roles on the Users page.
  */
 class RoleResource extends Resource implements HasShieldPermissions
 {
@@ -36,7 +38,7 @@ class RoleResource extends Resource implements HasShieldPermissions
     /** Without the old cm.* roles, which no longer do anything. */
     public static function getEloquentQuery(): Builder
     {
-        return self::inOrder(parent::getEloquentQuery()->with('users')->where('name', 'not like', 'cm.%'), array_keys(UserResource::ROLE_WORK));
+        return self::inOrder(parent::getEloquentQuery()->with(['users', 'permissions'])->where('name', 'not like', 'cm.%'), array_keys(UserResource::ROLE_WORK));
     }
 
     /** Sorts by a list of names; anything not in the list comes last. */
@@ -57,7 +59,7 @@ class RoleResource extends Resource implements HasShieldPermissions
                     ->formatStateUsing(fn (string $state) => UserResource::roleLabel($state)),
                 Tables\Columns\TextColumn::make('work')
                     ->label('What they do')
-                    ->state(fn (Role $record) => UserResource::ROLE_WORK[$record->name] ?? null)
+                    ->state(fn (Role $record) => CaseSteps::describe($record))
                     ->wrap(),
                 Tables\Columns\TextColumn::make('people')
                     ->label('Who has it')
@@ -65,6 +67,17 @@ class RoleResource extends Resource implements HasShieldPermissions
                     ->badge()
                     ->wrap()
                     ->placeholder('Nobody'),
+            ])
+            ->actions([
+                Tables\Actions\Action::make('deleteRole')
+                    ->label('Delete')
+                    ->icon('heroicon-m-trash')->color('danger')
+                    ->visible(fn (Role $record) => CaseSteps::canDelete($record))
+                    ->authorize(fn () => auth()->user()->hasRole('super_admin'))
+                    ->requiresConfirmation()
+                    ->modalHeading(fn (Role $record) => "Delete the role {$record->name}?")
+                    ->modalDescription('Nobody has this role, so nobody loses anything.')
+                    ->action(fn (Role $record) => CaseSteps::deleteRole($record)),
             ])
             ->paginated(false);
     }
