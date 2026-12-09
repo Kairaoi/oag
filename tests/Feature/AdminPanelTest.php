@@ -27,6 +27,26 @@ class AdminPanelTest extends TestCase
         $this->actingAs($sysadmin)->get(route('filament.admin.resources.permissions.index'))->assertOk();
     }
 
+    public function test_roles_and_permissions_are_plain_and_read_only(): void
+    {
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+        \Spatie\Permission\Models\Role::findOrCreate('cm.dpp');
+        User::factory()->create(['name' => 'Dee Pee'])->assignRole('dpp');
+        $this->actingAs(User::factory()->create()->assignRole('super_admin'));
+
+        $this->get('/admin/shield/roles')->assertOk()->assertSeeInOrder(['Lawyer', 'Registrar', 'Gives cases to lawyers', 'Dee Pee', 'Attorney General'])
+            ->assertDontSee('cm.dpp')->assertDontSee('New role');
+        $dpp = \Spatie\Permission\Models\Role::findByName('dpp');
+        $this->get("/admin/shield/roles/{$dpp->id}/edit")->assertNotFound();
+        $this->get('/admin/shield/roles/create')->assertNotFound();
+
+        $this->get('/admin/permissions')->assertOk()->assertSeeInOrder(['Register a new case', 'Registrar', 'Change the lawyer on a case', 'DPP', 'Close a finished case'])
+            ->assertDontSee('Create:Case')->assertDontSee('create_role');
+        // Every step named on the page is a real permission.
+        $steps = array_keys(\App\Filament\Resources\PermissionResource::STEPS);
+        $this->assertSame(count($steps), \Spatie\Permission\Models\Permission::whereIn('name', $steps)->count());
+    }
+
     public function test_non_sysadmin_cannot_enter_the_panel(): void
     {
         $this->seed(\Database\Seeders\RoleSeeder::class);

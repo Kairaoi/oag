@@ -33,7 +33,11 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('OAG Administration')
             ->brandLogo(fn () => view('filament.brand'))
             ->brandLogoHeight('2.5rem')
-            ->renderHook('panels::styles.after', fn () => view('filament.users-style'), scopes: \App\Filament\Resources\UserResource\Pages\ListUsers::class)
+            ->renderHook('panels::styles.after', fn () => view('filament.lists-style'), scopes: [
+                \App\Filament\Resources\UserResource\Pages\ListUsers::class,
+                \App\Filament\Resources\RoleResource\Pages\ListRoles::class,
+                \App\Filament\Resources\PermissionResource\Pages\ListPermissions::class,
+            ])
             ->favicon('/images/oag_logo.png')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')

@@ -35,12 +35,12 @@ class UserResource extends Resource
         'registrar' => 'Registrar', 'user' => 'Lawyer', 'staff' => 'Staff',
     ];
 
-    private const ROLE_WORK = [
+    public const ROLE_WORK = [
         'user' => 'Reviews the cases given to them and takes them to court.',
         'registrar' => 'Registers new cases, files charges in court and returns files to the Police.',
         'dpp' => 'Gives cases to lawyers, decides on their reviews and closes cases.',
-        'ag' => 'Is kept informed, and can give appeals to lawyers.',
-        'staff' => 'Can sign in, but has no steps of their own in criminal cases.',
+        'ag' => 'Approves the charges sent by the DPP and advises on appeals.',
+        'staff' => 'Can sign in, but cannot see criminal cases.',
         'super_admin' => 'Manages users, roles and MFA. Give this to very few people.',
     ];
 
