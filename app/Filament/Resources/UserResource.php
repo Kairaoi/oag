@@ -83,7 +83,15 @@ class UserResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                Tables\Filters\SelectFilter::make('mfa')
+                    ->label('MFA')
+                    ->options(array_combine($states = [Mfa::ON, Mfa::WAITING, Mfa::OFF], $states))
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        Mfa::ON => $query->where('mfa_required', true)->whereNotNull('mfa_confirmed_at'),
+                        Mfa::WAITING => $query->where('mfa_required', true)->whereNull('mfa_confirmed_at'),
+                        Mfa::OFF => $query->where('mfa_required', false),
+                        default => $query,
+                    }),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

@@ -182,6 +182,20 @@ class MfaTest extends TestCase
         $this->assertSame([Mfa::WAITING, Mfa::OFF], $states());
     }
 
+    public function test_the_admin_dashboard_shows_what_needs_attention(): void
+    {
+        $new = User::factory()->create(['name' => 'No Role Yet']);
+        Mfa::requireSetup($this->lawyer);
+        $this->actingAs($this->admin);
+
+        $this->get('/admin')->assertOk()->assertSee('OAG Administration')->assertDontSee('filamentphp.com', false)
+            ->assertSee('Everyone with an account')->assertSee('There is only one administrator')->assertSee('Administrator without MFA')
+            ->assertSee('Ask these people to set up MFA')->assertSee($this->lawyer->name)->assertSee('No Role Yet');
+        Livewire::test(\App\Filament\Widgets\UserOverview::class)->assertSee('Waiting for setup')->assertSee('MFA off');
+        Livewire::test(ListUsers::class)->filterTable('mfa', Mfa::WAITING)->assertCanSeeTableRecords([$this->lawyer])->assertCanNotSeeTableRecords([$this->admin, $new])
+            ->filterTable('mfa', Mfa::OFF)->assertCanSeeTableRecords([$this->admin, $new])->assertCanNotSeeTableRecords([$this->lawyer]);
+    }
+
     public function test_it_protects_the_admin_panel_and_the_server_command_lets_the_admin_back_in(): void
     {
         $this->signIn($this->admin);
