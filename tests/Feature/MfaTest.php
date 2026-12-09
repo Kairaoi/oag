@@ -1,0 +1,179 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\UserResource\Pages\ListUsers;
+use App\Models\User;
+use App\Support\Mfa;
+use App\Support\Totp;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Sign-in codes from an authenticator app, switched on and off by the administrator. */
+class MfaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private User $lawyer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->admin = User::factory()->create()->assignRole('super_admin');
+        $this->lawyer = User::factory()->create()->assignRole('user');
+    }
+
+    private function signIn(User $user): void
+    {
+        $this->flushSession();
+        auth()->forgetGuards();
+        $this->post(route('login'), ['email' => $user->email, 'password' => 'password'])->assertRedirect('/home');
+        auth()->forgetGuards();
+    }
+
+    /** Signs in and sets up the app; returns the backup codes. */
+    private function setUpMfa(User $user): array
+    {
+        Mfa::requireSetup($user);
+        $this->signIn($user);
+        $this->get('/home')->assertRedirect(route('mfa.setup'));
+        $this->get(route('mfa.setup'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('otpauth://totp/', false);
+        $secret = Crypt::decryptString(session('mfa_pending'));
+        $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep() - 5)])->assertSessionHasErrors('code');
+        $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep())])->assertRedirect(route('mfa.codes'));
+        auth()->forgetGuards();
+        $codes = Crypt::decrypt(session('mfa_new_codes'));
+        $this->get(route('mfa.codes'))->assertOk()->assertSee($codes[0])->assertSee($codes[7]);
+        $this->post(route('mfa.codes.saved'))->assertRedirect(url('/home'));
+        $this->get('/home')->assertOk();
+
+        return $codes;
+    }
+
+    private function code(User $user): string
+    {
+        return Totp::codeAt($user->fresh()->mfa_secret, Totp::currentStep());
+    }
+
+    public function test_codes_match_the_standard(): void
+    {
+        // RFC 6238 appendix B, SHA-1, last six digits.
+        $secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+        foreach ([59 => '287082', 1111111109 => '081804', 1234567890 => '005924', 20000000000 => '353130'] as $time => $code) {
+            $this->assertSame($code, Totp::codeAt($secret, intdiv($time, 30)));
+        }
+        $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', Totp::newSecret());
+    }
+
+    public function test_it_is_off_until_the_admin_turns_it_on(): void
+    {
+        $this->signIn($this->lawyer);
+        $this->get('/home')->assertOk();
+        $this->get(route('mfa.setup'))->assertRedirect('/home');
+
+        // Turned on while signed in: nothing opens until it is set up.
+        Mfa::requireSetup($this->lawyer);
+        auth()->forgetGuards();
+        $this->get(route('crime.criminalCase.index'))->assertRedirect(route('mfa.setup'));
+        $this->getJson(route('crime.criminalCase.datatables'))->assertForbidden();
+        $this->post(route('notifications.readAll'))->assertRedirect(route('mfa.setup'));
+        $this->get(route('mfa.codes'))->assertRedirect('/home');
+        $this->get(route('mfa.challenge'))->assertRedirect('/home');
+        $this->post(route('logout'))->assertRedirect('/');
+        $this->assertGuest();
+    }
+
+    public function test_a_code_is_needed_at_each_sign_in_and_works_once(): void
+    {
+        $this->freezeTime();
+        $backup = $this->setUpMfa($this->lawyer);
+        $this->assertSame(Mfa::ON, Mfa::state($this->lawyer->fresh()));
+        $this->assertArrayNotHasKey('mfa_secret', $this->lawyer->fresh()->toArray());
+        $this->assertStringNotContainsString($this->lawyer->fresh()->mfa_secret, \DB::table('users')->where('id', $this->lawyer->id)->value('mfa_secret'));
+
+        // The code used for setup cannot be used again; the next one can, once.
+        $this->signIn($this->lawyer);
+        $this->get(route('crime.criminalCase.index'))->assertRedirect(route('mfa.challenge'));
+        $this->get(route('mfa.challenge'))->assertOk()->assertDontSee('Criminal');
+        $this->get(route('mfa.setup'))->assertRedirect('/home');
+        $this->post(route('mfa.verify'), ['code' => $this->code($this->lawyer)])->assertSessionHasErrors('code');
+        $this->travel(30)->seconds();
+        $used = $this->code($this->lawyer);
+        $this->post(route('mfa.verify'), ['code' => substr($used, 0, 3) . ' ' . substr($used, 3)])->assertRedirect(route('crime.criminalCase.index'));
+        auth()->forgetGuards();
+        $this->get('/home')->assertOk();
+        $this->signIn($this->lawyer);
+        $this->post(route('mfa.verify'), ['code' => $used])->assertSessionHasErrors('code');
+
+        // A backup code works once too.
+        $this->post(route('mfa.verify'), ['code' => strtoupper($backup[2])])->assertRedirect()->assertSessionHas('success');
+        auth()->forgetGuards();
+        $this->get('/home')->assertOk()->assertSee('You have 7 left');
+        $this->signIn($this->lawyer);
+        $this->post(route('mfa.verify'), ['code' => $backup[2]])->assertSessionHasErrors('code');
+    }
+
+    public function test_wrong_codes_lock_the_user_out_for_a_while(): void
+    {
+        $this->freezeTime();
+        $this->setUpMfa($this->lawyer);
+        $this->travel(60)->seconds();
+        foreach (range(1, 5) as $try) {
+            $this->signIn($this->lawyer); // a fresh session does not reset the count
+            $this->post(route('mfa.verify'), ['code' => 'wrong'])->assertSessionHasErrors('code');
+        }
+        $this->post(route('mfa.verify'), ['code' => $this->code($this->lawyer)])->assertSessionHasErrors('code');
+        $this->get('/home')->assertRedirect(route('mfa.challenge'));
+        $this->travel(16)->minutes();
+        $this->post(route('mfa.verify'), ['code' => $this->code($this->lawyer)])->assertSessionHasNoErrors();
+        auth()->forgetGuards();
+        $this->get('/home')->assertOk();
+    }
+
+    public function test_the_admin_turns_it_on_resets_it_and_turns_it_off(): void
+    {
+        $this->actingAs($this->admin);
+        $list = fn () => Livewire::test(ListUsers::class);
+        $state = fn () => Mfa::state($this->lawyer->fresh());
+
+        $list()->assertTableActionHidden('mfaOff', $this->lawyer)->assertTableActionHidden('mfaReset', $this->lawyer)->callTableAction('mfaOn', $this->lawyer);
+        $this->assertSame(Mfa::WAITING, $state());
+        $this->setUpMfa($this->lawyer);
+
+        // A reset ends the sign-in made with the old phone.
+        Mfa::requireSetup($this->lawyer);
+        auth()->forgetGuards();
+        $this->get('/home')->assertRedirect(route('mfa.setup'));
+        $this->setUpMfa($this->lawyer);
+
+        $this->actingAs($this->admin);
+        $list()->assertTableActionHidden('mfaOn', $this->lawyer->fresh())->callTableAction('mfaReset', $this->lawyer->fresh());
+        $this->assertSame(Mfa::WAITING, $state());
+        $list()->callTableAction('mfaOff', $this->lawyer->fresh());
+        $this->assertSame(Mfa::OFF, $state());
+        $this->signIn($this->lawyer);
+        $this->get('/home')->assertOk();
+    }
+
+    public function test_it_protects_the_admin_panel_and_the_server_command_lets_the_admin_back_in(): void
+    {
+        $this->signIn($this->admin);
+        $this->get('/admin/users')->assertOk()->assertSee('Turn on MFA');
+        Mfa::requireSetup($this->admin);
+        auth()->forgetGuards();
+        $this->get('/admin/users')->assertRedirect(route('mfa.setup'));
+        $this->withHeader('X-Livewire', '1')->post('/livewire/update')->assertForbidden();
+        $this->flushHeaders();
+
+        $this->artisan('mfa:off', ['email' => 'nobody@example.com'])->assertFailed();
+        $this->artisan('mfa:off', ['email' => $this->admin->email])->assertSuccessful();
+        auth()->forgetGuards();
+        $this->get('/admin/users')->assertOk();
+    }
+}

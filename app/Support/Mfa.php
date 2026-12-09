@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * Signing in with a code from an authenticator app. The administrator turns it
+ * on for a user, who then sets it up once at the next page they open.
+ */
+class Mfa
+{
+    public const OFF = 'Off';
+
+    public const WAITING = 'Waiting for setup';
+
+    public const ON = 'On';
+
+    private const SESSION_KEY = 'mfa_passed';
+
+    private const CLEARED = ['mfa_secret' => null, 'mfa_recovery_codes' => null, 'mfa_confirmed_at' => null, 'mfa_last_step' => null];
+
+    public static function state(User $user): string
+    {
+        return ! $user->mfa_required ? self::OFF : ($user->mfa_confirmed_at ? self::ON : self::WAITING);
+    }
+
+    /** On and "reset" are the same: the user sets it up again from the start. */
+    public static function requireSetup(User $user): void
+    {
+        self::save($user, true, 'MFA turned on or reset');
+    }
+
+    public static function turnOff(User $user): void
+    {
+        self::save($user, false, 'MFA turned off');
+    }
+
+    /** Written straight to the table, so it works even if the stored key can no longer be read. */
+    private static function save(User $user, bool $required, string $what): void
+    {
+        User::whereKey($user->id)->update(['mfa_required' => $required] + self::CLEARED);
+        Log::info($what, ['user_id' => $user->id, 'by' => auth()->id()]);
+    }
+
+    /** Saves the key the user has just proved works. Returns the backup codes, shown once. */
+    public static function confirm(User $user, string $secret, int $step): array
+    {
+        $codes = array_map(fn () => self::randomText() . '-' . self::randomText(), range(1, 8));
+        $user->forceFill([
+            'mfa_secret' => $secret, 'mfa_last_step' => $step, 'mfa_confirmed_at' => now(),
+            'mfa_recovery_codes' => array_map(self::hash(...), $codes),
+        ])->save();
+        Log::info('MFA set up', ['user_id' => $user->id]);
+
+        return $codes;
+    }
+
+    /** Checks a code from the app, or a backup code. Either works only once. */
+    public static function accepts(User $user, string $code): bool
+    {
+        return DB::transaction(function () use ($user, $code) {
+            $user = User::whereKey($user->id)->lockForUpdate()->first();
+            $digits = preg_replace('/\s+/', '', $code);
+            if (preg_match('/^\d{6}$/', $digits)) {
+                $step = Totp::matchingStep($user->mfa_secret, $digits);
+                if ($step === null || $step <= (int) $user->mfa_last_step) {
+                    return false;
+                }
+
+                return $user->forceFill(['mfa_last_step' => $step])->save();
+            }
+
+            $hash = self::hash($code);
+            $codes = $user->mfa_recovery_codes ?? [];
+            if (! in_array($hash, $codes, true)) {
+                return false;
+            }
+            Log::info('MFA backup code used', ['user_id' => $user->id]);
+
+            return $user->forceFill(['mfa_recovery_codes' => array_values(array_diff($codes, [$hash]))])->save();
+        });
+    }
+
+    public static function markPassed(Request $request, User $user): void
+    {
+        $request->session()->regenerate();
+        $request->session()->put(self::SESSION_KEY, self::stamp($user));
+    }
+
+    /** Only this user's sign-in with the current setup counts, not one from before a reset. */
+    public static function passed(Request $request, User $user): bool
+    {
+        return self::state($user) === self::ON && $request->session()->get(self::SESSION_KEY) === self::stamp($user);
+    }
+
+    private static function stamp(User $user): string
+    {
+        return $user->id . '|' . $user->mfa_confirmed_at->getTimestamp();
+    }
+
+    /** Five characters, without the ones that look alike on paper (0 and o, 1, i and l). */
+    private static function randomText(): string
+    {
+        $characters = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+        return implode('', array_map(fn () => $characters[random_int(0, strlen($characters) - 1)], range(1, 5)));
+    }
+
+    private static function hash(string $code): string
+    {
+        // Capitals and the dash do not matter when typing a backup code.
+        return hash_hmac('sha256', preg_replace('/[^a-z0-9]/', '', Str::lower($code)), config('app.key'));
+    }
+}

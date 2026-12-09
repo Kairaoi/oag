@@ -45,6 +45,9 @@ class User extends Authenticatable implements FilamentUser
     protected $hidden = [
         'password',
         'remember_token',
+        'mfa_secret',
+        'mfa_recovery_codes',
+        'mfa_last_step',
     ];
 
     /**
@@ -55,6 +58,10 @@ class User extends Authenticatable implements FilamentUser
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'mfa_required' => 'boolean',
+        'mfa_secret' => 'encrypted',
+        'mfa_recovery_codes' => 'encrypted:array',
+        'mfa_confirmed_at' => 'datetime',
     ];
 
     public function cases()
