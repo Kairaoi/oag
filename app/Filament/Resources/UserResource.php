@@ -29,6 +29,26 @@ class UserResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
+    private const ROLE_LABELS = [
+        'super_admin' => 'Administrator', 'dpp' => 'DPP', 'ag' => 'Attorney General',
+        'registrar' => 'Registrar', 'user' => 'Lawyer', 'staff' => 'Staff',
+    ];
+
+    public static function roleLabel(string $name): string
+    {
+        return self::ROLE_LABELS[$name] ?? (self::isOldRole($name) ? "$name (old, not used)" : $name);
+    }
+
+    private static function isOldRole(string $name): bool
+    {
+        return str_starts_with($name, 'cm.');
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with('roles');
+    }
+
     public static function form(Form $form): Form
     {
         return $form
@@ -52,8 +72,8 @@ class UserResource extends Resource
                     ->relationship('roles', 'name')
                     ->multiple()
                     ->preload()
-                    ->options(Role::pluck('name', 'id'))
-                    ->helperText('Roles govern what this user can do (Crime module: dpp = DPP, user = Lawyer, registrar = Registrar / law clerk, ag = Attorney General, super_admin = admin panel). Each role\'s permissions are set under Roles.'),
+                    ->getOptionLabelFromRecordUsing(fn (Role $record) => self::roleLabel($record->name))
+                    ->helperText('What this person can do in the system. Each role\'s permissions are set under Roles.'),
             ]);
     }
 
@@ -62,12 +82,17 @@ class UserResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('email')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('roles.name')
+                    ->weight('semibold')
+                    ->description(fn (User $record) => $record->email)
+                    ->searchable(['name', 'email'])
+                    ->sortable(),
+                // The old cm.* roles no longer do anything, so they are left out here.
+                Tables\Columns\TextColumn::make('role_names')
+                    ->label('What they do')
+                    ->state(fn (User $record) => $record->roles->pluck('name')->reject(self::isOldRole(...))->map(self::roleLabel(...))->values()->all())
                     ->badge()
-                    ->label('Roles'),
+                    ->wrap()
+                    ->placeholder('No role'),
                 Tables\Columns\TextColumn::make('mfa')
                     ->label('MFA')
                     ->state(fn (User $record) => Mfa::state($record))
@@ -82,34 +107,22 @@ class UserResource extends Resource
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->filters([
-                Tables\Filters\SelectFilter::make('mfa')
-                    ->label('MFA')
-                    ->options(array_combine($states = [Mfa::ON, Mfa::WAITING, Mfa::OFF], $states))
-                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
-                        Mfa::ON => $query->where('mfa_required', true)->whereNotNull('mfa_confirmed_at'),
-                        Mfa::WAITING => $query->where('mfa_required', true)->whereNull('mfa_confirmed_at'),
-                        Mfa::OFF => $query->where('mfa_required', false),
-                        default => $query,
-                    }),
-            ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                self::mfaAction('mfaOn', 'Turn on MFA', 'heroicon-o-lock-closed', [Mfa::OFF],
-                    'They will set up an authenticator app on the next page they open. Unsaved work on their screen may be lost.',
-                    Mfa::requireSetup(...)),
-                self::mfaAction('mfaReset', 'Reset MFA', 'heroicon-o-arrow-path', [Mfa::ON],
-                    'For a new or lost phone. They will scan a new code, and the old codes stop working.',
-                    Mfa::requireSetup(...)),
-                self::mfaAction('mfaOff', 'Turn off MFA', 'heroicon-o-lock-open', [Mfa::WAITING, Mfa::ON],
-                    'They will sign in with only their password.',
-                    Mfa::turnOff(...)),
+                Tables\Actions\ActionGroup::make([
+                    self::mfaAction('mfaOn', 'Turn on MFA', 'heroicon-o-lock-closed', [Mfa::OFF],
+                        'They will set up an authenticator app on the next page they open. Unsaved work on their screen may be lost.',
+                        Mfa::requireSetup(...)),
+                    self::mfaAction('mfaReset', 'Reset MFA', 'heroicon-o-arrow-path', [Mfa::ON],
+                        'For a new or lost phone. They will scan a new code, and the old codes stop working.',
+                        Mfa::requireSetup(...)),
+                    self::mfaAction('mfaOff', 'Turn off MFA', 'heroicon-o-lock-open', [Mfa::WAITING, Mfa::ON],
+                        'They will sign in with only their password.',
+                        Mfa::turnOff(...)),
+                ])->label('MFA')->icon('heroicon-m-shield-check')->color('gray')->button()->size('sm')->outlined(),
             ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                ]),
-            ]);
+            ->defaultSort('name')
+            ->emptyStateHeading('No users here');
     }
 
     private static function mfaAction(string $name, string $label, string $icon, array $states, string $explain, \Closure $do): Tables\Actions\Action

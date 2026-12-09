@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -27,6 +28,16 @@ class Mfa
     public static function state(User $user): string
     {
         return ! $user->mfa_required ? self::OFF : ($user->mfa_confirmed_at ? self::ON : self::WAITING);
+    }
+
+    /** The users in one state, as state() works it out. */
+    public static function whereState(Builder $query, string $state): Builder
+    {
+        return match ($state) {
+            self::ON => $query->where('mfa_required', true)->whereNotNull('mfa_confirmed_at'),
+            self::WAITING => $query->where('mfa_required', true)->whereNull('mfa_confirmed_at'),
+            default => $query->where('mfa_required', false),
+        };
     }
 
     /** On and "reset" are the same: the user sets it up again from the start. */

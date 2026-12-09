@@ -192,8 +192,15 @@ class MfaTest extends TestCase
             ->assertSee('Everyone with an account')->assertSee('There is only one administrator')->assertSee('Administrator without MFA')
             ->assertSee('Ask these people to set up MFA')->assertSee($this->lawyer->name)->assertSee('No Role Yet');
         Livewire::test(\App\Filament\Widgets\UserOverview::class)->assertSee('Waiting for setup')->assertSee('MFA off');
-        Livewire::test(ListUsers::class)->filterTable('mfa', Mfa::WAITING)->assertCanSeeTableRecords([$this->lawyer])->assertCanNotSeeTableRecords([$this->admin, $new])
-            ->filterTable('mfa', Mfa::OFF)->assertCanSeeTableRecords([$this->admin, $new])->assertCanNotSeeTableRecords([$this->lawyer]);
+        Livewire::test(ListUsers::class)->set('activeTab', 'waiting')->assertCanSeeTableRecords([$this->lawyer])->assertCanNotSeeTableRecords([$this->admin, $new])
+            ->set('activeTab', 'off')->assertCanSeeTableRecords([$this->admin, $new])->assertCanNotSeeTableRecords([$this->lawyer]);
+        $this->lawyer->assignRole(\Spatie\Permission\Models\Role::findOrCreate('cm.user'));
+        $this->get('/admin/users?activeTab=waiting')->assertOk()->assertSee($this->lawyer->email)->assertSee('Lawyer')->assertDontSee('cm.user')->assertDontSee($new->email);
+        $this->get("/admin/users/{$this->lawyer->id}/edit")->assertOk()->assertSee('cm.user (old, not used)');
+
+        // Saving the edit page keeps the roles.
+        Livewire::test(\App\Filament\Resources\UserResource\Pages\EditUser::class, ['record' => $this->lawyer->id])->call('save')->assertHasNoFormErrors();
+        $this->assertTrue($this->lawyer->fresh()->hasAllRoles(['user', 'cm.user']));
     }
 
     public function test_it_protects_the_admin_panel_and_the_server_command_lets_the_admin_back_in(): void

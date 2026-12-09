@@ -35,7 +35,7 @@ class AdminTasks extends Widget
             $tasks[] = ['Administrator without MFA', $names($openAdmins) . '. Administrators can change every account, so protect them first.', 'Open users', UserResource::getUrl('index')];
         }
         if ($waiting->isNotEmpty()) {
-            $tasks[] = ['Ask these people to set up MFA', $names($waiting) . '. They sign in and scan the code with their phone.', 'Show them', UserResource::getUrl('index', ['tableFilters' => ['mfa' => ['value' => Mfa::WAITING]]])];
+            $tasks[] = ['Ask these people to set up MFA', $names($waiting) . '. They sign in and scan the code with their phone.', 'Show them', UserResource::getUrl('index', ['activeTab' => 'waiting'])];
         }
         if ($noRole->isNotEmpty()) {
             $tasks[] = ['Users without a role', $names($noRole) . '. Give each one a role so they can do their work.', 'Open users', UserResource::getUrl('index')];

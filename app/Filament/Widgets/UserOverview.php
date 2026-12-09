@@ -20,16 +20,16 @@ class UserOverview extends StatsOverviewWidget
     protected function getStats(): array
     {
         $count = User::all()->countBy(Mfa::state(...));
-        $card = fn (string $label, string $state, string $hint, string $icon, string $color) => Stat::make($label, $count->get($state, 0))
+        $card = fn (string $label, string $tab, string $state, string $hint, string $icon, string $color) => Stat::make($label, $count->get($state, 0))
             ->description($hint)->descriptionIcon($icon)->color($color)
-            ->url(UserResource::getUrl('index', ['tableFilters' => ['mfa' => ['value' => $state]]]));
+            ->url(UserResource::getUrl('index', ['activeTab' => $tab]));
 
         return [
             Stat::make('Users', $count->sum())->description('Everyone with an account')->descriptionIcon('heroicon-m-users')
                 ->color('primary')->url(UserResource::getUrl('index')),
-            $card('MFA on', Mfa::ON, 'Sign in with a phone code', 'heroicon-m-lock-closed', 'success'),
-            $card('Waiting for setup', Mfa::WAITING, 'Still have to scan the code', 'heroicon-m-clock', 'warning'),
-            $card('MFA off', Mfa::OFF, 'Sign in with only a password', 'heroicon-m-lock-open', 'gray'),
+            $card('MFA on', 'on', Mfa::ON, 'Sign in with a phone code', 'heroicon-m-lock-closed', 'success'),
+            $card('Waiting for setup', 'waiting', Mfa::WAITING, 'Still have to scan the code', 'heroicon-m-clock', 'warning'),
+            $card('MFA off', 'off', Mfa::OFF, 'Sign in with only a password', 'heroicon-m-lock-open', 'gray'),
         ];
     }
 }
