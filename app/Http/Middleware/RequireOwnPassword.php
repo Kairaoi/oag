@@ -11,7 +11,7 @@ class RequireOwnPassword
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user()?->must_change_password || $request->routeIs('own-password', 'own-password.save', 'mfa.*', 'logout', 'filament.admin.auth.logout')) {
+        if (config('auth.practice_passwords') || ! $request->user()?->must_change_password || $request->routeIs('own-password', 'own-password.save', 'mfa.*', 'logout', 'filament.admin.auth.logout')) {
             return $next($request);
         }
 

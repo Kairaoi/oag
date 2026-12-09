@@ -24,7 +24,7 @@ class OwnPassword implements ValidationRule
 
     public static function isKnown(string $password): bool
     {
-        return in_array(self::plain($password), self::KNOWN, true);
+        return ! config('auth.practice_passwords') && in_array(self::plain($password), self::KNOWN, true);
     }
 
     public function validate(string $attribute, mixed $value, Closure $fail): void

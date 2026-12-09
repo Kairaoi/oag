@@ -112,4 +112,10 @@ return [
 
     'password_timeout' => 10800,
 
+    /*
+    | Only for a practice computer: the shared practice password is accepted and
+    | nobody is asked to choose their own. Never turn this on for the live site.
+    */
+    'practice_passwords' => (bool) env('ALLOW_PRACTICE_PASSWORDS', false),
+
 ];

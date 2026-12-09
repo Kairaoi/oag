@@ -76,7 +76,7 @@ class UserSeeder extends Seeder
     private function account(array $email, array $values): User
     {
         $user = User::firstOrNew($email);
-        if (app()->environment('local', 'testing')) {
+        if (config('auth.practice_passwords')) {
             $values['password'] = Hash::make('Password123!');
         } elseif (! $user->exists) {
             $values['password'] = Hash::make(Str::random(40));

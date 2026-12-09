@@ -57,6 +57,14 @@ class OwnPasswordTest extends TestCase
         $this->get('/home')->assertOk();
     }
 
+    public function test_a_practice_computer_may_keep_the_practice_password(): void
+    {
+        config(['auth.practice_passwords' => true]);
+        $this->lawyer->mustChangePassword();
+        $this->signIn('Password123!');
+        $this->get('/home')->assertOk();
+    }
+
     public function test_a_password_set_by_the_admin_ends_old_sign_ins_and_must_be_changed(): void
     {
         $this->lawyer->setOwnPassword('three canoes sailing');
