@@ -224,6 +224,34 @@ class MfaTest extends TestCase
         $this->assertSame(Mfa::OFF, Mfa::state(User::firstWhere('email', 'other@example.com')));
     }
 
+    public function test_the_admin_edits_and_deletes_a_user(): void
+    {
+        $this->signIn($this->admin);
+        $this->actingAs($this->admin);
+        $page = fn (User $user) => Livewire::test(\App\Filament\Resources\UserResource\Pages\EditUser::class, ['record' => $user->id]);
+        $this->get("/admin/users/{$this->lawyer->id}/edit")->assertOk()->assertSee('MFA: Off')->assertSee('Delete user');
+
+        $page($this->lawyer)->assertActionHidden('mfaOff')->callAction('mfaOn')->assertSee('MFA: Waiting for setup')->callAction('mfaOff');
+        $this->assertSame(Mfa::OFF, Mfa::state($this->lawyer->fresh()));
+        $page($this->lawyer)->fillForm(['name' => 'Changed Name'])->call('save')->assertHasNoFormErrors()->assertRedirect('/admin/users');
+        $this->assertTrue($this->lawyer->fresh()->name === 'Changed Name' && \Hash::check('password', $this->lawyer->fresh()->password));
+
+        // Administrators cannot lock themselves out, and stay signed in after changing their own password.
+        $page($this->admin)->assertActionHidden('delete')->fillForm(['roles' => []])->call('save')->assertHasFormErrors(['roles']);
+        $this->assertTrue($this->admin->fresh()->hasRole('super_admin'));
+        $this->get('/admin/users')->assertOk();
+        $page($this->admin)->fillForm(['password' => 'a new password'])->call('save')->assertHasNoFormErrors();
+        $this->actingAs($this->admin->fresh())->get('/admin/users')->assertOk();
+
+        // Someone with work in the system stays, with their role; an unused account goes.
+        $island = \DB::table('islands')->insertGetId(['island_name' => 'Tarawa', 'created_by' => $this->lawyer->id]);
+        $page($this->lawyer)->callAction('delete')->assertNotified('Not deleted: this person has work in the system');
+        $this->assertTrue($this->lawyer->fresh()->hasRole('user'));
+        \DB::table('islands')->delete($island);
+        $page($this->lawyer)->callAction('delete')->assertRedirect();
+        $this->assertNull($this->lawyer->fresh());
+    }
+
     public function test_it_protects_the_admin_panel_and_the_server_command_lets_the_admin_back_in(): void
     {
         $this->signIn($this->admin);

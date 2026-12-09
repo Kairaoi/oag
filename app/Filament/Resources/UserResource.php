@@ -94,7 +94,7 @@ class UserResource extends Resource
                                 ->link()
                                 ->action(fn (Forms\Set $set) => $set('password', implode('-', [Mfa::randomText(), Mfa::randomText(), Mfa::randomText()]))))
                             ->helperText(fn (string $context): string => $context === 'edit'
-                                ? 'Leave blank to keep the current password.'
+                                ? 'Only if they forgot theirs. Leave blank to keep the current one.'
                                 : 'At least 8 characters. Write it down before you save, then give it to them.'),
                         Forms\Components\Toggle::make('mfa_on')
                             ->label('Ask for a phone code (MFA)')
@@ -115,7 +115,14 @@ class UserResource extends Resource
                             ->options(fn () => self::currentRoles()->mapWithKeys(fn (Role $role) => [$role->id => self::roleLabel($role->name)])->all())
                             ->descriptions(fn () => self::currentRoles()->mapWithKeys(fn (Role $role) => [$role->id => self::ROLE_WORK[$role->name] ?? null])->filter()->all())
                             ->required(fn (string $context): bool => $context === 'create')
-                            ->validationMessages(['required' => 'Tick at least one job.']),
+                            ->validationMessages(['required' => 'Tick at least one job.'])
+                            // So there is always an administrator left.
+                            ->rule(fn (?User $record) => function (string $attribute, $value, \Closure $fail) use ($record) {
+                                $admin = Role::findByName('super_admin', 'web')->id;
+                                if ($record?->is(auth()->user()) && ! in_array($admin, (array) $value)) {
+                                    $fail('You cannot take Administrator away from yourself. Another administrator can do it.');
+                                }
+                            }),
                     ]),
             ]);
     }
@@ -154,17 +161,8 @@ class UserResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\ActionGroup::make([
-                    self::mfaAction('mfaOn', 'Turn on MFA', 'heroicon-o-lock-closed', [Mfa::OFF],
-                        'They will set up an authenticator app on the next page they open. Unsaved work on their screen may be lost.',
-                        Mfa::requireSetup(...)),
-                    self::mfaAction('mfaReset', 'Reset MFA', 'heroicon-o-arrow-path', [Mfa::ON],
-                        'For a new or lost phone. They will scan a new code, and the old codes stop working.',
-                        Mfa::requireSetup(...)),
-                    self::mfaAction('mfaOff', 'Turn off MFA', 'heroicon-o-lock-open', [Mfa::WAITING, Mfa::ON],
-                        'They will sign in with only their password.',
-                        Mfa::turnOff(...)),
-                ])->label('MFA')->icon('heroicon-m-chevron-down')->iconPosition('after')->color('gray')->button()->size('sm')->outlined(),
+                Tables\Actions\ActionGroup::make(self::mfaActions(Tables\Actions\Action::class))
+                    ->label('MFA')->icon('heroicon-m-chevron-down')->iconPosition('after')->color('gray')->button()->size('sm')->outlined(),
             ])
             ->defaultSort('name')
             ->searchPlaceholder('Search name or email')
@@ -172,9 +170,25 @@ class UserResource extends Resource
             ->emptyStateHeading('No users here');
     }
 
-    private static function mfaAction(string $name, string $label, string $icon, array $states, string $explain, \Closure $do): Tables\Actions\Action
+    /** MFA for one user, as a menu on the list ($type is the table's Action) or on the edit page. */
+    public static function mfaActions(string $type): array
     {
-        return Tables\Actions\Action::make($name)
+        return [
+            self::mfaAction($type, 'mfaOn', 'Turn on MFA', 'heroicon-o-lock-closed', [Mfa::OFF],
+                'They will set up an authenticator app on the next page they open. Unsaved work on their screen may be lost.',
+                Mfa::requireSetup(...)),
+            self::mfaAction($type, 'mfaReset', 'Reset MFA', 'heroicon-o-arrow-path', [Mfa::ON],
+                'For a new or lost phone. They will scan a new code, and the old codes stop working.',
+                Mfa::requireSetup(...)),
+            self::mfaAction($type, 'mfaOff', 'Turn off MFA', 'heroicon-o-lock-open', [Mfa::WAITING, Mfa::ON],
+                'They will sign in with only their password.',
+                Mfa::turnOff(...)),
+        ];
+    }
+
+    private static function mfaAction(string $type, string $name, string $label, string $icon, array $states, string $explain, \Closure $do): Tables\Actions\Action|Action
+    {
+        return $type::make($name)
             ->label($label)
             ->icon($icon)
             ->color('gray')
@@ -186,7 +200,7 @@ class UserResource extends Resource
             ->action(function (User $record, $livewire) use ($do) {
                 $do($record);
                 self::setUpOwnMfa($livewire);
-                Notification::make()->success()->title('MFA for ' . $record->name . ': ' . Mfa::state($record->fresh()))->send();
+                Notification::make()->success()->title('MFA for ' . $record->name . ': ' . Mfa::state($record->refresh()))->send();
             });
     }
 
