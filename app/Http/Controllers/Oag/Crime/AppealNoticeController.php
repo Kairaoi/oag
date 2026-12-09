@@ -125,7 +125,7 @@ class AppealNoticeController extends Controller
         abort_if(!$notice, 404);
         $this->assertCanViewCaseRecord($notice->case);
 
-        $lawyers = User::role('user')->orderBy('name')->pluck('name', 'id');
+        $lawyers = User::role('user')->whereNull('blocked_at')->orderBy('name')->pluck('name', 'id');
 
         $appeal = $notice->recordedAppeal();
         $appealDecided = $this->isDecided($appeal);
@@ -220,7 +220,7 @@ class AppealNoticeController extends Controller
         abort_unless($notice->canAllocate(auth()->user()), 403);
 
         $validated = $request->validate([
-            'allocated_lawyer_id' => ['required', 'exists:users,id', new UserHasRole('user')],
+            'allocated_lawyer_id' => ['required', 'exists:users,id,blocked_at,NULL', new UserHasRole('user')],
             'ag_comments' => 'nullable|string|max:5000',
         ]);
 

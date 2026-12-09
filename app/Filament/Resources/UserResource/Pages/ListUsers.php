@@ -31,6 +31,10 @@ class ListUsers extends ListRecords
                 ->modifyQueryUsing(fn (Builder $query) => Mfa::whereState($query, $state));
         }
 
+        if ($blocked = User::whereNotNull('blocked_at')->count()) {
+            $tabs['blocked'] = Tab::make('Blocked')->badge($blocked)->modifyQueryUsing(fn (Builder $query) => $query->whereNotNull('blocked_at'));
+        }
+
         return $tabs;
     }
 

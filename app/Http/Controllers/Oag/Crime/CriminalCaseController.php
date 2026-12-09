@@ -471,7 +471,7 @@ public function showReallocationForm($id)
     abort_if(!$case, 404);
     abort_unless($case->canChangeLawyer(), 403, \App\Models\OAG\Crime\CriminalCase::CANNOT_CHANGE_LAWYER);
     // A lawyer who rejected the case may be given it again.
-    $lawyers = \App\Models\User::role('user')->when($case->status !== 'rejected', fn ($q) => $q->where('id', '!=', $case->lawyer_id))
+    $lawyers = \App\Models\User::role('user')->whereNull('blocked_at')->when($case->status !== 'rejected', fn ($q) => $q->where('id', '!=', $case->lawyer_id))
         ->orderBy('name')->pluck('name', 'id');
     return view('oag.crime.reallocate', compact('case', 'lawyers'));
 }
@@ -1102,7 +1102,7 @@ public function showAllocationForm($id)
         ->groupBy('lawyer_id', 'status')
         ->get()
         ->groupBy('lawyer_id');
-    $lawyers = \App\Models\User::role('user')->orderBy('name')->get()->map(function ($lawyer) use ($active) {
+    $lawyers = \App\Models\User::role('user')->whereNull('blocked_at')->orderBy('name')->get()->map(function ($lawyer) use ($active) {
         $rows = $active->get($lawyer->id, collect());
         $lawyer->awaiting_acceptance = (int) $rows->whereIn('status', ['allocated', 'reallocated'])->sum('n');
         $lawyer->in_hand = (int) $rows->where('status', 'accepted')->sum('n');

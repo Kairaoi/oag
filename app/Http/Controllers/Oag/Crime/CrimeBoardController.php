@@ -64,7 +64,7 @@ class CrimeBoardController extends Controller
             'outcomeCounts' => $outcomeCounts,
             'recent' => $recent,
             'attention' => CrimeAttention::for($user, $rows),
-            'lawyerCount' => User::role('user')->count(),
+            'lawyerCount' => User::role('user')->whereNull('blocked_at')->count(),
             'scopedToOwn' => \App\Support\CrimeAccess::ownOnly($user),
             'search' => $this->search(trim((string) $request->query('q')), $rows),
             'q' => trim((string) $request->query('q')),

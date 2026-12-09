@@ -23,7 +23,7 @@ class CriminalCaseReallocateRequest extends FormRequest
     {
         return [
             // A lawyer who rejected the case may be given it again.
-            'to_lawyer_id' => ['required', 'exists:users,id', new \App\Rules\UserHasRole('user'),
+            'to_lawyer_id' => ['required', 'exists:users,id,blocked_at,NULL', new \App\Rules\UserHasRole('user'),
                 Rule::notIn($this->case->status === 'rejected' ? [] : [$this->case->lawyer_id])],
             'reallocation_reason' => 'required|string',
             'reallocation_date' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),

@@ -8,6 +8,7 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -62,7 +63,15 @@ class User extends Authenticatable implements FilamentUser
         'mfa_secret' => 'encrypted',
         'mfa_recovery_codes' => 'encrypted:array',
         'mfa_confirmed_at' => 'datetime',
+        'blocked_at' => 'datetime',
     ];
+
+    /** Blocked people keep their name on their cases, but cannot sign in. */
+    public function setBlocked(bool $blocked): void
+    {
+        $this->forceFill(['blocked_at' => $blocked ? now() : null])->save();
+        Log::info($blocked ? 'Sign-in blocked' : 'Sign-in unblocked', ['user_id' => $this->id, 'by' => auth()->id()]);
+    }
 
     public function cases()
 {

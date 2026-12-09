@@ -20,7 +20,7 @@ class AdminTasks extends Widget
 
     protected function getViewData(): array
     {
-        $users = User::with('roles')->orderBy('name')->get();
+        $users = User::with('roles')->whereNull('blocked_at')->orderBy('name')->get();
         $names = fn ($list) => $list->pluck('name')->implode(', ');
         $admins = $users->filter(fn (User $user) => $user->hasRole('super_admin'));
         $noRole = $users->filter(fn (User $user) => $user->roles->isEmpty());

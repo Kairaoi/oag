@@ -95,10 +95,14 @@ class UserRepository extends CustomBaseRepository
      * lawyer — every caller of this method populates a lawyer/counsel
      * dropdown, and only lawyer (role 'user') accounts may be allocated a case.
      *
+     * Someone blocked stays in the list, marked, so that editing an older
+     * record does not drop its lawyer.
+     *
      * @return \Illuminate\Support\Collection
      */
     public function pluck(): \Illuminate\Support\Collection
     {
-        return $this->getModelInstance()->role('user')->pluck('name', 'id');
+        return $this->getModelInstance()->role('user')->get()
+            ->mapWithKeys(fn (User $user) => [$user->id => $user->name . ($user->blocked_at ? ' (blocked)' : '')]);
     }
 }

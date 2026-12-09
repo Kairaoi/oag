@@ -245,7 +245,7 @@ class MfaTest extends TestCase
 
         // Someone with work in the system stays, with their role; an unused account goes.
         $island = \DB::table('islands')->insertGetId(['island_name' => 'Tarawa', 'created_by' => $this->lawyer->id]);
-        $page($this->lawyer)->callAction('delete')->assertNotified('Not deleted: this person has work in the system');
+        $page($this->lawyer)->callAction('delete')->assertNotified('Not deleted: this person has work in the system. Use Block sign-in instead.');
         $this->assertTrue($this->lawyer->fresh()->hasRole('user'));
         \DB::table('islands')->delete($island);
         $page($this->lawyer)->callAction('delete')->assertRedirect();

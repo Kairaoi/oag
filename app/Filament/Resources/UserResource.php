@@ -149,8 +149,10 @@ class UserResource extends Resource
                 // The old cm.* roles no longer do anything, so they are left out here.
                 Tables\Columns\TextColumn::make('role_names')
                     ->label('What they do')
-                    ->state(fn (User $record) => $record->roles->pluck('name')->reject(self::isOldRole(...))->map(self::roleLabel(...))->values()->all())
+                    ->state(fn (User $record) => $record->roles->pluck('name')->reject(self::isOldRole(...))->map(self::roleLabel(...))
+                        ->when($record->blocked_at, fn ($labels) => $labels->prepend('Blocked'))->values()->all())
                     ->badge()
+                    ->color(fn (string $state) => $state === 'Blocked' ? 'danger' : 'primary')
                     ->wrap()
                     ->placeholder('No role'),
                 Tables\Columns\TextColumn::make('mfa')

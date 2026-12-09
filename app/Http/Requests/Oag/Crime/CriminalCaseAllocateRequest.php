@@ -30,7 +30,7 @@ class CriminalCaseAllocateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'to_lawyer_id' => ['required', 'exists:users,id', new \App\Rules\UserHasRole('user')],
+            'to_lawyer_id' => ['required', 'exists:users,id,blocked_at,NULL', new \App\Rules\UserHasRole('user')],
             'reallocation_reason' => 'nullable|string|max:1000',
             'reallocation_date' => 'required|date|before_or_equal:' . now('Pacific/Tarawa')->toDateString(),
         ];
