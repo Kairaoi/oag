@@ -19,7 +19,7 @@ class ListUsers extends ListRecords
 
     public function getSubheading(): string
     {
-        return 'Everyone who can sign in, what they do, and whether they need a phone code (MFA).';
+        return 'Who can sign in, and who needs a phone code (MFA).';
     }
 
     public function getTabs(): array

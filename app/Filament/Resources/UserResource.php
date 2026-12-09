@@ -98,14 +98,6 @@ class UserResource extends Resource
                     ->state(fn (User $record) => Mfa::state($record))
                     ->badge()
                     ->color(fn (string $state) => [Mfa::ON => 'success', Mfa::WAITING => 'warning'][$state] ?? 'gray'),
-                Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
@@ -119,9 +111,11 @@ class UserResource extends Resource
                     self::mfaAction('mfaOff', 'Turn off MFA', 'heroicon-o-lock-open', [Mfa::WAITING, Mfa::ON],
                         'They will sign in with only their password.',
                         Mfa::turnOff(...)),
-                ])->label('MFA')->icon('heroicon-m-shield-check')->color('gray')->button()->size('sm')->outlined(),
+                ])->label('MFA')->icon('heroicon-m-chevron-down')->iconPosition('after')->color('gray')->button()->size('sm')->outlined(),
             ])
             ->defaultSort('name')
+            ->searchPlaceholder('Search name or email')
+            ->paginated(fn () => User::count() > 10)
             ->emptyStateHeading('No users here');
     }
 
@@ -176,7 +170,7 @@ class UserResource extends Resource
             $action('mfaAllOff', 'Turn off MFA for all', 'heroicon-o-lock-open', true,
                 'Everyone will sign in with only their password. If you turn it on again later, everyone must scan a new code.',
                 Mfa::turnOffForAll(...))->color('danger'),
-        ])->label('MFA for all')->icon('heroicon-o-shield-check')->color('gray')->button();
+        ])->label('MFA for all')->icon('heroicon-m-chevron-down')->iconPosition('after')->color('gray')->button();
     }
 
     public static function getRelations(): array
