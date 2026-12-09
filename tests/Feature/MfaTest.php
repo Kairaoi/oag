@@ -56,6 +56,18 @@ class MfaTest extends TestCase
         return $codes;
     }
 
+    /** Forgot password changes only the password: the phone code is still asked for. */
+    public function test_a_password_reset_still_needs_the_phone(): void
+    {
+        $this->setUpMfa($this->lawyer);
+        $this->flushSession();
+        auth()->forgetGuards();
+
+        $this->post(route('password.update'), ['token' => \Illuminate\Support\Facades\Password::createToken($this->lawyer), 'email' => $this->lawyer->email, 'password' => 'three canoes sailing', 'password_confirmation' => 'three canoes sailing'])->assertRedirect('/home');
+        $this->get('/home')->assertRedirect(route('mfa.challenge'));
+        $this->assertSame(Mfa::ON, Mfa::state($this->lawyer->fresh()));
+    }
+
     private function code(User $user): string
     {
         return Totp::codeAt($user->fresh()->mfa_secret, Totp::currentStep());
