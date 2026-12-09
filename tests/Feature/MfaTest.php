@@ -196,7 +196,7 @@ class MfaTest extends TestCase
         };
         $this->signIn($this->lawyer);
         foreach ([null, '', 'abcde-fghjk', $old] as $wrong) {
-            $try($wrong)->assertSessionHasErrors('code');
+            $try($wrong)->assertSessionHasErrors('setup_code');
         }
         $this->assertSame(Mfa::WAITING, Mfa::state($this->lawyer->fresh()));
         $this->get('/home')->assertRedirect(route('mfa.setup'));

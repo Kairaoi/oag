@@ -44,9 +44,11 @@ class MfaController extends Controller
         $code = $this->codeFrom($request);
         $this->countTry($request);
         $step = Totp::matchingStep($secret, preg_replace('/\s+/', '', $code));
-        // One message for both, so that neither can be guessed on its own.
-        if ($step === null || ! Mfa::isSetupCode($request->user(), $this->ownSetupCode($request) ?? (string) $request->input('setup_code'))) {
-            throw ValidationException::withMessages(['code' => 'The 6-digit code or the setup code is not right. Check both and try again.']);
+        if ($step === null) {
+            $this->wrongCode();
+        }
+        if (! Mfa::isSetupCode($request->user(), $this->ownSetupCode($request) ?? (string) $request->input('setup_code'))) {
+            throw ValidationException::withMessages(['setup_code' => 'This is not the setup code for ' . $request->user()->name . '. Ask the administrator for it. The 6-digit code was right, but type a new one from your phone.']);
         }
 
         $codes = Mfa::confirm($request->user(), $secret, $step);

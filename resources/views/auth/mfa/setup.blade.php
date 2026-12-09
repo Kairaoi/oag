@@ -11,7 +11,7 @@
         <li>On your phone, install <strong>Google Authenticator</strong> or <strong>Microsoft Authenticator</strong>.</li>
         <li>In the app, add an account and scan this code.
             <div class="qr" id="qr" data-uri="{{ $uri }}"></div>
-            <span class="small">Cannot scan it? Type this key in the app: <span class="key">{{ implode(' ', str_split($secret, 4)) }}</span></span>
+            <details class="small"><summary>Cannot scan it?</summary>Type this key in the phone app, not on this page: <span class="key">{{ implode(' ', str_split($secret, 4)) }}</span></details>
         </li>
         <li>Type the 6-digit code the app shows{{ $ownSetup ? '.' : ', and the setup code the administrator gave you.' }}</li>
     </ol>
@@ -22,8 +22,9 @@
         @error('code')<div class="error" role="alert">{{ $message }}</div>@enderror
         @unless ($ownSetup)
             <label for="setup_code" style="margin-top:1rem">Setup code from the administrator</label>
-            <input id="setup_code" class="text" name="setup_code" autocomplete="off" autocapitalize="none" maxlength="20" required value="{{ old('setup_code') }}">
-            <div class="small">It proves that this phone is yours. No setup code? Ask the administrator.</div>
+            <input id="setup_code" class="text" name="setup_code" autocomplete="off" autocapitalize="none" maxlength="40" placeholder="like abcde-fghjk" required value="{{ old('setup_code') }}">
+            @error('setup_code')<div class="error" role="alert">{{ $message }}</div>@enderror
+            <div class="small">The administrator gives it to you in person. It is not on this page or in the phone app.</div>
         @endunless
         <button type="submit" class="btn">Continue</button>
     </form>
