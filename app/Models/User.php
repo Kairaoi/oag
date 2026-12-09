@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -64,7 +65,23 @@ class User extends Authenticatable implements FilamentUser
         'mfa_recovery_codes' => 'encrypted:array',
         'mfa_confirmed_at' => 'datetime',
         'blocked_at' => 'datetime',
+        'must_change_password' => 'boolean',
     ];
+
+    /** A password only this person knows. Ends their sign-ins on other devices. */
+    public function setOwnPassword(string $password): void
+    {
+        $this->forceFill(['password' => $password, 'must_change_password' => false, 'remember_token' => Str::random(60)])->save();
+        if ($this->is(auth()->user())) {
+            session()->put('password_hash_' . auth()->getDefaultDriver(), $this->getAuthPassword());
+        }
+    }
+
+    /** The administrator, or anyone else, knows the password they have now. */
+    public function mustChangePassword(): void
+    {
+        $this->forceFill(['must_change_password' => true])->save();
+    }
 
     /** Blocked people keep their name on their cases, but cannot sign in. */
     public function setBlocked(bool $blocked): void

@@ -30,7 +30,7 @@ class BlockSignInTest extends TestCase
     private function signIn(User $user): void
     {
         auth()->forgetGuards();
-        $this->post(route('login'), ['email' => $user->email, 'password' => 'password'])->assertRedirect('/home');
+        $this->post(route('login'), ['email' => $user->email, 'password' => 'a-test-password'])->assertRedirect('/home');
         auth()->forgetGuards();
     }
 

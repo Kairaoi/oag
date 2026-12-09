@@ -35,8 +35,11 @@ class Kernel extends HttpKernel
             \Illuminate\Session\Middleware\StartSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
+            // A changed password ends the sign-ins made with the old one.
+            \Illuminate\Session\Middleware\AuthenticateSession::class,
             \App\Http\Middleware\RejectBlocked::class,
             \App\Http\Middleware\RequireMfa::class,
+            \App\Http\Middleware\RequireOwnPassword::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],
 

@@ -33,20 +33,20 @@ class MfaTest extends TestCase
     {
         $this->flushSession();
         auth()->forgetGuards();
-        $this->post(route('login'), ['email' => $user->email, 'password' => 'password'])->assertRedirect('/home');
+        $this->post(route('login'), ['email' => $user->email, 'password' => 'a-test-password'])->assertRedirect('/home');
         auth()->forgetGuards();
     }
 
     /** Signs in and sets up the app; returns the backup codes. */
     private function setUpMfa(User $user): array
     {
-        Mfa::requireSetup($user);
+        $setup = Mfa::requireSetup($user);
         $this->signIn($user);
         $this->get('/home')->assertRedirect(route('mfa.setup'));
         $this->get(route('mfa.setup'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('otpauth://totp/', false);
         $secret = Crypt::decryptString(session('mfa_pending'));
-        $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep() - 5)])->assertSessionHasErrors('code');
-        $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep())])->assertRedirect(route('mfa.codes'));
+        $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep() - 5), 'setup_code' => $setup])->assertSessionHasErrors('code');
+        $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep()), 'setup_code' => strtoupper($setup)])->assertRedirect(route('mfa.codes'));
         auth()->forgetGuards();
         $codes = Crypt::decrypt(session('mfa_new_codes'));
         $this->get(route('mfa.codes'))->assertOk()->assertSee($codes[0])->assertSee($codes[7]);
@@ -182,6 +182,49 @@ class MfaTest extends TestCase
         $this->assertSame([Mfa::WAITING, Mfa::OFF], $states());
     }
 
+    /** Knowing someone's email and password must not be enough to connect your own phone to their account. */
+    public function test_a_stranger_with_the_password_cannot_connect_their_own_phone(): void
+    {
+        $old = Mfa::requireSetup($this->lawyer);
+        $setup = Mfa::requireSetup($this->lawyer);
+        $this->assertStringNotContainsString($setup, (string) \DB::table('users')->where('id', $this->lawyer->id)->value('mfa_recovery_codes'));
+        $try = function (?string $setupCode) {
+            $this->get(route('mfa.setup'))->assertOk()->assertSee('Setup code from the administrator');
+            $secret = Crypt::decryptString(session('mfa_pending'));
+
+            return $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep()), 'setup_code' => $setupCode]);
+        };
+        $this->signIn($this->lawyer);
+        foreach ([null, '', 'abcde-fghjk', $old] as $wrong) {
+            $try($wrong)->assertSessionHasErrors('code');
+        }
+        $this->assertSame(Mfa::WAITING, Mfa::state($this->lawyer->fresh()));
+        $this->get('/home')->assertRedirect(route('mfa.setup'));
+        $this->post(route('own-password.save'), ['password' => 'stolen account', 'password_confirmation' => 'stolen account'])->assertRedirect(route('mfa.setup'));
+        $try($setup)->assertRedirect(route('mfa.codes'));
+        // Used up: it is not a backup code.
+        $this->assertFalse(Mfa::accepts($this->lawyer, $setup));
+    }
+
+    public function test_the_admin_gets_the_setup_codes_and_needs_none_for_themselves(): void
+    {
+        $this->signIn($this->admin);
+        $this->actingAs($this->admin);
+        Livewire::test(ListUsers::class)->callAction('mfaAllOn')->assertRedirect();
+        $shown = collect(session('filament.notifications'))->firstWhere('title', 'Write down the setup code')['body'];
+        $this->assertStringContainsString(e($this->lawyer->name), (string) $shown);
+        $this->assertStringNotContainsString(e($this->admin->email), (string) $shown);
+        preg_match('/>(\w{5}-\w{5})</', (string) $shown, $code);
+        $this->assertTrue(Mfa::isSetupCode($this->lawyer->fresh(), $code[1]));
+
+        $this->actingAs($this->admin->fresh());
+        $this->get(route('mfa.setup'))->assertOk()->assertDontSee('Setup code from the administrator');
+        $secret = Crypt::decryptString(session('mfa_pending'));
+        $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep())])->assertRedirect(route('mfa.codes'));
+        Livewire::test(ListUsers::class)->callTableAction('mfaNewCode', $this->lawyer->fresh());
+        $this->assertFalse(Mfa::isSetupCode($this->lawyer->fresh(), $code[1]));
+    }
+
     public function test_the_admin_dashboard_shows_what_needs_attention(): void
     {
         $new = User::factory()->create(['name' => 'No Role Yet']);
@@ -220,7 +263,7 @@ class MfaTest extends TestCase
         $this->assertTrue(\Hash::check($password, $user->password) && $user->hasExactRoles('registrar'));
         $this->assertSame(Mfa::WAITING, Mfa::state($user));
 
-        $page()->fillForm(['name' => 'Other', 'email' => 'other@example.com', 'password' => 'long enough', 'roles' => [$role], 'mfa_on' => false])->call('create')->assertHasNoFormErrors();
+        $page()->fillForm(['name' => 'Other', 'email' => 'other@example.com', 'password' => 'long enough now', 'roles' => [$role], 'mfa_on' => false])->call('create')->assertHasNoFormErrors();
         $this->assertSame(Mfa::OFF, Mfa::state(User::firstWhere('email', 'other@example.com')));
     }
 
@@ -234,7 +277,7 @@ class MfaTest extends TestCase
         $page($this->lawyer)->assertActionHidden('mfaOff')->callAction('mfaOn')->assertSee('MFA: Waiting for setup')->callAction('mfaOff');
         $this->assertSame(Mfa::OFF, Mfa::state($this->lawyer->fresh()));
         $page($this->lawyer)->fillForm(['name' => 'Changed Name'])->call('save')->assertHasNoFormErrors()->assertRedirect('/admin/users');
-        $this->assertTrue($this->lawyer->fresh()->name === 'Changed Name' && \Hash::check('password', $this->lawyer->fresh()->password));
+        $this->assertTrue($this->lawyer->fresh()->name === 'Changed Name' && \Hash::check('a-test-password', $this->lawyer->fresh()->password));
 
         // Administrators cannot lock themselves out, and stay signed in after changing their own password.
         $page($this->admin)->assertActionHidden('delete')->fillForm(['roles' => []])->call('save')->assertHasFormErrors(['roles']);

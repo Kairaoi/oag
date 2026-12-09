@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserSeeder extends Seeder
 {
@@ -21,24 +22,24 @@ class UserSeeder extends Seeder
      */
     public function run()
     {
-        $admin = User::updateOrCreate(
+        $admin = $this->account(
             ['email' => 'adminuser@example.com'],
-            ['name' => 'Admin User', 'password' => Hash::make('Password123!')]
+            ['name' => 'Admin User']
         );
         $admin->syncRoles(['super_admin', 'user']);
 
         // The Registrar is also the law clerk (one person): registers files,
         // files the signed charge in court, returns files to the Police.
-        $registrar = User::updateOrCreate(
+        $registrar = $this->account(
             ['email' => 'lawyer1@example.com'],
-            ['name' => 'Registrar', 'password' => Hash::make('Password123!')]
+            ['name' => 'Registrar']
         );
         $registrar->syncRoles(['registrar']);
 
         foreach (['Lawyer 2', 'Lawyer 3'] as $name) {
-            $lawyer = User::updateOrCreate(
+            $lawyer = $this->account(
                 ['email' => strtolower(str_replace(' ', '', $name)) . '@example.com'],
-                ['name' => $name, 'password' => Hash::make('Password123!')]
+                ['name' => $name]
             );
             $lawyer->syncRoles(['user']);
         }
@@ -52,15 +53,15 @@ class UserSeeder extends Seeder
             User::where('email', 'adminassistant@example.com')
                 ->update(['email' => 'dpp@example.com']);
         }
-        $dpp = User::updateOrCreate(
+        $dpp = $this->account(
             ['email' => 'dpp@example.com'],
-            ['name' => 'DPP', 'password' => Hash::make('Password123!')]
+            ['name' => 'DPP']
         );
         $dpp->syncRoles(['dpp']);
 
-        $agReviewer = User::updateOrCreate(
+        $agReviewer = $this->account(
             ['email' => 'agreviewer@example.com'],
-            ['name' => 'AG Reviewer', 'password' => Hash::make('Password123!')]
+            ['name' => 'AG Reviewer']
         );
         $agReviewer->syncRoles(['ag']);
 
@@ -69,6 +70,20 @@ class UserSeeder extends Seeder
         // Registrar). Move what they did to that person and remove them.
         $this->retire(['deputydpp@example.com', 'allocator@example.com', 'adminassistant@example.com'], $dpp);
         $this->retire(['lawclerk@example.com'], $registrar);
+    }
+
+    /** The practice password is written here for all to read, so it is only for practice computers. */
+    private function account(array $email, array $values): User
+    {
+        $user = User::firstOrNew($email);
+        if (app()->environment('local', 'testing')) {
+            $values['password'] = Hash::make('Password123!');
+        } elseif (! $user->exists) {
+            $values['password'] = Hash::make(Str::random(40));
+        }
+        $user->fill($values)->save();
+
+        return $user;
     }
 
     private function retire(array $emails, User $successor): void

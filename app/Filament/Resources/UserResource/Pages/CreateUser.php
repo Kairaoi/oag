@@ -17,8 +17,9 @@ class CreateUser extends CreateRecord
 
     protected function afterCreate(): void
     {
+        $this->record->mustChangePassword();
         if ($this->data['mfa_on'] ?? false) {
-            Mfa::requireSetup($this->record);
+            UserResource::showSetupCodes([$this->record->id => Mfa::requireSetup($this->record)]);
         }
     }
 

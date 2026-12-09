@@ -28,7 +28,7 @@ class MfaController extends Controller
         $secret = $this->pendingSecret($request) ?? Totp::newSecret();
         $request->session()->put('mfa_pending', Crypt::encryptString($secret));
 
-        return $this->page('auth.mfa.setup', ['secret' => $secret, 'uri' => Totp::uri($secret, $request->user()->email)]);
+        return $this->page('auth.mfa.setup', ['secret' => $secret, 'uri' => Totp::uri($secret, $request->user()->email), 'ownSetup' => $this->ownSetupCode($request)]);
     }
 
     public function confirm(Request $request)
@@ -44,13 +44,14 @@ class MfaController extends Controller
         $code = $this->codeFrom($request);
         $this->countTry($request);
         $step = Totp::matchingStep($secret, preg_replace('/\s+/', '', $code));
-        if ($step === null) {
-            $this->wrongCode();
+        // One message for both, so that neither can be guessed on its own.
+        if ($step === null || ! Mfa::isSetupCode($request->user(), $this->ownSetupCode($request) ?? (string) $request->input('setup_code'))) {
+            throw ValidationException::withMessages(['code' => 'The 6-digit code or the setup code is not right. Check both and try again.']);
         }
 
         $codes = Mfa::confirm($request->user(), $secret, $step);
         $this->finish($request);
-        $request->session()->forget('mfa_pending');
+        $request->session()->forget(['mfa_pending', 'mfa_own_setup']);
         $request->session()->put('mfa_new_codes', Crypt::encrypt($codes));
 
         return redirect()->route('mfa.codes');
@@ -106,6 +107,15 @@ class MfaController extends Controller
     {
         return Mfa::state($request->user()) !== $state || Mfa::passed($request, $request->user())
             ? redirect(RouteServiceProvider::HOME) : null;
+    }
+
+    /** An administrator who turned it on for themselves in this session has the setup code already. */
+    private function ownSetupCode(Request $request): ?string
+    {
+        $own = $request->session()->get('mfa_own_setup');
+        $code = $own ? Crypt::decryptString($own) : null;
+
+        return $code && Mfa::isSetupCode($request->user(), $code) ? $code : null;
     }
 
     private function pendingSecret(Request $request): ?string

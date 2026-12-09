@@ -99,9 +99,14 @@ class EditUser extends EditRecord
 
     protected function afterSave(): void
     {
-        // Changing your own password must not sign you out.
-        if ($this->getRecord()->is(auth()->user()) && $this->getRecord()->wasChanged('password')) {
+        if (! $this->getRecord()->wasChanged('password')) {
+            return;
+        }
+        if ($this->getRecord()->is(auth()->user())) {
+            // Changing your own password must not sign you out.
             session()->put('password_hash_' . auth()->getDefaultDriver(), $this->getRecord()->getAuthPassword());
+        } else {
+            $this->getRecord()->mustChangePassword();
         }
     }
 

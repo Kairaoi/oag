@@ -49,6 +49,11 @@ Route::get('/', function () {
 // Accounts are issued by the system administrator: no self-registration.
 Auth::routes(['register' => false]);
 
+Route::middleware('auth')->controller(App\Http\Controllers\Auth\OwnPasswordController::class)->group(function () {
+    Route::get('own-password', 'edit')->name('own-password');
+    Route::post('own-password', 'update')->name('own-password.save');
+});
+
 // The code from an authenticator app (App\Support\Mfa, middleware RequireMfa).
 Route::middleware('auth')->prefix('mfa')->name('mfa.')->controller(App\Http\Controllers\Auth\MfaController::class)->group(function () {
     Route::get('setup', 'setup')->name('setup');

@@ -63,6 +63,7 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
                 \App\Http\Middleware\RejectBlocked::class,
                 \App\Http\Middleware\RequireMfa::class,
+                \App\Http\Middleware\RequireOwnPassword::class,
             ]);
     }
 }

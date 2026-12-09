@@ -20,6 +20,7 @@
         .key { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; background: #f4f6fa; padding: .4rem .6rem; border-radius: .4rem; display: block; margin-top: .3rem; }
         label { display: block; font-weight: 600; margin-bottom: .3rem; }
         input[name=code] { width: 100%; font-size: 1.4rem; letter-spacing: .15em; text-align: center; padding: .6rem; border: 1px solid #b9c2d3; border-radius: .5rem; }
+        input.text { width: 100%; font: inherit; padding: .65rem .75rem; border: 1px solid #b9c2d3; border-radius: .5rem; }
         .error { color: #b42318; margin-top: .4rem; } .small { font-size: .88rem; color: #5d6779; }
         .btn { display: block; width: 100%; margin-top: 1rem; padding: .75rem; border: 0; border-radius: .5rem; background: #0a2463; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
         .btn.light { background: #fff; color: #0a2463; border: 1px solid #b9c2d3; }

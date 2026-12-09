@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Resources\UserResource\RelationManagers;
 use App\Models\User;
+use App\Rules\OwnPassword;
 use App\Support\CaseSteps;
 use App\Support\Mfa;
 use Filament\Actions\Action;
@@ -18,7 +19,9 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\HtmlString;
 use Spatie\Permission\Models\Role;
 
 class UserResource extends Resource
@@ -86,7 +89,8 @@ class UserResource extends Resource
                             ->label(fn (string $context) => $context === 'edit' ? 'New password' : 'Password')
                             ->required(fn (string $context): bool => $context === 'create')
                             ->autocomplete('off')
-                            ->minLength(8)
+                            ->minLength(10)
+                            ->rule(new OwnPassword)
                             ->maxLength(255)
                             ->dehydrateStateUsing(fn (?string $state) => Hash::make($state))
                             ->dehydrated(fn (?string $state) => filled($state))
@@ -95,11 +99,11 @@ class UserResource extends Resource
                                 ->link()
                                 ->action(fn (Forms\Set $set) => $set('password', implode('-', [Mfa::randomText(), Mfa::randomText(), Mfa::randomText()]))))
                             ->helperText(fn (string $context): string => $context === 'edit'
-                                ? 'Only if they forgot theirs. Leave blank to keep the current one.'
-                                : 'At least 8 characters. Write it down before you save, then give it to them.'),
+                                ? 'Only if they forgot theirs. They must choose their own when they sign in.'
+                                : 'Write it down before you save, then give it to them. They must choose their own when they sign in.'),
                         Forms\Components\Toggle::make('mfa_on')
                             ->label('Ask for a phone code (MFA)')
-                            ->helperText('They set up an authenticator app the first time they sign in.')
+                            ->helperText('After you save, you get a setup code to give them in person.')
                             ->default(true)
                             ->dehydrated(false)
                             ->visibleOn('create'),
@@ -178,10 +182,13 @@ class UserResource extends Resource
     {
         return [
             self::mfaAction($type, 'mfaOn', 'Turn on MFA', 'heroicon-o-lock-closed', [Mfa::OFF],
-                'They will set up an authenticator app on the next page they open. Unsaved work on their screen may be lost.',
+                'You will get a setup code to give them in person. They need it on the next page they open, and unsaved work on their screen may be lost.',
+                Mfa::requireSetup(...)),
+            self::mfaAction($type, 'mfaNewCode', 'New setup code', 'heroicon-o-key', [Mfa::WAITING],
+                'If they lost the setup code, or it was never given to them. The old setup code stops working.',
                 Mfa::requireSetup(...)),
             self::mfaAction($type, 'mfaReset', 'Reset MFA', 'heroicon-o-arrow-path', [Mfa::ON],
-                'For a new or lost phone. They will scan a new code, and the old codes stop working.',
+                'For a new or lost phone. Make sure it is really them asking. You will get a new setup code to give them in person, and the old phone stops working.',
                 Mfa::requireSetup(...)),
             self::mfaAction($type, 'mfaOff', 'Turn off MFA', 'heroicon-o-lock-open', [Mfa::WAITING, Mfa::ON],
                 'They will sign in with only their password.',
@@ -201,19 +208,35 @@ class UserResource extends Resource
             ->modalHeading(fn (User $record) => "$label for {$record->name}?")
             ->modalDescription($explain)
             ->action(function (User $record, $livewire) use ($do) {
-                $do($record);
-                self::setUpOwnMfa($livewire);
+                $code = $do($record);
                 Notification::make()->success()->title('MFA for ' . $record->name . ': ' . Mfa::state($record->refresh()))->send();
+                if ($code && ! self::setUpOwnMfa($livewire, $code)) {
+                    self::showSetupCodes([$record->id => $code]);
+                }
             });
     }
 
     /** An administrator who has just turned it on for themselves goes straight to the setup page. */
-    private static function setUpOwnMfa($livewire): void
+    private static function setUpOwnMfa($livewire, string $code): bool
     {
-        $me = auth()->user()->fresh();
-        if ($me->mfa_required && ! Mfa::passed(request(), $me)) {
-            $livewire->redirect(self::getUrl('index'));
+        if (! Mfa::isSetupCode(auth()->user()->fresh(), $code)) {
+            return false;
         }
+        session()->put('mfa_own_setup', Crypt::encryptString($code));
+        $livewire->redirect(self::getUrl('index'));
+
+        return true;
+    }
+
+    /** Stays on the screen until the administrator closes it; the codes cannot be shown again. */
+    public static function showSetupCodes(array $codes): void
+    {
+        $lines = User::whereKey(array_keys($codes))->orderBy('name')->get()
+            ->map(fn (User $user) => e($user->name) . ': <strong style="font-family:monospace;font-size:1.1em">' . e($codes[$user->id]) . '</strong>');
+        Notification::make()->warning()->persistent()
+            ->title('Write down the setup code')
+            ->body(new HtmlString($lines->implode('<br>') . '<br><br>Give each person their own code face to face. Do not send it by email. It is shown only once.'))
+            ->send();
     }
 
     /** One control for every user: turn MFA on or off for all. */
@@ -228,14 +251,23 @@ class UserResource extends Resource
             ->modalHeading("$label?")
             ->modalDescription($explain)
             ->action(function ($livewire) use ($do) {
-                $count = $do();
-                self::setUpOwnMfa($livewire);
-                Notification::make()->success()->title("MFA changed for $count user(s)")->send();
+                $result = $do();
+                Notification::make()->success()->title('MFA changed for ' . (is_array($result) ? count($result) : $result) . ' user(s)')->send();
+                if (is_array($result)) {
+                    // Last, so that the codes for the others are waiting when they come back from their own setup.
+                    $mine = $result[auth()->id()] ?? null;
+                    if ($others = array_diff_key($result, [auth()->id() => true])) {
+                        self::showSetupCodes($others);
+                    }
+                    if ($mine) {
+                        self::setUpOwnMfa($livewire, $mine);
+                    }
+                }
             });
 
         return ActionGroup::make([
             $action('mfaAllOn', 'Turn on MFA for all', 'heroicon-o-lock-closed', false,
-                'Everyone, including you, will need a code from their phone. People who already use MFA keep their setup. Tell staff first: anyone signed in must set it up at once, and unsaved work may be lost.',
+                'Everyone, including you, will need a code from their phone. You will get a setup code for each person, to give them in person. People who already use MFA keep their setup. Tell staff first: anyone signed in must stop and set it up, and unsaved work may be lost.',
                 Mfa::requireForAll(...)),
             $action('mfaAllOff', 'Turn off MFA for all', 'heroicon-o-lock-open', true,
                 'Everyone will sign in with only their password. If you turn it on again later, everyone must scan a new code.',

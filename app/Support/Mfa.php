@@ -5,13 +5,16 @@ namespace App\Support;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
  * Signing in with a code from an authenticator app. The administrator turns it
- * on for a user, who then sets it up once at the next page they open.
+ * on for a user and gives them a setup code in person. The user then sets it up
+ * once at the next page they open. Without the setup code, anyone who knew the
+ * password could connect their own phone first.
  */
 class Mfa
 {
@@ -40,10 +43,22 @@ class Mfa
         };
     }
 
-    /** On and "reset" are the same: the user sets it up again from the start. */
-    public static function requireSetup(User $user): void
+    /**
+     * On and "reset" are the same: the user sets it up again from the start.
+     * Returns the setup code to give to that person; it is shown only once.
+     */
+    public static function requireSetup(User $user): string
     {
-        self::save($user, true, 'MFA turned on or reset');
+        $code = self::randomText() . '-' . self::randomText();
+        // Kept where the backup codes go, which replace it once the phone is connected.
+        self::save($user, true, 'MFA turned on or reset', [self::hash($code)]);
+
+        return $code;
+    }
+
+    public static function isSetupCode(User $user, string $code): bool
+    {
+        return self::state($user) === self::WAITING && in_array(self::hash($code), $user->mfa_recovery_codes ?? [], true);
     }
 
     public static function turnOff(User $user): void
@@ -51,12 +66,11 @@ class Mfa
         self::save($user, false, 'MFA turned off');
     }
 
-    /** For everyone who does not have it yet; those already using it carry on. */
-    public static function requireForAll(): int
+    /** For everyone who does not have it yet; those already using it carry on. Returns the setup codes by user id. */
+    public static function requireForAll(): array
     {
-        $users = User::where('mfa_required', false)->get()->each(self::requireSetup(...));
-
-        return $users->count();
+        return User::where('mfa_required', false)->orderBy('name')->get()
+            ->mapWithKeys(fn (User $user) => [$user->id => self::requireSetup($user)])->all();
     }
 
     public static function turnOffForAll(): int
@@ -67,9 +81,9 @@ class Mfa
     }
 
     /** Written straight to the table, so it works even if the stored key can no longer be read. */
-    private static function save(User $user, bool $required, string $what): void
+    private static function save(User $user, bool $required, string $what, ?array $setupCode = null): void
     {
-        User::whereKey($user->id)->update(['mfa_required' => $required] + self::CLEARED);
+        User::whereKey($user->id)->update(['mfa_required' => $required, 'mfa_recovery_codes' => $setupCode ? Crypt::encryptString(json_encode($setupCode)) : null] + self::CLEARED);
         Log::info($what, ['user_id' => $user->id, 'by' => auth()->id()]);
     }
 
