@@ -18,6 +18,8 @@ class CreateUser extends CreateRecord
     protected function afterCreate(): void
     {
         $this->record->mustChangePassword();
+        $jobs = $this->record->roles()->pluck('name')->map(UserResource::roleLabel(...))->join(', ') ?: 'no job';
+        \App\Support\AccountHistory::record("Added {$this->record->name} ({$this->record->email}) as $jobs" . (($this->data['mfa_on'] ?? false) ? ', with MFA' : ''), $this->record);
         if ($this->data['mfa_on'] ?? false) {
             UserResource::showSetupCode($this->record, Mfa::requireSetup($this->record));
         }

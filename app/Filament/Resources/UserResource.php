@@ -7,6 +7,7 @@ use App\Filament\Resources\UserResource\RelationManagers;
 use App\Http\Controllers\Auth\SetupSlipController;
 use App\Models\User;
 use App\Rules\OwnPassword;
+use App\Support\AccountHistory;
 use App\Support\CaseSteps;
 use App\Support\Mfa;
 use Filament\Actions\Action;
@@ -39,6 +40,9 @@ class UserResource extends Resource
         'super_admin' => 'Administrator', 'dpp' => 'DPP', 'ag' => 'Attorney General',
         'registrar' => 'Registrar', 'user' => 'Lawyer', 'staff' => 'Staff',
     ];
+
+    /** How each MFA action reads in the history. */
+    private const MFA_DONE = ['mfaOn' => 'Turned on MFA for', 'mfaNewCode' => 'Made a new setup code for', 'mfaReset' => 'Reset MFA for', 'mfaOff' => 'Turned off MFA for'];
 
     public const ROLE_WORK = [
         'user' => 'Reviews the cases given to them and takes them to court.',
@@ -187,6 +191,7 @@ class UserResource extends Resource
 
                             return;
                         }
+                        AccountHistory::record('Turned on MFA for ' . AccountHistory::names(User::findMany(array_keys($codes))), User::findMany(array_keys($codes)));
                         Notification::make()->success()->title('MFA turned on for ' . count($codes) . ' user(s)')->send();
                         self::printSlips($livewire, $codes);
                     }),
@@ -227,8 +232,9 @@ class UserResource extends Resource
             ->requiresConfirmation()
             ->modalHeading(fn (User $record) => "$label for {$record->name}?")
             ->modalDescription($explain)
-            ->action(function (User $record, $livewire) use ($do) {
+            ->action(function (User $record, $livewire) use ($do, $name) {
                 $code = $do($record);
+                AccountHistory::record(self::MFA_DONE[$name] . ' ' . $record->name, $record);
                 Notification::make()->success()->title('MFA for ' . $record->name . ': ' . Mfa::state($record->refresh()))->send();
                 if ($code && self::setUpOwnMfa($code)) {
                     $livewire->redirect(self::getUrl('index'));
@@ -287,8 +293,9 @@ class UserResource extends Resource
             ->requiresConfirmation()
             ->modalHeading("$label?")
             ->modalDescription($explain)
-            ->action(function ($livewire) use ($do) {
+            ->action(function ($livewire) use ($do, $label) {
                 $result = $do();
+                AccountHistory::record(str_replace(['Turn on', 'Turn off'], ['Turned on', 'Turned off'], $label) . ' (' . (is_array($result) ? count($result) : $result) . ' people)', User::role('super_admin')->get());
                 Notification::make()->success()->title('MFA changed for ' . (is_array($result) ? count($result) : $result) . ' user(s)')->send();
                 if (is_array($result)) {
                     self::printSlips($livewire, $result);

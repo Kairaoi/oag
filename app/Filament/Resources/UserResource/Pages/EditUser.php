@@ -5,6 +5,7 @@ namespace App\Filament\Resources\UserResource\Pages;
 use App\Filament\Resources\UserResource;
 use App\Models\OAG\Crime\CriminalCase;
 use App\Models\User;
+use App\Support\AccountHistory;
 use App\Support\Mfa;
 use Filament\Actions;
 use Filament\Notifications\Notification;
@@ -51,7 +52,15 @@ class EditUser extends EditRecord
                 ->hidden(fn (User $record) => $record->is(auth()->user()))
                 ->modalHeading(fn (User $record) => "Delete {$record->name}?")
                 ->modalDescription('Only for an account added by mistake. Someone who has worked on a case cannot be deleted, because the case records need their name.')
-                ->using(fn (User $record) => self::deleteUnused($record))
+                ->using(function (User $record) {
+                    $wasAdmin = $record->hasRole('super_admin');
+                    $deleted = self::deleteUnused($record);
+                    if ($deleted) {
+                        AccountHistory::record("Deleted {$record->name} ({$record->email})", [], $wasAdmin);
+                    }
+
+                    return $deleted;
+                })
                 ->failureNotificationTitle('Not deleted: this person has work in the system. Use Block sign-in instead.'),
         ];
     }
@@ -66,6 +75,7 @@ class EditUser extends EditRecord
     private static function setBlocked(User $user, bool $blocked): void
     {
         $user->setBlocked($blocked);
+        AccountHistory::record(($blocked ? 'Blocked sign-in for ' : 'Unblocked sign-in for ') . $user->name, $user);
         Notification::make()->success()->title($user->name . ($blocked ? ' is blocked' : ' can sign in again'))->send();
     }
 
@@ -97,8 +107,18 @@ class EditUser extends EditRecord
         }
     }
 
+    /** The account as it was, to tell the history what changed. */
+    private array $before = [];
+
+    protected function beforeSave(): void
+    {
+        $user = $this->getRecord();
+        $this->before = ['name' => $user->getOriginal('name'), 'email' => $user->getOriginal('email'), 'roles' => $user->roles()->pluck('name')->all()];
+    }
+
     protected function afterSave(): void
     {
+        $this->recordChanges();
         if (! $this->getRecord()->wasChanged('password')) {
             return;
         }
@@ -107,6 +127,23 @@ class EditUser extends EditRecord
             session()->put('password_hash_' . auth()->getDefaultDriver(), $this->getRecord()->getAuthPassword());
         } else {
             $this->getRecord()->mustChangePassword();
+        }
+    }
+
+    private function recordChanges(): void
+    {
+        $user = $this->getRecord();
+        $roles = $user->roles()->pluck('name')->all();
+        $label = fn (array $names) => collect($names)->map(UserResource::roleLabel(...))->join(', ');
+        $changes = array_filter([
+            $user->name !== $this->before['name'] ? "name was {$this->before['name']}" : null,
+            $user->email !== $this->before['email'] ? "email changed from {$this->before['email']} to {$user->email}" : null,
+            ($given = array_diff($roles, $this->before['roles'])) ? 'given ' . $label($given) : null,
+            ($taken = array_diff($this->before['roles'], $roles)) ? $label($taken) . ' taken away' : null,
+            $user->wasChanged('password') ? 'new password set' : null,
+        ]);
+        if ($changes) {
+            AccountHistory::record("Changed {$user->name}: " . implode('; ', $changes), $user, in_array('super_admin', [...$roles, ...$this->before['roles']], true));
         }
     }
 

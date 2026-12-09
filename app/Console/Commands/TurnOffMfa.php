@@ -22,6 +22,8 @@ class TurnOffMfa extends Command
             return self::FAILURE;
         }
         Mfa::turnOff($user);
+        // Done outside the screens, so always an alert.
+        \App\Support\AccountHistory::record("Turned off MFA for {$user->name} with the mfa:off command", $user, true);
         $this->info("MFA is off for {$user->name}.");
 
         return self::SUCCESS;

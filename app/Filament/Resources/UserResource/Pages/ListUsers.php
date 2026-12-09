@@ -41,6 +41,14 @@ class ListUsers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('history')
+                ->label('History')
+                ->icon('heroicon-m-clock')->color('gray')
+                ->modalHeading('Changes to user accounts')
+                ->modalDescription('Every administrator gets a copy of each change. Changes to an administrator also go to the Attorney General.')
+                ->modalContent(fn () => view('filament.permission-history', ['changes' => \App\Support\AccountHistory::all()]))
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Close'),
             UserResource::mfaForAll(),
             Actions\CreateAction::make(),
         ];
