@@ -131,6 +131,28 @@ class OwnPasswordTest extends TestCase
         $this->get('/home')->assertRedirect(route('own-password'));
     }
 
+    public function test_a_password_found_in_a_data_leak_is_refused(): void
+    {
+        config(['auth.check_leaked_passwords' => true]);
+        $leaked = strtoupper(sha1('Sunny lagoon 2024'));
+        \Illuminate\Support\Facades\Http::fake(['api.pwnedpasswords.com/range/*' => \Illuminate\Support\Facades\Http::response(substr($leaked, 5) . ":42\r\nAAAAABBBBBCCCCCDDDDDEEEEEFFFFF00000:1")]);
+        $reset = fn (string $password) => $this->post(route('password.update'), ['token' => Password::createToken($this->lawyer), 'email' => $this->lawyer->email, 'password' => $password, 'password_confirmation' => $password]);
+
+        $reset('Sunny lagoon 2024')->assertSessionHasErrors(['password' => 'This password has appeared in a data leak, so others may know it. Please choose a different one.']);
+        // Only the first 5 characters of the hash are sent, never the password.
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request->url() === 'https://api.pwnedpasswords.com/range/' . substr($leaked, 0, 5));
+
+        $reset('three canoes sailing')->assertRedirect('/home');
+    }
+
+    public function test_a_password_is_accepted_when_the_leak_list_cannot_be_reached(): void
+    {
+        config(['auth.check_leaked_passwords' => true]);
+        \Illuminate\Support\Facades\Http::fake(['api.pwnedpasswords.com/*' => \Illuminate\Support\Facades\Http::response('', 503)]);
+
+        $this->post(route('password.update'), ['token' => Password::createToken($this->lawyer), 'email' => $this->lawyer->email, 'password' => 'three canoes sailing', 'password_confirmation' => 'three canoes sailing'])->assertRedirect('/home');
+    }
+
     public function test_the_password_reset_email_refuses_known_passwords(): void
     {
         $this->lawyer->mustChangePassword();

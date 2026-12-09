@@ -6,9 +6,11 @@ use App\Models\User;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\NotPwnedVerifier;
 use Illuminate\Support\Str;
 
-/** Refuses the practice password, other well-known ones, the person's own name and the password they have now. */
+/** Refuses the practice password, other well-known ones, ones found in data leaks, the person's own name and the password they have now. */
 class OwnPassword implements ValidationRule
 {
     /** Compared as letters and digits only, so "Password123!" is "password123". */
@@ -35,7 +37,19 @@ class OwnPassword implements ValidationRule
             $fail('This password is too easy to guess. Choose another one.');
         } elseif ($this->user && Hash::check($value, $this->user->password)) {
             $fail('This is the password you have now. Choose a new one.');
+        } elseif (self::hasLeaked($value)) {
+            $fail('This password has appeared in a data leak, so others may know it. Please choose a different one.');
         }
+    }
+
+    /** Asks haveibeenpwned.com, sending only the first 5 characters of the hash. If it cannot be reached, the password is accepted. */
+    public static function hasLeaked(string $password): bool
+    {
+        if (! config('auth.check_leaked_passwords') || config('auth.practice_passwords')) {
+            return false;
+        }
+
+        return ! (new NotPwnedVerifier(Http::getFacadeRoot(), 5))->verify(['value' => $password, 'threshold' => 0]);
     }
 
     private static function plain(string $text): string

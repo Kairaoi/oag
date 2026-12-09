@@ -131,4 +131,11 @@ return [
     */
     'password_expires_minutes' => (int) env('PASSWORD_EXPIRES_MINUTES', 0),
 
+    /*
+    | Refuse new passwords found in public data leaks (haveibeenpwned.com). Only
+    | the first 5 characters of the password's SHA-1 hash leave the server. If the
+    | service cannot be reached the password is accepted, so nobody gets stuck.
+    */
+    'check_leaked_passwords' => (bool) env('CHECK_LEAKED_PASSWORDS', true),
+
 ];
