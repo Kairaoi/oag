@@ -206,23 +206,40 @@ class MfaTest extends TestCase
         $this->assertFalse(Mfa::accepts($this->lawyer, $setup));
     }
 
-    public function test_the_admin_gets_the_setup_codes_and_needs_none_for_themselves(): void
+    public function test_the_admin_prints_slips_and_needs_no_code_for_themselves(): void
     {
+        $blocked = User::factory()->create(['name' => 'Gone Away']);
+        $blocked->setBlocked(true);
         $this->signIn($this->admin);
         $this->actingAs($this->admin);
-        Livewire::test(ListUsers::class)->callAction('mfaAllOn')->assertRedirect();
-        $shown = collect(session('filament.notifications'))->firstWhere('title', 'Write down the setup code')['body'];
-        $this->assertStringContainsString(e($this->lawyer->name), (string) $shown);
-        $this->assertStringNotContainsString(e($this->admin->email), (string) $shown);
-        preg_match('/>(\w{5}-\w{5})</', (string) $shown, $code);
-        $this->assertTrue(Mfa::isSetupCode($this->lawyer->fresh(), $code[1]));
+        Livewire::test(ListUsers::class)->callAction('mfaAllOn')->assertRedirect(route('setup-slips'));
 
+        // Their own phone first, then the slips for everyone else.
         $this->actingAs($this->admin->fresh());
+        $this->get(route('setup-slips'))->assertRedirect(route('mfa.setup'));
         $this->get(route('mfa.setup'))->assertOk()->assertDontSee('Setup code from the administrator');
         $secret = Crypt::decryptString(session('mfa_pending'));
         $this->post(route('mfa.confirm'), ['code' => Totp::codeAt($secret, Totp::currentStep())])->assertRedirect(route('mfa.codes'));
+        $this->post(route('mfa.codes.saved'))->assertRedirect(route('setup-slips'));
+        $this->actingAs($this->admin->fresh());
+        $slips = $this->get(route('setup-slips'))->assertOk()->assertSee($this->lawyer->name)->assertDontSee($this->admin->email)->assertDontSee('Gone Away');
+        preg_match('/class="code">(\w{5}-\w{5})</', $slips->getContent(), $code);
+        $this->assertTrue(Mfa::isSetupCode($this->lawyer->fresh(), $code[1]));
+
+        // A new code for one person makes their slip useless, so it goes.
         Livewire::test(ListUsers::class)->callTableAction('mfaNewCode', $this->lawyer->fresh());
-        $this->assertFalse(Mfa::isSetupCode($this->lawyer->fresh(), $code[1]));
+        $this->get(route('setup-slips'))->assertOk()->assertDontSee($code[1])->assertSee('Nothing to print');
+
+        // For a ticked group: not those already using it.
+        Livewire::test(ListUsers::class)->callTableBulkAction('slips', [$this->admin->fresh(), $this->lawyer->fresh()])->assertRedirect(route('setup-slips'));
+        $this->assertSame(Mfa::ON, Mfa::state($this->admin->fresh()));
+        $this->get(route('setup-slips'))->assertSee($this->lawyer->email);
+        $this->post(route('setup-slips.done'))->assertRedirect('/admin/users');
+        $this->get(route('setup-slips'))->assertDontSee($this->lawyer->email);
+
+        Mfa::turnOff($this->lawyer);
+        $this->flushSession();
+        $this->actingAs($this->lawyer->fresh())->get(route('setup-slips'))->assertForbidden();
     }
 
     public function test_the_admin_dashboard_shows_what_needs_attention(): void

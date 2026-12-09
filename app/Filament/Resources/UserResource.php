@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Resources\UserResource\RelationManagers;
+use App\Http\Controllers\Auth\SetupSlipController;
 use App\Models\User;
 use App\Rules\OwnPassword;
 use App\Support\CaseSteps;
@@ -171,6 +172,24 @@ class UserResource extends Resource
                 Tables\Actions\ActionGroup::make(self::mfaActions(Tables\Actions\Action::class))
                     ->label('MFA')->icon('heroicon-m-chevron-down')->iconPosition('after')->color('gray')->button()->size('sm')->outlined(),
             ])
+            ->bulkActions([
+                Tables\Actions\BulkAction::make('slips')
+                    ->label('Turn on MFA and print slips')
+                    ->icon('heroicon-m-printer')
+                    ->authorize(fn () => auth()->user()->hasRole('super_admin'))
+                    ->requiresConfirmation()
+                    ->modalDescription('Each person you ticked gets a new setup code on a paper slip, for you to hand out. People who already use MFA, or are blocked, are left out. Anyone signed in must stop and set it up, and unsaved work may be lost.')
+                    ->action(function (Collection $records, $livewire) {
+                        $codes = $records->filter(fn (User $user) => ! $user->blocked_at && Mfa::state($user) !== Mfa::ON)
+                            ->mapWithKeys(fn (User $user) => [$user->id => Mfa::requireSetup($user)])->all();
+                        if ($codes === []) {
+                            Notification::make()->warning()->title('Everyone you ticked already uses MFA or is blocked')->send();
+
+                            return;
+                        }
+                        self::printSlips($livewire, $codes);
+                    }),
+            ])
             ->defaultSort('name')
             ->searchPlaceholder('Search name or email')
             ->paginated(fn () => User::count() > 10)
@@ -210,32 +229,41 @@ class UserResource extends Resource
             ->action(function (User $record, $livewire) use ($do) {
                 $code = $do($record);
                 Notification::make()->success()->title('MFA for ' . $record->name . ': ' . Mfa::state($record->refresh()))->send();
-                if ($code && ! self::setUpOwnMfa($livewire, $code)) {
-                    self::showSetupCodes([$record->id => $code]);
+                if ($code && self::setUpOwnMfa($code)) {
+                    $livewire->redirect(self::getUrl('index'));
+                } elseif ($code) {
+                    self::showSetupCode($record, $code);
                 }
             });
     }
 
     /** An administrator who has just turned it on for themselves goes straight to the setup page. */
-    private static function setUpOwnMfa($livewire, string $code): bool
+    private static function setUpOwnMfa(string $code): bool
     {
         if (! Mfa::isSetupCode(auth()->user()->fresh(), $code)) {
             return false;
         }
         session()->put('mfa_own_setup', Crypt::encryptString($code));
-        $livewire->redirect(self::getUrl('index'));
 
         return true;
     }
 
-    /** Stays on the screen until the administrator closes it; the codes cannot be shown again. */
-    public static function showSetupCodes(array $codes): void
+    /** Opens the slips to print. An administrator who is one of these people sets up their own phone first, then comes to the slips. */
+    private static function printSlips($livewire, array $codes): void
     {
-        $lines = User::whereKey(array_keys($codes))->orderBy('name')->get()
-            ->map(fn (User $user) => e($user->name) . ': <strong style="font-family:monospace;font-size:1.1em">' . e($codes[$user->id]) . '</strong>');
+        if ($mine = $codes[auth()->id()] ?? null) {
+            self::setUpOwnMfa($mine);
+        }
+        SetupSlipController::keep(array_diff_key($codes, [auth()->id() => true]));
+        $livewire->redirect(route('setup-slips'));
+    }
+
+    /** Stays on the screen until the administrator closes it; the code cannot be shown again. */
+    public static function showSetupCode(User $user, string $code): void
+    {
         Notification::make()->warning()->persistent()
             ->title('Write down the setup code')
-            ->body(new HtmlString($lines->implode('<br>') . '<br><br>Give each person their own code face to face. Do not send it by email. It is shown only once.'))
+            ->body(new HtmlString(e($user->name) . ': <strong style="font-family:monospace;font-size:1.1em">' . e($code) . '</strong><br><br>Give it to them face to face. Do not send it by email. It is shown only once.'))
             ->send();
     }
 
@@ -254,20 +282,13 @@ class UserResource extends Resource
                 $result = $do();
                 Notification::make()->success()->title('MFA changed for ' . (is_array($result) ? count($result) : $result) . ' user(s)')->send();
                 if (is_array($result)) {
-                    // Last, so that the codes for the others are waiting when they come back from their own setup.
-                    $mine = $result[auth()->id()] ?? null;
-                    if ($others = array_diff_key($result, [auth()->id() => true])) {
-                        self::showSetupCodes($others);
-                    }
-                    if ($mine) {
-                        self::setUpOwnMfa($livewire, $mine);
-                    }
+                    self::printSlips($livewire, $result);
                 }
             });
 
         return ActionGroup::make([
             $action('mfaAllOn', 'Turn on MFA for all', 'heroicon-o-lock-closed', false,
-                'Everyone, including you, will need a code from their phone. You will get a setup code for each person, to give them in person. People who already use MFA keep their setup. Tell staff first: anyone signed in must stop and set it up, and unsaved work may be lost.',
+                'Everyone, including you, will need a code from their phone. You will get a paper slip to print for each person, with their setup code. People who already use MFA keep their setup. Tell staff first: anyone signed in must stop and set it up, and unsaved work may be lost.',
                 Mfa::requireForAll(...)),
             $action('mfaAllOff', 'Turn off MFA for all', 'heroicon-o-lock-open', true,
                 'Everyone will sign in with only their password. If you turn it on again later, everyone must scan a new code.',

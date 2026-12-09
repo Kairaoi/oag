@@ -54,6 +54,12 @@ Route::middleware('auth')->controller(App\Http\Controllers\Auth\OwnPasswordContr
     Route::post('own-password', 'update')->name('own-password.save');
 });
 
+// Not named mfa.*, so that an administrator with MFA enters their own code first.
+Route::middleware('auth')->controller(App\Http\Controllers\Auth\SetupSlipController::class)->group(function () {
+    Route::get('setup-slips', 'show')->name('setup-slips');
+    Route::post('setup-slips', 'done')->name('setup-slips.done');
+});
+
 // The code from an authenticator app (App\Support\Mfa, middleware RequireMfa).
 Route::middleware('auth')->prefix('mfa')->name('mfa.')->controller(App\Http\Controllers\Auth\MfaController::class)->group(function () {
     Route::get('setup', 'setup')->name('setup');

@@ -19,7 +19,7 @@ class CreateUser extends CreateRecord
     {
         $this->record->mustChangePassword();
         if ($this->data['mfa_on'] ?? false) {
-            UserResource::showSetupCodes([$this->record->id => Mfa::requireSetup($this->record)]);
+            UserResource::showSetupCode($this->record, Mfa::requireSetup($this->record));
         }
     }
 
