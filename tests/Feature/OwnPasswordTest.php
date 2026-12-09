@@ -51,10 +51,51 @@ class OwnPasswordTest extends TestCase
         $this->choose('three canoes sailing')->assertRedirect(url('/home'));
         auth()->forgetGuards();
         $this->get('/home')->assertOk();
-        $this->get(route('own-password'))->assertRedirect('/home');
+        $this->get(route('own-password'))->assertOk()->assertSee('The password you have now');
 
         $this->signIn('three canoes sailing');
         $this->get('/home')->assertOk();
+    }
+
+    public function test_a_password_runs_out_and_is_asked_for_at_the_next_sign_in(): void
+    {
+        config(['auth.password_expires_minutes' => 30, 'auth.practice_passwords' => true]);
+        // An account from before: the time starts at the first sign-in.
+        \DB::table('users')->where('id', $this->lawyer->id)->update(['password_changed_at' => null]);
+        $this->signIn('Password123!');
+        $this->get('/home')->assertOk()->assertDontSee('Your password runs out');
+        $this->travel(16)->minutes();
+        auth()->forgetGuards();
+        $this->get('/home')->assertOk()->assertSee('Your password runs out');
+
+        // Nobody is stopped in the middle of their work.
+        $this->travel(15)->minutes();
+        auth()->forgetGuards();
+        $this->get('/home')->assertOk()->assertSee('Your password has run out');
+        $this->signIn('Password123!');
+        $this->get('/home')->assertRedirect(route('own-password'));
+        $this->get(route('own-password'))->assertOk()->assertSee('your password has run out');
+        $this->choose('Password123!')->assertSessionHasErrors('password');
+        $this->choose('three canoes sailing')->assertRedirect(url('/home'));
+        auth()->forgetGuards();
+        $this->get('/home')->assertOk()->assertDontSee('run out');
+
+        // Off: it lasts for ever.
+        config(['auth.password_expires_minutes' => 0]);
+        $this->travel(3)->years();
+        $this->signIn('three canoes sailing');
+        $this->get('/home')->assertOk()->assertDontSee('run out')->assertSee('Change password');
+    }
+
+    public function test_anyone_can_change_their_password_with_the_one_they_have(): void
+    {
+        $this->lawyer->setOwnPassword('three canoes sailing');
+        $this->signIn('three canoes sailing');
+        $new = ['password' => 'four coconuts falling', 'password_confirmation' => 'four coconuts falling'];
+        $this->post(route('own-password.save'), $new)->assertSessionHasErrors('current_password');
+        $this->post(route('own-password.save'), $new + ['current_password' => 'wrong'])->assertSessionHasErrors('current_password');
+        $this->post(route('own-password.save'), $new + ['current_password' => 'three canoes sailing'])->assertRedirect(url('/home'));
+        $this->assertTrue(Hash::check('four coconuts falling', $this->lawyer->fresh()->password));
     }
 
     public function test_a_practice_computer_may_keep_the_practice_password(): void

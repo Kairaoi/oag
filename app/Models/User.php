@@ -8,6 +8,7 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
@@ -66,13 +67,46 @@ class User extends Authenticatable implements FilamentUser
         'mfa_confirmed_at' => 'datetime',
         'blocked_at' => 'datetime',
         'must_change_password' => 'boolean',
+        'password_changed_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $user) {
+            if ($user->isDirty('password')) {
+                $user->password_changed_at = now();
+            }
+        });
+    }
+
+    /** When this password runs out, or null if passwords last for ever. */
+    public function passwordExpiresAt(): ?Carbon
+    {
+        $minutes = config('auth.password_expires_minutes');
+
+        return $minutes > 0 ? $this->password_changed_at?->copy()->addMinutes($minutes) : null;
+    }
+
+    /** The last 14 days; for a short test period, the second half of it. */
+    public function passwordExpiresSoon(): bool
+    {
+        $warnMinutes = min(14 * 24 * 60, intdiv(config('auth.password_expires_minutes'), 2));
+
+        return (bool) $this->passwordExpiresAt()?->subMinutes($warnMinutes)->isPast();
+    }
+
+    /** They can do nothing else until they choose a new password. */
+    public function needsNewPassword(): bool
+    {
+        return session()->has('password_expired') || ($this->must_change_password && ! config('auth.practice_passwords'));
+    }
 
     /** A password only this person knows. Ends their sign-ins on other devices. */
     public function setOwnPassword(string $password): void
     {
         $this->forceFill(['password' => $password, 'must_change_password' => false, 'remember_token' => Str::random(60)])->save();
         if ($this->is(auth()->user())) {
+            session()->forget('password_expired');
             session()->put('password_hash_' . auth()->getDefaultDriver(), $this->getAuthPassword());
         }
     }

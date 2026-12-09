@@ -85,6 +85,15 @@
         <div class="text-muted small"><i class="far fa-calendar-alt me-1"></i>{{ now('Pacific/Tarawa')->format('l, j F Y') }}</div>
     </div>
 
+    @if (auth()->user()->passwordExpiresSoon())
+        @php($runsOut = auth()->user()->passwordExpiresAt())
+        <div class="alert alert-warning">
+            <i class="fas fa-key me-1"></i>
+            {{ $runsOut->isPast() ? 'Your password has run out. You will have to choose a new one next time you sign in.' : 'Your password runs out on ' . $runsOut->timezone('Pacific/Tarawa')->format('j F Y \a\t g:i a') . '.' }}
+            <a href="{{ route('own-password') }}" class="alert-link">Change it now</a>
+        </div>
+    @endif
+
     {{-- DPP and administrator only --}}
     @if ($pendingUpdates)
         <div class="alert alert-warning">

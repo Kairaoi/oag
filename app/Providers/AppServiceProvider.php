@@ -38,6 +38,17 @@ class AppServiceProvider extends ServiceProvider
                 $event->user->mustChangePassword();
             }
             $known = false;
+
+            if ($event->user instanceof User && config('auth.password_expires_minutes') > 0) {
+                // An account from before this was turned on starts counting now.
+                if (! $event->user->password_changed_at) {
+                    $event->user->forceFill(['password_changed_at' => now()])->save();
+                }
+                session()->forget('password_expired');
+                if ($event->user->passwordExpiresAt()->isPast()) {
+                    session()->put('password_expired', true);
+                }
+            }
         });
     }
 }

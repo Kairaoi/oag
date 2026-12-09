@@ -150,6 +150,7 @@
                                         <div class="dropdown-divider"></div>
                                     @endrole
 
+                                    <a class="dropdown-item" href="{{ route('own-password') }}"><i class="fas fa-key fa-fw me-2 text-muted"></i>Change password</a>
                                     <a class="dropdown-item" href="{{ route('logout') }}"
                                        onclick="event.preventDefault();
                                                      document.getElementById('logout-form').submit();">

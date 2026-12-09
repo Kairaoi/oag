@@ -125,4 +125,10 @@ return [
     */
     'mfa_setup_code' => (bool) env('MFA_SETUP_CODE', true),
 
+    /*
+    | How long a password lasts, in minutes: 525600 is a year, 0 is for ever.
+    | It is checked when someone signs in, so nobody loses work half-way.
+    */
+    'password_expires_minutes' => (int) env('PASSWORD_EXPIRES_MINUTES', 0),
+
 ];

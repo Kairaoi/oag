@@ -12,16 +12,18 @@ class OwnPasswordController extends Controller
 {
     public function edit(Request $request)
     {
-        return $request->user()->must_change_password ? view('auth.own-password') : redirect(RouteServiceProvider::HOME);
+        return view('auth.own-password', ['forced' => $request->user()->needsNewPassword(), 'expired' => session()->has('password_expired')]);
     }
 
     public function update(Request $request)
     {
         $user = $request->user();
-        if (! $user->must_change_password) {
-            return redirect(RouteServiceProvider::HOME);
-        }
-        $request->validate(['password' => ['required', 'string', 'min:10', 'max:72', 'confirmed', new OwnPassword($user)]], [
+        $request->validate([
+            // Not asked again straight after signing in.
+            'current_password' => $user->needsNewPassword() ? 'nullable' : 'required|current_password',
+            'password' => ['required', 'string', 'min:10', 'max:72', 'confirmed', new OwnPassword($user)],
+        ], [
+            'current_password.*' => 'This is not the password you have now.',
             'password.min' => 'Use at least 10 characters.',
             'password.confirmed' => 'The two passwords are not the same.',
         ]);

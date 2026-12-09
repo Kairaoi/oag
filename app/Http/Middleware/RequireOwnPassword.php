@@ -6,12 +6,12 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Someone whose password another person knows chooses their own before anything else. After RequireMfa, so that a stranger cannot do it for them. */
+/** Someone whose password has run out, or is known to another person, a new one before anything else. After RequireMfa, so that a stranger cannot do it for them. */
 class RequireOwnPassword
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (config('auth.practice_passwords') || ! $request->user()?->must_change_password || $request->routeIs('own-password', 'own-password.save', 'mfa.*', 'logout', 'filament.admin.auth.logout')) {
+        if (! $request->user()?->needsNewPassword() || $request->routeIs('own-password', 'own-password.save', 'mfa.*', 'logout', 'filament.admin.auth.logout')) {
             return $next($request);
         }
 
