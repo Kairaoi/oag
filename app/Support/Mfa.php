@@ -40,6 +40,21 @@ class Mfa
         self::save($user, false, 'MFA turned off');
     }
 
+    /** For everyone who does not have it yet; those already using it carry on. */
+    public static function requireForAll(): int
+    {
+        $users = User::where('mfa_required', false)->get()->each(self::requireSetup(...));
+
+        return $users->count();
+    }
+
+    public static function turnOffForAll(): int
+    {
+        $users = User::where('mfa_required', true)->get()->each(self::turnOff(...));
+
+        return $users->count();
+    }
+
     /** Written straight to the table, so it works even if the stored key can no longer be read. */
     private static function save(User $user, bool $required, string $what): void
     {

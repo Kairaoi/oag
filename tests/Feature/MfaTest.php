@@ -161,6 +161,27 @@ class MfaTest extends TestCase
         $this->get('/home')->assertOk();
     }
 
+    public function test_the_admin_turns_it_on_and_off_for_everyone(): void
+    {
+        $this->setUpMfa($this->lawyer);
+        $confirmed = $this->lawyer->fresh()->mfa_secret;
+        $this->actingAs($this->admin);
+        $states = fn () => User::orderBy('id')->get()->map(Mfa::state(...))->all();
+        $list = fn () => Livewire::test(ListUsers::class);
+
+        // Those already using it keep their setup; the administrator is sent to set it up.
+        $list()->callAction('mfaAllOn')->assertRedirect();
+        $this->assertSame([Mfa::WAITING, Mfa::ON], $states());
+        $this->assertSame($confirmed, $this->lawyer->fresh()->mfa_secret);
+        $list()->assertActionHidden('mfaAllOn')->callAction('mfaAllOff')->assertNoRedirect();
+        $this->assertSame([Mfa::OFF, Mfa::OFF], $states());
+        $list()->assertActionHidden('mfaAllOff')->assertActionVisible('mfaAllOn');
+
+        // For themselves only, the same.
+        $list()->callTableAction('mfaOn', $this->admin->fresh())->assertRedirect();
+        $this->assertSame([Mfa::WAITING, Mfa::OFF], $states());
+    }
+
     public function test_it_protects_the_admin_panel_and_the_server_command_lets_the_admin_back_in(): void
     {
         $this->signIn($this->admin);

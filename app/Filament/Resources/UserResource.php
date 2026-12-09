@@ -6,6 +6,8 @@ use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Resources\UserResource\RelationManagers;
 use App\Models\User;
 use App\Support\Mfa;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -113,10 +115,47 @@ class UserResource extends Resource
             ->requiresConfirmation()
             ->modalHeading(fn (User $record) => "$label for {$record->name}?")
             ->modalDescription($explain)
-            ->action(function (User $record) use ($do) {
+            ->action(function (User $record, $livewire) use ($do) {
                 $do($record);
+                self::setUpOwnMfa($livewire);
                 Notification::make()->success()->title('MFA for ' . $record->name . ': ' . Mfa::state($record->fresh()))->send();
             });
+    }
+
+    /** An administrator who has just turned it on for themselves goes straight to the setup page. */
+    private static function setUpOwnMfa($livewire): void
+    {
+        $me = auth()->user()->fresh();
+        if ($me->mfa_required && ! Mfa::passed(request(), $me)) {
+            $livewire->redirect(self::getUrl('index'));
+        }
+    }
+
+    /** One control for every user: turn MFA on or off for all. */
+    public static function mfaForAll(): ActionGroup
+    {
+        $action = fn (string $name, string $label, string $icon, bool $now, string $explain, \Closure $do) => Action::make($name)
+            ->label($label)
+            ->icon($icon)
+            ->visible(fn () => User::where('mfa_required', $now)->exists())
+            ->authorize(fn () => auth()->user()->hasRole('super_admin'))
+            ->requiresConfirmation()
+            ->modalHeading("$label?")
+            ->modalDescription($explain)
+            ->action(function ($livewire) use ($do) {
+                $count = $do();
+                self::setUpOwnMfa($livewire);
+                Notification::make()->success()->title("MFA changed for $count user(s)")->send();
+            });
+
+        return ActionGroup::make([
+            $action('mfaAllOn', 'Turn on MFA for all', 'heroicon-o-lock-closed', false,
+                'Everyone, including you, will need a code from their phone. People who already use MFA keep their setup. Tell staff first: anyone signed in must set it up at once, and unsaved work may be lost.',
+                Mfa::requireForAll(...)),
+            $action('mfaAllOff', 'Turn off MFA for all', 'heroicon-o-lock-open', true,
+                'Everyone will sign in with only their password. If you turn it on again later, everyone must scan a new code.',
+                Mfa::turnOffForAll(...))->color('danger'),
+        ])->label('MFA for all')->icon('heroicon-o-shield-check')->color('gray')->button();
     }
 
     public static function getRelations(): array
