@@ -130,7 +130,7 @@ class Mfa
     }
 
     /** Five characters, without the ones that look alike on paper (0 and o, 1, i and l). */
-    private static function randomText(): string
+    public static function randomText(): string
     {
         $characters = 'abcdefghjkmnpqrstuvwxyz23456789';
 

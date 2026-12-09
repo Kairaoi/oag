@@ -196,11 +196,32 @@ class MfaTest extends TestCase
             ->set('activeTab', 'off')->assertCanSeeTableRecords([$this->admin, $new])->assertCanNotSeeTableRecords([$this->lawyer]);
         $this->lawyer->assignRole(\Spatie\Permission\Models\Role::findOrCreate('cm.user'));
         $this->get('/admin/users?activeTab=waiting')->assertOk()->assertSee($this->lawyer->email)->assertSee('Lawyer')->assertDontSee('cm.user')->assertDontSee($new->email);
-        $this->get("/admin/users/{$this->lawyer->id}/edit")->assertOk()->assertSee('cm.user (old, not used)');
+        $this->get("/admin/users/{$this->lawyer->id}/edit")->assertOk()->assertSee('Reviews the cases given to them')->assertDontSee('cm.user');
 
         // Saving the edit page keeps the roles.
         Livewire::test(\App\Filament\Resources\UserResource\Pages\EditUser::class, ['record' => $this->lawyer->id])->call('save')->assertHasNoFormErrors();
         $this->assertTrue($this->lawyer->fresh()->hasAllRoles(['user', 'cm.user']));
+    }
+
+    public function test_the_admin_adds_a_user(): void
+    {
+        $this->actingAs($this->admin);
+        $role = (string) \Spatie\Permission\Models\Role::findByName('registrar')->id;
+        $page = fn () => Livewire::test(\App\Filament\Resources\UserResource\Pages\CreateUser::class);
+
+        $page()->fillForm(['name' => 'New Person', 'email' => $this->lawyer->email, 'password' => 'short', 'roles' => []])->call('create')
+            ->assertHasFormErrors(['email' => 'unique', 'password' => 'min', 'roles' => 'required']);
+
+        $new = $page()->fillForm(['name' => 'New Person', 'email' => 'new@example.com', 'roles' => [$role]])->callFormComponentAction('password', 'makePassword');
+        $password = $new->get('data.password');
+        $this->assertMatchesRegularExpression('/^\w{5}-\w{5}-\w{5}$/', $password);
+        $new->call('create')->assertHasNoFormErrors()->assertRedirect('/admin/users');
+        $user = User::firstWhere('email', 'new@example.com');
+        $this->assertTrue(\Hash::check($password, $user->password) && $user->hasExactRoles('registrar'));
+        $this->assertSame(Mfa::WAITING, Mfa::state($user));
+
+        $page()->fillForm(['name' => 'Other', 'email' => 'other@example.com', 'password' => 'long enough', 'roles' => [$role], 'mfa_on' => false])->call('create')->assertHasNoFormErrors();
+        $this->assertSame(Mfa::OFF, Mfa::state(User::firstWhere('email', 'other@example.com')));
     }
 
     public function test_it_protects_the_admin_panel_and_the_server_command_lets_the_admin_back_in(): void

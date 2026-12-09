@@ -16,6 +16,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 
@@ -32,6 +33,15 @@ class UserResource extends Resource
     private const ROLE_LABELS = [
         'super_admin' => 'Administrator', 'dpp' => 'DPP', 'ag' => 'Attorney General',
         'registrar' => 'Registrar', 'user' => 'Lawyer', 'staff' => 'Staff',
+    ];
+
+    private const ROLE_WORK = [
+        'user' => 'Reviews the cases given to them and takes them to court.',
+        'registrar' => 'Registers new cases, files charges in court and returns files to the Police.',
+        'dpp' => 'Gives cases to lawyers, decides on their reviews and closes cases.',
+        'ag' => 'Is kept informed, and can give appeals to lawyers.',
+        'staff' => 'Can sign in, but has no steps of their own in criminal cases.',
+        'super_admin' => 'Manages users, roles and MFA. Give this to very few people.',
     ];
 
     public static function roleLabel(string $name): string
@@ -53,28 +63,71 @@ class UserResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('name')
-                    ->required()
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('email')
-                    ->email()
-                    ->required()
-                    ->maxLength(255)
-                    ->unique(ignoreRecord: true),
-                Forms\Components\TextInput::make('password')
-                    ->password()
-                    ->required(fn (string $context): bool => $context === 'create')
-                    ->maxLength(255)
-                    ->dehydrateStateUsing(fn (?string $state) => Hash::make($state))
-                    ->dehydrated(fn (?string $state) => filled($state))
-                    ->helperText(fn (string $context): string => $context === 'edit' ? 'Leave blank to keep the current password.' : ''),
-                Forms\Components\Select::make('roles')
-                    ->relationship('roles', 'name')
-                    ->multiple()
-                    ->preload()
-                    ->getOptionLabelFromRecordUsing(fn (Role $record) => self::roleLabel($record->name))
-                    ->helperText('What this person can do in the system. Each role\'s permissions are set under Roles.'),
+                Forms\Components\Section::make('Their account')
+                    ->columnSpan(1)
+                    ->schema([
+                        Forms\Components\TextInput::make('name')
+                            ->label('Full name')
+                            ->required()
+                            ->autofocus()
+                            ->autocomplete(false)
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('email')
+                            ->helperText('They sign in with this.')
+                            ->email()
+                            ->required()
+                            ->autocomplete(false)
+                            ->maxLength(255)
+                            ->unique(ignoreRecord: true)
+                            ->validationMessages(['unique' => 'Someone already has an account with this email.']),
+                        // Shown as typed: the administrator has to pass it on to the person.
+                        Forms\Components\TextInput::make('password')
+                            ->label(fn (string $context) => $context === 'edit' ? 'New password' : 'Password')
+                            ->required(fn (string $context): bool => $context === 'create')
+                            ->autocomplete('off')
+                            ->minLength(8)
+                            ->maxLength(255)
+                            ->dehydrateStateUsing(fn (?string $state) => Hash::make($state))
+                            ->dehydrated(fn (?string $state) => filled($state))
+                            ->suffixAction(Forms\Components\Actions\Action::make('makePassword')
+                                ->label('Make one for me')
+                                ->link()
+                                ->action(fn (Forms\Set $set) => $set('password', implode('-', [Mfa::randomText(), Mfa::randomText(), Mfa::randomText()]))))
+                            ->helperText(fn (string $context): string => $context === 'edit'
+                                ? 'Leave blank to keep the current password.'
+                                : 'At least 8 characters. Write it down before you save, then give it to them.'),
+                        Forms\Components\Toggle::make('mfa_on')
+                            ->label('Ask for a phone code (MFA)')
+                            ->helperText('They set up an authenticator app the first time they sign in.')
+                            ->default(true)
+                            ->dehydrated(false)
+                            ->visibleOn('create'),
+                    ]),
+                Forms\Components\Section::make('What do they do?')
+                    ->description('Tick their job. Most people need only one.')
+                    ->columnSpan(1)
+                    ->schema([
+                        // The old cm.* roles are not offered; anyone who has one keeps it.
+                        Forms\Components\CheckboxList::make('roles')
+                            ->hiddenLabel()
+                            ->validationAttribute('job')
+                            ->relationship('roles', 'name', fn (Builder $query) => $query->where('roles.name', 'not like', 'cm.%'))
+                            ->options(fn () => self::currentRoles()->mapWithKeys(fn (Role $role) => [$role->id => self::roleLabel($role->name)])->all())
+                            ->descriptions(fn () => self::currentRoles()->mapWithKeys(fn (Role $role) => [$role->id => self::ROLE_WORK[$role->name] ?? null])->filter()->all())
+                            ->required(fn (string $context): bool => $context === 'create')
+                            ->validationMessages(['required' => 'Tick at least one job.']),
+                    ]),
             ]);
+    }
+
+    /** The roles in use, in the order of ROLE_WORK, then any added later. */
+    private static function currentRoles(): Collection
+    {
+        $order = array_flip(array_keys(self::ROLE_WORK));
+
+        return Role::where('guard_name', 'web')->orderBy('name')->get()
+            ->reject(fn (Role $role) => self::isOldRole($role->name))
+            ->sortBy(fn (Role $role) => $order[$role->name] ?? count($order));
     }
 
     public static function table(Table $table): Table
