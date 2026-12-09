@@ -109,7 +109,8 @@ class User extends Authenticatable implements FilamentUser
     /** They can do nothing else until they choose a new password. */
     public function needsNewPassword(): bool
     {
-        return session()->has('password_expired') || ($this->must_change_password && ! config('auth.practice_passwords'));
+        return session()->has('password_expired')
+            || ($this->must_change_password && ! config('auth.practice_passwords') && SecuritySettings::newPasswordFirst());
     }
 
     /** A password only this person knows. Ends their sign-ins on other devices. */

@@ -49,4 +49,26 @@ class SecuritySettingsTest extends TestCase
         $this->assertTrue(SecuritySettings::setupCode());
         $this->assertSame(0, SecuritySettings::passwordMinutes());
     }
+
+    public function test_the_admin_can_stop_asking_for_a_new_password_at_the_first_sign_in(): void
+    {
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+        $admin = User::factory()->create()->assignRole('super_admin');
+        $lawyer = User::factory()->create()->assignRole('user');
+        $lawyer->mustChangePassword();
+        $this->assertTrue(SecuritySettings::newPasswordFirst());
+        $this->actingAs($lawyer)->get('/home')->assertRedirect(route('own-password'));
+
+        $this->actingAs($admin);
+        Livewire::test(ManageSecurity::class)->fillForm(['new_password' => false])->assertSee('Not safe: people may keep the password')
+            ->mountAction('save')->assertSee('Stop asking for a new password?')->callMountedAction()->assertHasNoErrors();
+        $this->assertFalse(SecuritySettings::newPasswordFirst());
+        $this->assertTrue(SecuritySettings::history()->contains('what', 'Choose a new password at the first sign-in: turned off'));
+        $this->actingAs($lawyer)->get('/home')->assertOk();
+
+        // Turned on again, the people who never chose their own are asked again.
+        $this->actingAs($admin);
+        Livewire::test(ManageSecurity::class)->fillForm(['new_password' => true])->callAction('save');
+        $this->actingAs($lawyer)->get('/home')->assertRedirect(route('own-password'));
+    }
 }

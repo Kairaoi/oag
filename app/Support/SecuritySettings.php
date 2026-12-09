@@ -21,6 +21,12 @@ class SecuritySettings
         return (bool) (self::saved('mfa_setup_code') ?? config('auth.mfa_setup_code'));
     }
 
+    /** Whether a password from the administrator must be replaced at the next sign-in. */
+    public static function newPasswordFirst(): bool
+    {
+        return (bool) (self::saved('new_password_first') ?? config('auth.new_password_first'));
+    }
+
     /** How long a password lasts, in minutes; 0 is for ever. */
     public static function passwordMinutes(): int
     {
@@ -32,11 +38,15 @@ class SecuritySettings
         return self::PERIODS[$minutes] ?? "Every $minutes minutes (testing only)";
     }
 
-    public static function save(bool $setupCode, int $passwordMinutes): void
+    public static function save(bool $setupCode, int $passwordMinutes, ?bool $newPasswordFirst = null): void
     {
+        $newPasswordFirst ??= self::newPasswordFirst();
         $changes = [];
         if ($setupCode !== self::setupCode()) {
             $changes['mfa_setup_code'] = 'Setup code to connect a phone: ' . ($setupCode ? 'turned on' : 'turned off');
+        }
+        if ($newPasswordFirst !== self::newPasswordFirst()) {
+            $changes['new_password_first'] = 'Choose a new password at the first sign-in: ' . ($newPasswordFirst ? 'turned on' : 'turned off');
         }
         if ($passwordMinutes !== self::passwordMinutes()) {
             $changes['password_expires_minutes'] = 'Passwords run out: was ' . Str::lower(self::periodLabel(self::passwordMinutes())) . ', now ' . Str::lower(self::periodLabel($passwordMinutes));
@@ -45,7 +55,7 @@ class SecuritySettings
             return;
         }
 
-        $values = ['mfa_setup_code' => (int) $setupCode, 'password_expires_minutes' => $passwordMinutes];
+        $values = ['mfa_setup_code' => (int) $setupCode, 'new_password_first' => (int) $newPasswordFirst, 'password_expires_minutes' => $passwordMinutes];
         DB::transaction(function () use ($changes, $values) {
             foreach (array_keys($changes) as $name) {
                 DB::table('settings')->updateOrInsert(['name' => $name], ['value' => $values[$name], 'updated_at' => now()]);

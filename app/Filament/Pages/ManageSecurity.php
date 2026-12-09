@@ -46,7 +46,7 @@ class ManageSecurity extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->form->fill(['setup_code' => SecuritySettings::setupCode(), 'password_minutes' => SecuritySettings::passwordMinutes()]);
+        $this->form->fill(['setup_code' => SecuritySettings::setupCode(), 'new_password' => SecuritySettings::newPasswordFirst(), 'password_minutes' => SecuritySettings::passwordMinutes()]);
     }
 
     public function form(Form $form): Form
@@ -61,6 +61,12 @@ class ManageSecurity extends Page implements HasForms
                         : 'Not safe: anyone who knows a person\'s password can connect their own phone to that account first.'),
             ]),
             Section::make('Passwords')->schema([
+                Toggle::make('new_password')
+                    ->label('Ask for a new password at the first sign-in')
+                    ->live()
+                    ->helperText(fn (Get $get) => $get('new_password')
+                        ? 'Safest. When you give someone a password, for a new account or a forgotten one, they must replace it with their own before they can do anything.'
+                        : 'Not safe: people may keep the password you gave them, so you, and anyone who saw it, know it.'),
                 Select::make('password_minutes')
                     ->label('Passwords run out')
                     ->options(fn () => self::periods())
@@ -81,21 +87,26 @@ class ManageSecurity extends Page implements HasForms
 
     public function saveAction(): Action
     {
-        $turningOff = fn () => SecuritySettings::setupCode() && ! ($this->data['setup_code'] ?? false);
+        $offCode = fn () => SecuritySettings::setupCode() && ! ($this->data['setup_code'] ?? false);
+        $offPassword = fn () => SecuritySettings::newPasswordFirst() && ! ($this->data['new_password'] ?? false);
+        $turningOff = fn () => $offCode() || $offPassword();
 
         return Action::make('save')
             ->label('Save')
             ->authorize(fn () => self::canAccess())
             ->requiresConfirmation($turningOff)
             ->modalHidden(fn () => ! $turningOff())
-            ->modalHeading('Turn off the setup code?')
-            ->modalDescription('Anyone who knows a person\'s password will be able to connect their own phone to that account before the person does.')
+            ->modalHeading(fn () => $offCode() && $offPassword() ? 'Turn off these two safety checks?' : ($offCode() ? 'Turn off the setup code?' : 'Stop asking for a new password?'))
+            ->modalDescription(fn () => implode(' ', array_filter([
+                $offCode() ? 'Anyone who knows a person\'s password will be able to connect their own phone to that account before the person does.' : null,
+                $offPassword() ? 'People may keep the password you gave them, so you, and anyone who saw it, will know it.' : null,
+            ])))
             ->modalSubmitActionLabel('Turn it off')
             ->color(fn () => $turningOff() ? 'danger' : 'primary')
             ->action(function () {
                 $wasOn = SecuritySettings::setupCode();
                 $data = $this->form->getState();
-                SecuritySettings::save((bool) $data['setup_code'], (int) $data['password_minutes']);
+                SecuritySettings::save((bool) $data['setup_code'], (int) $data['password_minutes'], (bool) $data['new_password']);
                 Notification::make()->success()->title('Saved')->send();
 
                 $waiting = Mfa::whereState(User::query(), Mfa::WAITING)->count();

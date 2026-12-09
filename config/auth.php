@@ -132,6 +132,12 @@ return [
     'password_expires_minutes' => (int) env('PASSWORD_EXPIRES_MINUTES', 0),
 
     /*
+    | Whether someone given a password by the administrator (a new account, or a
+    | forgotten password) must choose their own when they next sign in.
+    */
+    'new_password_first' => (bool) env('NEW_PASSWORD_FIRST', true),
+
+    /*
     | Refuse new passwords found in public data leaks (haveibeenpwned.com). Only
     | the first 5 characters of the password's SHA-1 hash leave the server. If the
     | service cannot be reached the password is accepted, so nobody gets stuck.
