@@ -185,9 +185,9 @@ class CaseSteps
     }
 
     /** Every change, newest first: what, who approved it, by whom and when. */
-    public static function history(): Collection
+    public static function history(string $type = PermissionsChanged::class): Collection
     {
-        return DB::table('notifications')->where('type', PermissionsChanged::class)->latest()->get()
+        return DB::table('notifications')->where('type', $type)->latest()->get()
             ->map(fn ($row) => (object) (json_decode($row->data, true) + ['at' => $row->created_at]))
             ->unique('change_id')->values();
     }

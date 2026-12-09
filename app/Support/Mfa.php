@@ -58,7 +58,7 @@ class Mfa
 
     public static function needsSetupCode(): bool
     {
-        return config('auth.mfa_setup_code');
+        return SecuritySettings::setupCode();
     }
 
     public static function isSetupCode(User $user, string $code): bool

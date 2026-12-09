@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\SecuritySettings;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -82,7 +83,7 @@ class User extends Authenticatable implements FilamentUser
     /** When this password runs out, or null if passwords last for ever. */
     public function passwordExpiresAt(): ?Carbon
     {
-        $minutes = config('auth.password_expires_minutes');
+        $minutes = SecuritySettings::passwordMinutes();
 
         return $minutes > 0 ? $this->password_changed_at?->copy()->addMinutes($minutes) : null;
     }
@@ -90,7 +91,7 @@ class User extends Authenticatable implements FilamentUser
     /** The last 14 days; for a short test period, the second half of it. */
     public function passwordExpiresSoon(): bool
     {
-        $warnMinutes = min(14 * 24 * 60, intdiv(config('auth.password_expires_minutes'), 2));
+        $warnMinutes = min(14 * 24 * 60, intdiv(SecuritySettings::passwordMinutes(), 2));
 
         return (bool) $this->passwordExpiresAt()?->subMinutes($warnMinutes)->isPast();
     }

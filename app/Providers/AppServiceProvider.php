@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Rules\OwnPassword;
+use App\Support\SecuritySettings;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Notifications\Events\NotificationSending;
@@ -39,7 +40,7 @@ class AppServiceProvider extends ServiceProvider
             }
             $known = false;
 
-            if ($event->user instanceof User && config('auth.password_expires_minutes') > 0) {
+            if ($event->user instanceof User && SecuritySettings::passwordMinutes() > 0) {
                 // An account from before this was turned on starts counting now.
                 if (! $event->user->password_changed_at) {
                     $event->user->forceFill(['password_changed_at' => now()])->save();
