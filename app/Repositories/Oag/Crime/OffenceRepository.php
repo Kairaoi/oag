@@ -92,9 +92,9 @@ class OffenceRepository extends CustomBaseRepository
                 'id' => $offence->id,
                 'offence_name' => $offence->offence_name,
                 'category_name' => $offence->offenceCategory ? $offence->offenceCategory->category_name : 'N/A',
-                'created_at' => $offence->created_at ? $offence->created_at->format('Y-m-d H:i:s') : null,
-                'updated_at' => $offence->updated_at ? $offence->updated_at->format('Y-m-d H:i:s') : null,
-                'deleted_at' => $offence->deleted_at ? $offence->deleted_at->format('Y-m-d H:i:s') : null,
+                'created_at' => $offence->created_at ? $offence->created_at->timezone('Pacific/Tarawa')->format('Y-m-d H:i:s') : null,
+                'updated_at' => $offence->updated_at ? $offence->updated_at->timezone('Pacific/Tarawa')->format('Y-m-d H:i:s') : null,
+                'deleted_at' => $offence->deleted_at ? $offence->deleted_at->timezone('Pacific/Tarawa')->format('Y-m-d H:i:s') : null,
             ];
         });
     }

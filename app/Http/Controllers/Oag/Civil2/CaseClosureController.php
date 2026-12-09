@@ -60,7 +60,7 @@ class CaseClosureController extends Controller
 
         if ($case instanceof Civil2Case) {
             $case->case_status_id = config('civil2.status.closed'); // e.g. 'Closed'
-            $case->date_closed = now();
+            $case->date_closed = now('Pacific/Tarawa')->toDateString();
             $case->updated_by = auth()->id();
             $case->save();
         }
@@ -123,7 +123,7 @@ public function close($caseId)
 
     // Update the case status to closed
     $case->case_status_id = config('civil2.status.closed');
-    $case->date_closed = now();
+    $case->date_closed = now('Pacific/Tarawa')->toDateString();
     $case->updated_by = auth()->id();
     $case->save();
 

@@ -32,12 +32,12 @@
 
         <div class="form-group">
             <label for="created_at" class="text-white">Created At</label>
-            <p>{{ $ministry->created_at }}</p>
+            <p>{{ $ministry->created_at?->timezone('Pacific/Tarawa')->format('Y-m-d H:i') }}</p>
         </div>
 
         <div class="form-group">
             <label for="updated_at" class="text-white">Updated At</label>
-            <p>{{ $ministry->updated_at }}</p>
+            <p>{{ $ministry->updated_at?->timezone('Pacific/Tarawa')->format('Y-m-d H:i') }}</p>
         </div>
 
         <a href="{{ route('draft.ministry.index') }}" class="btn btn-secondary btn-block mt-4">Back to List</a>

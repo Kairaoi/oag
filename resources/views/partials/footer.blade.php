@@ -37,7 +37,7 @@
 
         <div class="row mt-4">
             <div class="col text-center footer-bottom pt-3">
-                <p class="mb-0">&copy; {{ date('Y') }} Government of Kiribati &middot; Office of the Attorney General. Internal system for authorised personnel only.</p>
+                <p class="mb-0">&copy; {{ now('Pacific/Tarawa')->year }} Government of Kiribati &middot; Office of the Attorney General. Internal system for authorised personnel only.</p>
             </div>
         </div>
     </div>

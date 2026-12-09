@@ -136,8 +136,8 @@
         <h4 class="text-decoration-underline">V. Record & Audit Trail</h4>
         <p><strong>Created By:</strong> {{ $case->created_by_name }}</p>
         <p><strong>Updated By:</strong> {{ $case->updated_by_name ?? 'N/A' }}</p>
-        <p><strong>Created At:</strong> {{ $case->created_at }}</p>
-        <p><strong>Updated At:</strong> {{ $case->updated_at }}</p>
+        <p><strong>Created At:</strong> {{ $case->created_at ? \Carbon\Carbon::parse($case->created_at)->timezone('Pacific/Tarawa')->format('Y-m-d H:i') : '' }}</p>
+        <p><strong>Updated At:</strong> {{ $case->updated_at ? \Carbon\Carbon::parse($case->updated_at)->timezone('Pacific/Tarawa')->format('Y-m-d H:i') : '' }}</p>
 
         <div class="action-buttons mt-3">
           <button id="download-btn" class="btn btn-sm btn-outline-primary">Download PDF</button>

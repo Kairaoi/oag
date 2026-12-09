@@ -115,7 +115,7 @@
               </tr>
               <tr>
                 <th>Created At</th>
-                <td>{{ date('F j, Y H:i', strtotime($appeal->created_at)) }}</td>
+                <td>{{ \Carbon\Carbon::parse($appeal->created_at)->timezone('Pacific/Tarawa')->format('F j, Y H:i') }}</td>
               </tr>
               <tr>
                 <th>Updated By</th>
@@ -123,7 +123,7 @@
               </tr>
               <tr>
                 <th>Updated At</th>
-                <td>{{ date('F j, Y H:i', strtotime($appeal->updated_at)) }}</td>
+                <td>{{ \Carbon\Carbon::parse($appeal->updated_at)->timezone('Pacific/Tarawa')->format('F j, Y H:i') }}</td>
               </tr>
             </table>
           </div>

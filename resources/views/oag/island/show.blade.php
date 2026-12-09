@@ -22,8 +22,8 @@
         <div class="card-body">
             <p><strong>Created By:</strong> {{ $island->creator->name ?? 'N/A' }}</p>
             <p><strong>Updated By:</strong> {{ $island->updater->name ?? 'N/A' }}</p>
-            <p><strong>Created At:</strong> {{ $island->created_at ? $island->created_at->format('Y-m-d') : 'N/A' }}</p>
-            <p><strong>Updated At:</strong> {{ $island->updated_at ? $island->updated_at->format('Y-m-d') : 'N/A' }}</p>
+            <p><strong>Created At:</strong> {{ $island->created_at ? $island->created_at->timezone('Pacific/Tarawa')->format('Y-m-d') : 'N/A' }}</p>
+            <p><strong>Updated At:</strong> {{ $island->updated_at ? $island->updated_at->timezone('Pacific/Tarawa')->format('Y-m-d') : 'N/A' }}</p>
         </div>
         <div class="card-footer text-center">
             <a href="{{ route('crime.island.index') }}" class="btn btn-secondary btn-lg" style="border-radius: 30px;">Back to List</a>

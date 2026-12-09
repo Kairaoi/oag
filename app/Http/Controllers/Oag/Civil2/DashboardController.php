@@ -48,7 +48,7 @@ class DashboardController extends Controller
             'my_upcoming_activities' => CaseActivity::whereHas('case', function($query) {
                                           $query->where('counsel_id', Auth::id());
                                         })
-                                        ->where('activity_date', '>=', Carbon::now())
+                                        ->where('activity_date', '>=', Carbon::now('Pacific/Tarawa')->toDateString())
                                         ->orderBy('activity_date', 'asc')
                                         ->take(5)
                                         ->get(),
@@ -81,8 +81,8 @@ class DashboardController extends Controller
                              ->get();
             
             // Get quarterly report submission stats
-            $currentYear = Carbon::now()->year;
-            $currentQuarter = ceil(Carbon::now()->month / 3);
+            $currentYear = Carbon::now('Pacific/Tarawa')->year;
+            $currentQuarter = ceil(Carbon::now('Pacific/Tarawa')->month / 3);
             
             $quarterlyReportStats = DB::table('quarterly_reports')
                                   ->select(
@@ -122,8 +122,8 @@ class DashboardController extends Controller
      */
     private function getQuarterlyReportStatus()
     {
-        $currentYear = Carbon::now()->year;
-        $currentQuarter = ceil(Carbon::now()->month / 3);
+        $currentYear = Carbon::now('Pacific/Tarawa')->year;
+        $currentQuarter = ceil(Carbon::now('Pacific/Tarawa')->month / 3);
         
         $report = QuarterlyReport::where('counsel_id', Auth::id())
                                 ->where('year', $currentYear)

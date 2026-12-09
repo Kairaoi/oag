@@ -28,7 +28,7 @@ class AgReviewDocumentComment extends Model
             'body' => $this->body,
             'author' => $this->user?->name ?? 'Unknown',
             'role' => $this->user ? AgReviewDocument::roleLabel($this->user) : '',
-            'at' => $this->created_at?->format('d M Y, H:i'),
+            'at' => $this->created_at?->timezone('Pacific/Tarawa')->format('d M Y, H:i'),
             'mine' => $viewer && $viewer->id === $this->user_id,
         ];
     }

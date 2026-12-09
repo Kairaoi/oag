@@ -61,8 +61,8 @@ class QuarterlyReportController extends Controller
     public function create()
     {
         $counsels = Counsel::all();
-        $currentYear = Carbon::now()->year;
-        $currentQuarter = ceil(Carbon::now()->month / 3);
+        $currentYear = Carbon::now('Pacific/Tarawa')->year;
+        $currentQuarter = ceil(Carbon::now('Pacific/Tarawa')->month / 3);
         
         return view('quarterly-reports.create', compact(
             'counsels', 
@@ -81,7 +81,7 @@ class QuarterlyReportController extends Controller
     {
         $validated = $request->validate([
             'counsel_id' => 'required|exists:counsels,id',
-            'year' => 'required|integer|min:2000|max:' . (Carbon::now()->year + 1),
+            'year' => 'required|integer|min:2000|max:' . (Carbon::now('Pacific/Tarawa')->year + 1),
             'quarter' => 'required|integer|min:1|max:4',
             'notes' => 'nullable|string',
         ]);

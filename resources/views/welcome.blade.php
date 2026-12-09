@@ -166,7 +166,7 @@
         <div class="container mx-auto px-4 md:px-6 text-center text-sm">
             <p class="mb-1 font-semibold text-white">Office of the Attorney General</p>
             <p class="mb-3">Republic of Kiribati &middot; Bairiki, Tarawa</p>
-            <p class="text-xs text-blue-300">&copy; {{ date('Y') }} Government of Kiribati &middot; Office of the Attorney General. Internal system for authorised personnel only.</p>
+            <p class="text-xs text-blue-300">&copy; {{ now('Pacific/Tarawa')->year }} Government of Kiribati &middot; Office of the Attorney General. Internal system for authorised personnel only.</p>
         </div>
     </footer>
 

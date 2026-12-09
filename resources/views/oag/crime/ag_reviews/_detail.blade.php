@@ -157,7 +157,7 @@
                             <div class="mb-3">
                                 <div class="detail-label">DPP — {{ $agReview->dpp->name ?? '' }}
                                     @if ($agReview->forwarded_to_ag_at) &middot; forwarded to the AG {{ $agReview->forwarded_to_ag_at->format('j M Y') }}
-                                    @elseif ($agReview->dpp_decided_at) &middot; {{ $agReview->dpp_decided_at->format('j M Y') }} @endif
+                                    @elseif ($agReview->dpp_decided_at) &middot; {{ $agReview->dpp_decided_at->timezone('Pacific/Tarawa')->format('j M Y') }} @endif
                                 </div>
                                 @if ($agReview->dpp_comments)<div class="note-block mt-1">{{ $agReview->dpp_comments }}</div>@endif
                             </div>

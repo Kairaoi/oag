@@ -157,7 +157,7 @@
                 <div class="card-body">
                     <h6 class="fw-semibold mb-1">DPP</h6>
                     @if ($assessment->hod_decision)
-                        <p class="mb-1">{{ $assessment->hod_decision === 'agreed' ? ($assessment->isAgAdvice() ? 'Passed to the lawyer' : 'Agreed') : 'Returned' }} by {{ $assessment->hod->name ?? 'N/A' }} on {{ optional($assessment->hod_decided_at)->format('j M Y') }}</p>
+                        <p class="mb-1">{{ $assessment->hod_decision === 'agreed' ? ($assessment->isAgAdvice() ? 'Passed to the lawyer' : 'Agreed') : 'Returned' }} by {{ $assessment->hod->name ?? 'N/A' }} on {{ $assessment->hod_decided_at?->timezone('Pacific/Tarawa')->format('j M Y') }}</p>
                         @if ($assessment->hod_comments)<p class="text-muted small mb-3" style="white-space: pre-line;">{{ $assessment->hod_comments }}</p>@endif
                     @else
                         <p class="text-muted mb-3">Not yet reviewed.</p>
@@ -165,7 +165,7 @@
 
                     <h6 class="fw-semibold mb-1 mt-3">Attorney General</h6>
                     @if ($assessment->ag_decision)
-                        <p class="mb-1">{{ ['confirmed' => 'Confirmed', 'advised' => 'Advised an appeal'][$assessment->ag_decision] ?? 'Returned' }} by {{ $assessment->ag->name ?? 'N/A' }} on {{ optional($assessment->ag_decided_at)->format('j M Y') }}</p>
+                        <p class="mb-1">{{ ['confirmed' => 'Confirmed', 'advised' => 'Advised an appeal'][$assessment->ag_decision] ?? 'Returned' }} by {{ $assessment->ag->name ?? 'N/A' }} on {{ $assessment->ag_decided_at?->timezone('Pacific/Tarawa')->format('j M Y') }}</p>
                         @if ($assessment->ag_comments)<p class="text-muted small mb-0" style="white-space: pre-line;">{{ $assessment->ag_comments }}</p>@endif
                     @else
                         <p class="text-muted mb-0">Not yet confirmed.</p>

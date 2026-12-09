@@ -30,11 +30,11 @@
         </div>
         <div class="form-group">
             <label for="created_at">Created At</label>
-            <p>{{ $caseType->created_at }}</p>
+            <p>{{ $caseType->created_at?->timezone('Pacific/Tarawa')->format('Y-m-d H:i') }}</p>
         </div>
         <div class="form-group">
             <label for="updated_at">Updated At</label>
-            <p>{{ $caseType->updated_at }}</p>
+            <p>{{ $caseType->updated_at?->timezone('Pacific/Tarawa')->format('Y-m-d H:i') }}</p>
         </div>
         <div class="form-group">
             <label for="deleted_at">Deleted At</label>

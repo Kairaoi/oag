@@ -25,7 +25,7 @@ class ReportsController extends Controller
     public function caseStatus(Request $request)
     {
         // Get filters
-        $yearFilter = $request->input('year', Carbon::now()->year);
+        $yearFilter = $request->input('year', Carbon::now('Pacific/Tarawa')->year);
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');
         
@@ -119,8 +119,8 @@ class ReportsController extends Controller
         }
         
         // Get quarterly report submission status
-        $currentYear = Carbon::now()->year;
-        $currentQuarter = ceil(Carbon::now()->month / 3);
+        $currentYear = Carbon::now('Pacific/Tarawa')->year;
+        $currentQuarter = ceil(Carbon::now('Pacific/Tarawa')->month / 3);
         
         $quarterlyReportStatus = QuarterlyReport::where('year', $currentYear)
                                               ->where('quarter', $currentQuarter)
@@ -147,7 +147,7 @@ class ReportsController extends Controller
     public function caseTypes(Request $request)
     {
         // Get filters
-        $yearFilter = $request->input('year', Carbon::now()->year);
+        $yearFilter = $request->input('year', Carbon::now('Pacific/Tarawa')->year);
         
         // Get cases by cause of action
         $casesByCauseOfAction = CivilCase::select('cause_of_action.name as cause_name', DB::raw('count(*) as total'))
@@ -312,7 +312,7 @@ class ReportsController extends Controller
                       ->get();
         
         // Generate CSV filename
-        $filename = 'case_report_' . date('Y-m-d') . '.csv';
+        $filename = 'case_report_' . now('Pacific/Tarawa')->format('Y-m-d') . '.csv';
         
         // Open output stream
         $handle = fopen('php://output', 'w');

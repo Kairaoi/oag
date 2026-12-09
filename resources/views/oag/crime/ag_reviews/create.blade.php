@@ -70,7 +70,7 @@
 
     @if ($previous && $previous->stage() === AgReview::STATUS_RETURNED)
         <div class="alert alert-warning">
-            <strong><i class="fas fa-undo me-1"></i> Returned for revision</strong> on {{ optional($previous->dpp_decided_at)->format('d M Y') }}.
+            <strong><i class="fas fa-undo me-1"></i> Returned for revision</strong> on {{ $previous->dpp_decided_at?->timezone('Pacific/Tarawa')->format('d M Y') }}.
             @if ($previous->ag_comments)
                 <div class="mt-2"><strong>AG:</strong> <span style="white-space: pre-line">{{ $previous->ag_comments }}</span></div>
             @endif

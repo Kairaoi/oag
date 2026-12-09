@@ -63,7 +63,7 @@
                 <div class="bd">
                     @if ($agReview?->isSigned())
                         <div class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i> Signed electronically</div>
-                        <div class="small text-muted">By {{ $agReview->signedBy?->name ?? 'the Attorney General' }} on {{ $agReview->ag_signed_at?->format('j M Y, H:i') }}</div>
+                        <div class="small text-muted">By {{ $agReview->signedBy?->name ?? 'the Attorney General' }} on {{ $agReview->ag_signed_at?->timezone('Pacific/Tarawa')->format('j M Y, H:i') }}</div>
                     @elseif ($agReview?->charge_signed_at)
                         <div class="fw-semibold"><i class="fas fa-pen-nib me-1"></i> Signed on paper</div>
                         <div class="small text-muted">Recorded {{ $fmt($agReview->charge_signed_at) }}. Sign the printed copy before filing.</div>
@@ -79,7 +79,7 @@
                 <div class="bd">
                     @if ($dispatch->copy_returned_at)
                         <div class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i> Received</div>
-                        <div class="small text-muted">{{ $dispatch->copy_returned_at->format('j M Y, H:i') }} &middot; given to {{ $case->lawyer->name ?? 'the lawyer' }}</div>
+                        <div class="small text-muted">{{ $dispatch->copy_returned_at->timezone('Pacific/Tarawa')->format('j M Y, H:i') }} &middot; given to {{ $case->lawyer->name ?? 'the lawyer' }}</div>
                     @else
                         <div class="small text-muted mb-2">Not yet received. When the court returns its signed copy, record it here; the lawyer is notified.</div>
                         @can('RecordCourtNotice:Case')

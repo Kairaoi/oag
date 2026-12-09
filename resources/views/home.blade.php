@@ -3,7 +3,7 @@
 {{-- Dashboard: what is waiting on the signed-in user, a case search, and
      shortcuts to only the pages their role uses (HomeController). --}}
 @php
-    $hour = now()->hour;
+    $hour = now('Pacific/Tarawa')->hour;
     $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
     $waiting = array_sum(array_column($attention, 'count'));
 @endphp
