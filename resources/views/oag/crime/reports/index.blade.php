@@ -9,7 +9,7 @@
     <h1 class="page-heading h2 mb-2">Criminal Case Reports</h1>
     <p class="text-muted mb-4">
         Choose a report, then narrow it by date, island or lawyer. Each one can be printed or opened in Excel.
-        @if ($ownOnly) Your reports cover your own cases and those not yet allocated. @endif
+        @if ($ownOnly) Your reports cover only the cases given to you. @endif
     </p>
 
     @include('oag.crime.reports._stats', ['stats' => $headline])

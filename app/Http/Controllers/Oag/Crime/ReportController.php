@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\Oag\Crime;
 
 use App\Http\Controllers\Controller;
+use App\Support\CrimeAccess;
 use App\Support\CrimeReports;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    private const ROLES = ['registrar', 'dpp', 'ag', 'user', 'super_admin'];
-
     public function index()
     {
         $reports = $this->reports();
@@ -55,14 +54,15 @@ class ReportController extends Controller
     /** Reports name victims and accused, so they are for the criminal division only. */
     private function reports(): CrimeReports
     {
-        abort_unless(auth()->user()->hasAnyRole(self::ROLES), 403);
+        abort_unless(CrimeAccess::allowed(auth()->user()), 403);
 
         return app(CrimeReports::class);
     }
 
+    /** The same rule as every other criminal page: a lawyer without the Division's duties sees only their own cases. */
     private function ownOnly(): bool
     {
-        return auth()->user()->hasRole('user') && !auth()->user()->hasAnyRole(['dpp', 'super_admin']);
+        return CrimeAccess::ownOnly(auth()->user());
     }
 
     private function filters(Request $request): array

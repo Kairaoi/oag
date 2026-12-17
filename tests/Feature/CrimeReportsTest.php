@@ -147,6 +147,23 @@ class CrimeReportsTest extends TestCase
         $this->get(route('crime.reports.show', 'victims'))->assertForbidden();
     }
 
+    public function test_reports_follow_the_same_rule_as_the_other_criminal_pages(): void
+    {
+        // A lawyer who is also the Registrar sees every case, as on the case list.
+        $this->lawyer->assignRole('registrar');
+        $this->actingAs($this->lawyer->fresh())->get(route('crime.reports.index'))->assertOk()->assertDontSee('cover only the cases given to you');
+        $this->get(route('crime.reports.show', 'victims'))->assertSee('Ann Victim')->assertSee('Ben Victim');
+
+        // A role added later, given a Division duty on the Permissions page, can open Reports.
+        $deputy = \Spatie\Permission\Models\Role::create(['name' => 'deputy dpp', 'guard_name' => 'web']);
+        $deputy->givePermissionTo('Allocate:Case');
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->actingAs(User::factory()->create()->assignRole('deputy dpp'))->get(route('crime.reports.show', 'victims'))->assertOk()->assertSee('Ben Victim');
+
+        // A plain lawyer is told the reports are only theirs.
+        $this->actingAs($this->other)->get(route('crime.reports.index'))->assertSee('cover only the cases given to you');
+    }
+
     public function test_csv_text_cannot_run_as_a_formula(): void
     {
         $csv = $this->actingAs($this->dpp)->get(route('crime.reports.show', ['cases', 'export' => 'csv']))->streamedContent();
