@@ -10,7 +10,6 @@
 
 @push('styles')
 <style>
-    .dash { max-width: 1080px; }
     .dash-hello h1 { color: #0a2463; }
     .dash-role { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
         color: #0a2463; background: #e8edf7; border-radius: 999px; padding: .2rem .65rem; }

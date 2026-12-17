@@ -414,7 +414,8 @@ class CriminalCaseLifecycleTest extends TestCase
             ->assertDontSee('Register a case')
             ->assertDontSee('Registry dispatches')
             ->assertDontSee('Victims')
-            ->assertDontSee('crime/reports', false)
+            // Reports is on the menu bar for everyone in the Division (a lawyer's covers their own cases), but is not one of a lawyer's tiles.
+            ->assertDontSee('Statistics and returns')
             ->assertDontSee('Criminal Case Management Portal');
 
         // AG: approvals, appeals by the accused and reports; no lawyer pages.

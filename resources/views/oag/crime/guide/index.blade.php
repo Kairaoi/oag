@@ -44,7 +44,7 @@
         .guide-flow > li { break-inside: avoid; }
     }
 </style>
-<div class="container mt-4 mb-5" style="max-width: 900px;">
+<div class="container mt-4 mb-5">
     <nav aria-label="breadcrumb" class="no-print">{{ Breadcrumbs::render() }}</nav>
 
     <div class="d-flex justify-content-between align-items-start gap-3 mb-3">

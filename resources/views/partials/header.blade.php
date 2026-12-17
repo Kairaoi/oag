@@ -41,8 +41,15 @@
                 </li>
             @endforeach
             @if (isset($moduleNav[1]))
-                {{-- Always in view, so nobody has to hunt for how a case moves --}}
+                {{-- Always in view, so nobody has to hunt for them --}}
                 <li class="nav-item ms-auto">
+                    <a href="{{ route('crime.reports.index') }}"
+                       class="nav-link {{ request()->routeIs('crime.reports.*') ? 'active' : '' }}"
+                       @if (request()->routeIs('crime.reports.*')) aria-current="page" @endif>
+                        <i class="fas fa-chart-bar"></i>Criminal reports
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a href="{{ route('crime.guide') }}"
                        class="nav-link {{ request()->routeIs('crime.guide') ? 'active' : '' }}"
                        @if (request()->routeIs('crime.guide')) aria-current="page" @endif>
