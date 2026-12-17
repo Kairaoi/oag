@@ -17,6 +17,7 @@ class CrimeGuideTest extends TestCase
         $this->seed(\Database\Seeders\RoleSeeder::class);
         $lawyer = User::factory()->create()->assignRole('user');
 
+        $this->actingAs($lawyer)->get('/home')->assertSee(route('crime.guide'))->assertSee('Criminal guide');
         $this->actingAs($lawyer)->get(route('crime.guide'))->assertOk()
             ->assertSee('How a criminal case moves')
             ->assertSeeInOrder(['Register', 'Registrar', 'Allocate', 'DPP', 'Accept', 'The lawyer on the case', 'AG review', 'Attorney General'])
@@ -31,6 +32,8 @@ class CrimeGuideTest extends TestCase
     public function test_people_without_criminal_access_cannot_open_it(): void
     {
         $this->seed(\Database\Seeders\RoleSeeder::class);
-        $this->actingAs(User::factory()->create()->assignRole('staff'))->get(route('crime.guide'))->assertForbidden();
+        $staff = User::factory()->create()->assignRole('staff');
+        $this->actingAs($staff)->get('/home')->assertOk()->assertDontSee('Criminal guide');
+        $this->actingAs($staff)->get(route('crime.guide'))->assertForbidden();
     }
 }

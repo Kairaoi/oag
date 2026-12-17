@@ -40,6 +40,16 @@
                     </a>
                 </li>
             @endforeach
+            @if (isset($moduleNav[1]))
+                {{-- Always in view, so nobody has to hunt for how a case moves --}}
+                <li class="nav-item ms-auto">
+                    <a href="{{ route('crime.guide') }}"
+                       class="nav-link {{ request()->routeIs('crime.guide') ? 'active' : '' }}"
+                       @if (request()->routeIs('crime.guide')) aria-current="page" @endif>
+                        <i class="fas fa-route"></i>Criminal guide
+                    </a>
+                </li>
+            @endif
         </ul>
     </div>
 </nav>
