@@ -76,6 +76,7 @@
                     <li><a class="dropdown-item" href="{{ route('crime.accused.index') }}"><i class="fas fa-user-shield me-2 text-muted"></i>Accused</a></li>
                     <li><a class="dropdown-item" href="{{ route('crime.victim.index') }}"><i class="fas fa-user-injured me-2 text-muted"></i>Victims</a></li>
                     <li><a class="dropdown-item" href="{{ route('crime.reports.index') }}"><i class="fas fa-chart-bar me-2 text-muted"></i>Reports</a></li>
+                    <li><a class="dropdown-item" href="{{ route('crime.guide') }}"><i class="fas fa-route me-2 text-muted"></i>How a case moves (guide)</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li><h6 class="dropdown-header">Reference lists</h6></li>
                     <li><a class="dropdown-item" href="{{ route('crime.offence.index') }}">Offences</a></li>

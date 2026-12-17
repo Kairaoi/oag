@@ -69,6 +69,7 @@
                                     @if (\App\Support\CrimeAccess::allowed(auth()->user()))
                                         <a class="dropdown-item" href="{{ route('crime.boards.index') }}">Crime Board</a>
                                         <a class="dropdown-item" href="{{ route('crime.criminalCase.index') }}">Criminal Case List</a>
+                                        <a class="dropdown-item" href="{{ route('crime.guide') }}">How a Case Moves (guide)</a>
                                     @endif
                                     @if (auth()->user()->hasRole('user') || auth()->user()->can('Review:Case'))
                                         <a class="dropdown-item" href="{{ route('crime.CaseReview.index') }}">Case Reviews</a>

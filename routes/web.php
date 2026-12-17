@@ -85,6 +85,7 @@ Route::group([
     'middleware' => ['auth', 'criminal'],
 ], function () {
     Route::resource('boards', \App\Http\Controllers\Oag\Crime\CrimeBoardController::class, ['only' => ['index']]);
+    Route::view('guide', 'oag.crime.guide.index')->name('guide');
 
     Route::get('criminal-case/{id}/allocate', [CriminalCaseController::class, 'showAllocationForm'])
         ->name('criminalCase.allocateForm');

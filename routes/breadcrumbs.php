@@ -353,6 +353,11 @@ Breadcrumbs::for('crime.court-notices.show', function (BreadcrumbTrail $trail, $
 });
 
 // Reports
+Breadcrumbs::for('crime.guide', function (BreadcrumbTrail $trail) {
+    $trail->parent('crime.boards.index');
+    $trail->push('How a case moves', route('crime.guide'));
+});
+
 Breadcrumbs::for('crime.reports.index', function (BreadcrumbTrail $trail) {
     $trail->parent('crime.boards.index');
     $trail->push('Reports', route('crime.reports.index'));
