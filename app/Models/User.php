@@ -109,7 +109,9 @@ class User extends Authenticatable implements FilamentUser
     /** They can do nothing else until they choose a new password. */
     public function needsNewPassword(): bool
     {
-        return session()->has('password_expired')
+        // Each rule is enforced only while it is turned on in the admin panel,
+        // so turning one off there frees anyone it had already caught.
+        return (SecuritySettings::passwordMinutes() > 0 && session()->has('password_expired'))
             || ($this->must_change_password && ! config('auth.practice_passwords') && SecuritySettings::newPasswordFirst());
     }
 
