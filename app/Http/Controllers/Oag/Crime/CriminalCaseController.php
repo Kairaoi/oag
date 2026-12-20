@@ -450,20 +450,6 @@ public function accept(\App\Http\Requests\Oag\Crime\CriminalCaseAcceptRequest $r
     return back()->with('success', 'Case accepted successfully.');
 }
 
-public function reject(\App\Http\Requests\Oag\Crime\CriminalCaseRejectRequest $request, $id)
-{
-    $case = $this->criminalCaseRepository->getById($id);
-    $user = auth()->user();
-
-    $case->status = 'rejected';
-    $case->rejection_reason = $request->validated('rejection_reason');
-    $case->rejected_at = now();
-    $case->rejected_by = $user->id;
-    $case->save();
-
-    return back()->with('success', 'Case rejected with reason.');
-}
-
 public function showReallocationForm($id)
 {
     abort_unless(auth()->user()->can('Reallocate:Case'), 403);

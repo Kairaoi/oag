@@ -42,28 +42,6 @@
     </div>
 </div>
 
-<!-- Rejection Modal -->
-<div class="modal fade" id="rejectionModal" tabindex="-1" aria-labelledby="rejectionModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <form method="POST" id="rejectionForm">
-            @csrf
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Reject Case</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <label for="rejection_reason">Reason for Rejection:</label>
-                    <textarea name="rejection_reason" id="rejection_reason" class="form-control" rows="4" required></textarea>
-                    <input type="hidden" name="case_id" id="case_id">
-                </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-danger">Submit Rejection</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
 @endsection
 
 @push('scripts')
@@ -274,7 +252,6 @@ $(document).ready(function () {
                             html += `
                                 <div class="d-flex gap-2 mt-2 accept-reject">
                                     <button class="btn btn-success" onclick="handleCaseAction(${row.id}, 'accept')"><i class="fas fa-check"></i> Accept</button>
-                                    <button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectionModal" data-bs-case-id="${row.id}"><i class="fas fa-times"></i> Reject</button>
                                 </div>`;
                         }
                     @endif
@@ -589,14 +566,6 @@ $(document).ready(function () {
         }
     });
 
-    // Rejection modal setup
-    $('#rejectionModal').on('show.bs.modal', function (event) {
-        const button = $(event.relatedTarget);
-        const caseId = button.data('bs-case-id');
-        $('#case_id').val(caseId);
-        $('#rejectionForm').attr('action', "{{ route('crime.criminalCase.reject', ':id') }}".replace(':id', caseId));
-    });
-    
     // Touch screen optimization
     if ('ontouchstart' in document.documentElement) {
         $('.dropdown-toggle').on('click', function() {

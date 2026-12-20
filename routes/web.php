@@ -159,9 +159,9 @@ Route::resource('CaseReview', CaseReviewController::class)->except(['create', 's
 
 
 
-// Add new criminal case accept/reject routes here
+// A lawyer accepts an allocated case. Rejecting an allocation is not
+// permitted — the DPP reassigns instead (see reallocate below).
 Route::post('criminalCase/{id}/accept', [CriminalCaseController::class, 'accept'])->name('criminalCase.accept');
-Route::post('criminalCase/{id}/reject', [CriminalCaseController::class, 'reject'])->name('criminalCase.reject');
 
 Route::post('criminalCase/{id}/reallocate', [CriminalCaseController::class, 'reallocateCase'])
 ->name('criminalCase.reallocate');
