@@ -64,19 +64,27 @@ class AppealResult
             route('crime.criminalCase.show', $case->id), 'Court result');
     }
 
-    /** Tells the AG that a case which had gone to court is now closed. $what says who closed it and how. */
-    public static function announceClosed(CriminalCase $case, string $what): void
+    /**
+     * Tells the DPP, AG and Registrar that a case is now closed, and why, so
+     * all three know however it ended — a pre-court closure (insufficient
+     * evidence, procedural error, etc.) as much as one after a trial or appeal.
+     * $what says who closed it and how; $reason is the closure reason if known.
+     */
+    public static function announceClosed(CriminalCase $case, string $what, ?string $reason = null): void
     {
         $appealed = AppealDetail::where('case_id', $case->id)->exists() || CourtOfAppeal::where('case_id', $case->id)->exists();
-        if (! $appealed && ! CourtCase::where('case_id', $case->id)->exists()) {
-            return;
-        }
         $row = app(CriminalCaseRepository::class)->getForDataTable()->firstWhere('id', $case->id);
         $result = self::WORDS[$row?->final_result] ?? null;
 
-        AppealNeedsAction::send(User::role('ag')->get()->where('id', '!=', auth()->id()), $case,
-            $what . ($appealed ? ' after an appeal' : '') . ($result ? '. Final result for the OAG: ' . $result : ''),
-            route('crime.criminalCase.show', $case->id), 'Case closed');
+        $message = $what
+            . ($appealed ? ' after an appeal' : '')
+            . ($reason ? '. Reason: ' . $reason : '')
+            . ($result ? '. Final result for the OAG: ' . $result : '');
+
+        // The DPP, AG and Registrar all follow a case to its close; the person
+        // who closed it is left out, as they already know.
+        $recipients = User::role(['ag', 'dpp', 'registrar'])->get()->where('id', '!=', auth()->id());
+        AppealNeedsAction::send($recipients, $case, $message, route('crime.criminalCase.show', $case->id), 'Case closed');
     }
 
     /** The AG's grounds on a case that still need the court's findings, now that the appeal is decided. */

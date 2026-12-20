@@ -189,6 +189,9 @@
                             <div class="col-12">
                                 <div class="detail-label">Closed</div>
                                 <div class="detail-value">{{ $date($case->closed_at) }}{{ $case->closure_notes ? ' — ' . $case->closure_notes : '' }}</div>
+                                @if (! empty($closureReason))
+                                    <div class="detail-value">Reason: {{ $closureReason }}</div>
+                                @endif
                             </div>
                         @endif
                     </div>
@@ -280,6 +283,9 @@
                         <div class="text-muted small mb-0">
                             {{ $row->status_label ?? $caseStatus }}@if ($who) &middot; with the {{ $who }}@endif
                         </div>
+                        @if ($case->status === 'closed' && ! empty($closureReason))
+                            <div class="small mt-1 mb-0">Reason: {{ $closureReason }}</div>
+                        @endif
                         @if ($nextNote)
                             <p class="small mt-2 mb-0">{{ $nextNote }}</p>
                         @endif

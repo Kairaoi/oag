@@ -105,7 +105,11 @@ class PoliceReturnController extends Controller
         });
 
         if ($reason !== PoliceReturn::FURTHER_INVESTIGATION) {
-            \App\Support\AppealResult::announceClosed($case, 'The file went back to the Police and the case is closed');
+            // The specific closure reason (procedural error, lack of evidence,
+            // etc.) comes from the lawyer's review; fall back to the return reason.
+            $review = CaseReview::where('case_id', $case->id)->latest('id')->first();
+            $reasonText = $review?->reasonSummary() ?? (PoliceReturn::REASONS[$reason] ?? null);
+            \App\Support\AppealResult::announceClosed($case, 'The file went back to the Police and the case is closed', $reasonText);
         }
 
         return redirect()->route('crime.police-returns.index')

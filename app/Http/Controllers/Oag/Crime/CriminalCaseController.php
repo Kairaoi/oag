@@ -222,7 +222,17 @@ class CriminalCaseController extends Controller
 
         $courtResults = \App\Support\CaseResult::history((int) $criminalCase->id);
 
-        return view('oag.crime.show', compact('criminalCase', 'row', 'caseStatus', 'stage', 'courtResults'));
+        // A case is only ever closed via a review, so the closure reason (lack
+        // of evidence, procedural error, etc.) lives on the review — surface it
+        // so the Closed line can say why the file was closed.
+        $closureReason = null;
+        foreach ($this->caseReviewRepository->getReviewsByCaseId((int) $criminalCase->id) as $review) {
+            if (in_array($review->evidence_status, ['insufficient_evidence', 'returned_to_police'], true)) {
+                $closureReason = $review->reasonSummary() ?? $review->closure_reason_description;
+            }
+        }
+
+        return view('oag.crime.show', compact('criminalCase', 'row', 'caseStatus', 'stage', 'courtResults', 'closureReason'));
     }
 
     /**

@@ -96,6 +96,9 @@
         <span class="badge fs-6 {{ $stageColors[$stage] ?? 'bg-secondary' }}">{{ $agReview->stageLabel() }}</span>
     </div>
 
+    {{-- Makes a closure, and its reason, unmistakable to the DPP and the AG. --}}
+    @include('oag.crime._closure_banner', ['review' => $caseReview ?? null])
+
     <!-- Progress -->
     <div class="card mb-4">
         <div class="card-body py-3">
