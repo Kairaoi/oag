@@ -52,7 +52,7 @@
     </nav>
 
     <div class="sb-head mb-4">
-        <h1 class="h3 mb-1">Submissions to the DPP and AG</h1>
+        <h1 class="h3 mb-1">Submissions by DPP to AG</h1>
         <div class="text-muted">The lawyer submits the brief and charge to the DPP, the DPP forwards it to the AG, and returns come back through the DPP.</div>
     </div>
 
