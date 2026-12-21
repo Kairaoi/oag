@@ -166,39 +166,73 @@
         </div>
     @endif
 
-    <!-- Grounds for appeal (after judgment) -->
-    @php $appealAssessment = $courtCase->appealAssessment; @endphp
+    <!-- Appeal (after judgment). Two directions, by who lost:
+         · the Republic lost (not guilty / dismissed)  → the Republic may appeal
+           (grounds assessment: lawyer → HOD → AG advises).
+         · the Republic won (the accused was convicted) → the convicted person
+           may appeal (the Registry records their notice; AG → DPP → lawyer). -->
+    @php
+        $appealAssessment = $courtCase->appealAssessment;
+        $lost = in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true);
+        $againstAccused = $courtCase->judgment_delivered_date
+            && ! in_array($courtCase->verdict, \App\Models\OAG\Crime\CourtCase::NOT_AGAINST_ACCUSED, true);
+        $appealNotice = $courtCase->judgment_delivered_date
+            ? \App\Models\OAG\Crime\AppealNotice::where('court_case_id', $courtCase->id)->latest('id')->first()
+            : null;
+    @endphp
     <div class="card mt-4" id="grounds-for-appeal">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="fas fa-balance-scale me-2"></i>Grounds for appeal</span>
+            <span><i class="fas fa-balance-scale me-2"></i>Appeal</span>
             @if ($appealAssessment)
                 <span class="badge bg-secondary">{{ $appealAssessment->status_label }}</span>
+            @elseif ($appealNotice)
+                <span class="badge bg-secondary">{{ $appealNotice->statusLabel() }}</span>
             @endif
         </div>
         <div class="card-body">
 
             @if ($appealAssessment)
+                {{-- The Republic's own appeal on a loss. --}}
+                <div class="text-uppercase small text-muted mb-1">The Republic lost — the Republic may appeal</div>
                 <p class="mb-3">
                     {{ $appealAssessment->isNoAppeal() ? 'The AG decided not to appeal' : ($appealAssessment->isAgAdvice() ? 'The AG advised an appeal' : ($appealAssessment->has_grounds ? 'The lawyer has identified grounds for appeal' : 'The lawyer found no grounds for appeal')) }}
                     @if ($appealAssessment->has_grounds) ({{ $appealAssessment->grounds()->count() }} ground(s)) @endif.
                 </p>
                 <a href="{{ route('crime.appeal-assessments.show', $appealAssessment->id) }}" class="btn btn-primary">View assessment</a>
+
+            @elseif ($appealNotice)
+                {{-- An appeal lodged by the convicted person. --}}
+                <div class="text-uppercase small text-muted mb-1">The Republic won — appeal by the convicted person</div>
+                <p class="mb-3">An appeal by the convicted person has been recorded &mdash; {{ $appealNotice->statusLabel() }}.</p>
+                <a href="{{ route('crime.appeal-notices.show', $appealNotice->id) }}" class="btn btn-primary">View appeal</a>
+
             @elseif (! $courtCase->judgment_delivered_date)
-                <p class="text-muted mb-0">Once the judgment is delivered, the AG can advise an appeal if the case was lost.</p>
+                <p class="text-muted mb-0">Once the judgment is delivered, the appeal options appear here.</p>
             @elseif ($courtCase->retrial_id)
                 <p class="text-muted mb-0">This judgment was replaced by a new trial.</p>
-            @elseif (auth()->user()->can('DecideAppealGrounds:Case') && in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true))
+
+            @elseif ($lost)
                 {{-- Procedure 16(1): the AG advises the DPP to lodge an appeal on a lost case. --}}
-                <p class="text-muted">The case was lost. Decide whether to appeal. If yes, the DPP passes the file to the lawyer; if not, the DPP closes the case.</p>
-                <a href="{{ route('crime.appeal-assessments.advise', $courtCase->id) }}" class="btn btn-primary"><i class="fas fa-balance-scale me-1"></i>Decide on an appeal</a>
+                <div class="text-uppercase small text-muted mb-1">The Republic lost — the Republic may appeal</div>
+                @if (auth()->user()->can('DecideAppealGrounds:Case'))
+                    <p class="text-muted">Decide whether to appeal. If yes, the DPP passes the file to the lawyer; if not, the DPP closes the case.</p>
+                    <a href="{{ route('crime.appeal-assessments.advise', $courtCase->id) }}" class="btn btn-primary"><i class="fas fa-balance-scale me-1"></i>Decide on an appeal</a>
+                @else
+                    <p class="text-muted mb-0">If there are grounds, the AG advises the DPP to lodge an appeal; the DPP then passes the file to the assigned lawyer.</p>
+                @endif
+
+            @elseif ($againstAccused)
+                {{-- The accused was convicted; any appeal comes from them. --}}
+                <div class="text-uppercase small text-muted mb-1">The Republic won — the convicted person may appeal</div>
+                @if (auth()->user()->can('RecordCourtNotice:Case'))
+                    <p class="text-muted">If the convicted person lodges an appeal, record their notice of appeal. It goes to the AG, then the DPP allocates a lawyer to respond.</p>
+                    <a href="{{ route('crime.AppealNotice.create', $courtCase->case_id) }}" class="btn btn-primary"><i class="fas fa-file-import me-1"></i>Record a notice of appeal</a>
+                @else
+                    <p class="text-muted mb-0">Any appeal would be lodged by the convicted person; the Registry records their notice of appeal when it arrives.</p>
+                @endif
+
             @else
-                <p class="text-muted mb-0">
-                    @if (in_array($courtCase->verdict, ['not_guilty', 'dismissed'], true))
-                        The case was lost. If there are grounds, the AG advises the DPP to lodge an appeal; the DPP then passes the file to the assigned lawyer.
-                    @else
-                        No appeal has been advised on this judgment.
-                    @endif
-                </p>
+                <p class="text-muted mb-0">No appeal applies to this judgment.</p>
             @endif
         </div>
     </div>
