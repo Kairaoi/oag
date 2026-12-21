@@ -139,6 +139,15 @@ class CourtCase extends Model
         'dismissed' => 'lose',
     ];
 
+    /**
+     * The prosecution outcome a verdict dictates, or null when the verdict
+     * leaves it open (Withdrawn, Other) or there is no verdict yet.
+     */
+    public static function impliedOutcome(?string $verdict): ?string
+    {
+        return self::OUTCOME_FOR_VERDICT[$verdict] ?? null;
+    }
+
     /** Last day to appeal: the date recorded for it, or the usual number of days. */
     public static function appealDeadline($judgmentDate, $recorded = null): ?\Carbon\Carbon
     {

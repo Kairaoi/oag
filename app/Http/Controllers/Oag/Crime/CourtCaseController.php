@@ -113,12 +113,36 @@ class CourtCaseController extends Controller
         return view('oag.court_cases.create', compact('case', 'chargeFileDated'));
     }
 
+    /**
+     * Keep the prosecution outcome true to the verdict. The form disables the
+     * outcome when the verdict decides it (Guilty, Not guilty, Dismissed), so a
+     * disabled select is never submitted — the server is the one authority:
+     * fill the implied outcome, clear it when there is no verdict, and trust the
+     * form only for Withdrawn or Other, where the recorder chooses.
+     */
+    private function outcomeFromVerdict(array $data): array
+    {
+        if (! array_key_exists('verdict', $data)) {
+            return $data;
+        }
+
+        $verdict = $data['verdict'] ?: null;
+        if (! $verdict) {
+            $data['court_outcome'] = null;
+        } elseif ($implied = CourtCase::impliedOutcome($verdict)) {
+            $data['court_outcome'] = $implied;
+        }
+
+        return $data;
+    }
+
     public function store(\App\Http\Requests\Oag\Crime\CourtCaseStoreRequest $request)
     {
         $case = $this->criminalCaseRepository->getById($request->input('case_id'));
         abort_if(!$case, 404);
 
         $data = $request->validated();
+        $data = $this->outcomeFromVerdict($data);
 
         // charge_file_dated is read-only on the form for a reason — it must
         // equal the date the Law Clerk actually filed the charge in Court,
@@ -181,6 +205,7 @@ class CourtCaseController extends Controller
         abort_unless($courtCase->canBeEditedBy(auth()->user()), 403, 'Only the lawyer on this case (or the DPP) can edit its court record.');
 
         $data = $request->validated();
+        $data = $this->outcomeFromVerdict($data);
         $order = NewTrial::orderedBy($courtCase);
         if ($order && ! empty($data['judgment_delivered_date']) && $data['judgment_delivered_date'] < \Carbon\Carbon::parse($order->judgment_delivered_date)->toDateString()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['judgment_delivered_date' => 'The judgment date cannot be before the new trial was ordered.']);

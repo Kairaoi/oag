@@ -94,7 +94,7 @@
                             <option value="{{ $value }}" @selected(old('court_outcome', $courtCase->court_outcome) === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <div class="hint">Follows the verdict. Choose it only for Withdrawn or Other.</div>
+                    <div class="hint" id="outcome_hint">Follows the verdict. Choose it only for Withdrawn or Other.</div>
                 </div>
                 <div class="col-md-4">
                     <label for="appeal_deadline" class="form-label">Last day to appeal <span class="text-muted fw-normal">(optional)</span></label>
