@@ -232,7 +232,12 @@ class CriminalCaseController extends Controller
             }
         }
 
-        return view('oag.crime.show', compact('criminalCase', 'row', 'caseStatus', 'stage', 'courtResults', 'closureReason'));
+        // Where the physical file is: a timeline derived from the workflow, plus
+        // whether this viewer may confirm the paper folder reached the current step.
+        $custody = \App\Support\CaseFileCustody::timeline($criminalCase);
+        $canConfirmReceipt = auth()->user()->hasAnyRole(['user', 'dpp', 'ag', 'registrar', 'super_admin']);
+
+        return view('oag.crime.show', compact('criminalCase', 'row', 'caseStatus', 'stage', 'courtResults', 'closureReason', 'custody', 'canConfirmReceipt'));
     }
 
     /**

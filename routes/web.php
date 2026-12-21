@@ -106,6 +106,11 @@ Route::resource('CaseReview', CaseReviewController::class)->except(['create', 's
     Route::match(['get', 'post'], 'criminalCase/datatables', [CriminalCaseController::class, 'getDataTables'])->name('criminalCase.datatables');
     Route::resource('criminalCase', CriminalCaseController::class);
 
+    // Custody of the physical case file. The timeline is derived from the
+    // workflow; this records the one manual check — that the paper folder
+    // actually reached the current step. Shown on the case page.
+    Route::post('criminalCase/{case}/file-receipts', [\App\Http\Controllers\Oag\Crime\CaseFileReceiptController::class, 'confirm'])->name('file-receipts.confirm');
+
     Route::match(['get', 'post'], 'offence/datatables', [OffenceController::class, 'getDataTables'])->name('offence.datatables');
     Route::resource('offence', OffenceController::class);
 

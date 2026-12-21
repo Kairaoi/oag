@@ -198,6 +198,9 @@
                 </div>
             </div>
 
+            {{-- Where the physical case file is, and its chain of custody. --}}
+            @include('oag.crime._file_custody')
+
             <div class="row g-4 mb-4">
                 <div class="col-md-6">
                     <div class="card h-100">
