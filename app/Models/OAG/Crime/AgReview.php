@@ -233,22 +233,19 @@ class AgReview extends Model
         return $this->belongsTo(\App\Models\User::class, 'ag_signed_by');
     }
 
+    /** The AG has approved the charge; it is then printed and signed by hand. */
     public function isSigned(): bool
     {
-        return (bool) $this->ag_signature_path;
+        return (bool) $this->charge_signed_at;
     }
 
     /**
-     * The AG's signature as an inline image, so it prints on the charge in
-     * every view (including the public certificate link) without a separate
-     * authorised request.
+     * No digital signature is used: the charge is signed by hand on the printed
+     * hard copy, which is the court's copy. Kept so the charge document (which
+     * still accepts an optional $signature) prints a blank hand-sign line.
      */
     public function signatureDataUri(): ?string
     {
-        if (!$this->ag_signature_path || !\Illuminate\Support\Facades\Storage::disk('local')->exists($this->ag_signature_path)) {
-            return null;
-        }
-
-        return 'data:image/png;base64,'.base64_encode(\Illuminate\Support\Facades\Storage::disk('local')->get($this->ag_signature_path));
+        return null;
     }
 }

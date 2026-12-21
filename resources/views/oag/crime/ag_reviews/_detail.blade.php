@@ -211,11 +211,11 @@
                 <div class="card mb-4">
                     <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
                         @if ($agReview->isSigned())
-                            <span>Charge <span class="badge bg-success ms-1"><i class="fas fa-signature me-1"></i>Signed by the AG</span></span>
-                            <span class="small text-muted fw-normal">Court and date are added when the Registry files it</span>
+                            <span>Charge <span class="badge bg-success ms-1"><i class="fas fa-check me-1"></i>Approved by the AG</span></span>
+                            <span class="small text-muted fw-normal">Print it, sign by hand, and file the hard copy</span>
                         @else
                             <span>Charge (draft)</span>
-                            <span class="small text-muted fw-normal">From the lawyer's Case Review &middot; the AG signs it on approval</span>
+                            <span class="small text-muted fw-normal">From the lawyer's Case Review &middot; the AG signs the printed charge by hand on approval</span>
                         @endif
                     </div>
                     <div class="card-body">

@@ -45,17 +45,13 @@
         <p class="charge-doc-date">Dated today the {{ $dateIssued->format('jS') }} of {{ $dateIssued->format('F Y') }}</p>
     @endif
 
-    @if($showFooter || !empty($signature))
+    @if($showFooter)
+        {{-- The charge is signed by hand on this printed copy: a blank line for
+             the Attorney General's signature, which is the court's copy. --}}
         <div class="charge-doc-signature">
-            @if(!empty($signature))
-                <img class="charge-doc-signimg" src="{{ $signature }}" alt="Signature of the Attorney General">
-            @endif
             <div class="charge-doc-signline"></div>
             <div class="charge-doc-signname">{{ ($signerName ?? null) ?: ($agName ?? null) ?: 'Attorney General' }}</div>
             <div class="charge-doc-signtitle">Attorney General</div>
-            @if(!empty($signature) && !empty($signedAt))
-                <div class="charge-doc-signedat">Signed electronically {{ $signedAt->format('j M Y, H:i') }}</div>
-            @endif
         </div>
     @endif
 

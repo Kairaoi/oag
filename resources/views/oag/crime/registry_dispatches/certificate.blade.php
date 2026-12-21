@@ -61,15 +61,12 @@
             <div class="cert-panel">
                 <div class="hd"><i class="fas fa-signature me-1"></i> AG signature</div>
                 <div class="bd">
-                    @if ($agReview?->isSigned())
-                        <div class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i> Signed electronically</div>
-                        <div class="small text-muted">By {{ $agReview->signedBy?->name ?? 'the Attorney General' }} on {{ $agReview->ag_signed_at?->timezone('Pacific/Tarawa')->format('j M Y, H:i') }}</div>
-                    @elseif ($agReview?->charge_signed_at)
-                        <div class="fw-semibold"><i class="fas fa-pen-nib me-1"></i> Signed on paper</div>
-                        <div class="small text-muted">Recorded {{ $fmt($agReview->charge_signed_at) }}. Sign the printed copy before filing.</div>
+                    @if ($agReview?->charge_signed_at)
+                        <div class="fw-semibold"><i class="fas fa-pen-nib me-1"></i> Signed by hand</div>
+                        <div class="small text-muted">Approved {{ $fmt($agReview->charge_signed_at) }}@if ($agReview->signedBy) by {{ $agReview->signedBy->name }}@endif. The AG signs the printed charge by hand; that signed hard copy is filed.</div>
                     @else
-                        <div class="text-warning fw-semibold"><i class="fas fa-exclamation-triangle me-1"></i> No signature on record</div>
-                        <div class="small text-muted">The AG must sign the printed copy before it is filed.</div>
+                        <div class="text-warning fw-semibold"><i class="fas fa-exclamation-triangle me-1"></i> Not yet approved</div>
+                        <div class="small text-muted">The AG must approve and sign the printed charge before it is filed.</div>
                     @endif
                 </div>
             </div>

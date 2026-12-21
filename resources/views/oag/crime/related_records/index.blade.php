@@ -151,7 +151,7 @@
                     <div class="rr-label">Status</div>
                     <span class="badge {{ $stageBadge[$stage] ?? 'bg-secondary' }}">{{ $sub->stageLabel() }}</span>
                     @if ($sub->isSigned())
-                        <span class="badge bg-light text-success border ms-1" title="Signed by {{ $sub->signedBy?->name }}"><i class="fas fa-signature"></i> Signed</span>
+                        <span class="badge bg-light text-success border ms-1" title="Approved by {{ $sub->signedBy?->name }}"><i class="fas fa-check"></i> Approved</span>
                     @endif
                 </div>
                 <div><div class="rr-label">Documents</div><div class="rr-value">{{ $sub->documents_count ?: 'None' }}</div></div>

@@ -2,9 +2,7 @@
 
 @php
     $accused = $case->accused->map(fn ($a) => trim($a->first_name.' '.$a->last_name))->filter()->implode(', ');
-    $signed = $agReview?->isSigned();
-    $paperSigned = !$signed && $agReview?->charge_signed_at;
-    $signedScan = $agReview?->documents?->firstWhere('type', 'signed_charge');
+    $approved = (bool) $agReview?->charge_signed_at;
 @endphp
 
 @push('styles')
@@ -51,15 +49,12 @@
                         <div>Approved by the AG @if ($agReview?->decision_date) on {{ $agReview->decision_date->format('j M Y') }}@endif.</div>
                     </div>
                     <div class="rdc-check">
-                        @if ($signed)
-                            <i class="fas fa-check-circle text-success"></i>
-                            <div>Signed electronically by {{ $agReview->signedBy?->name ?? 'the AG' }}; the signature prints on the charge.</div>
-                        @elseif ($paperSigned)
+                        @if ($approved)
                             <i class="fas fa-pen-nib text-primary"></i>
-                            <div>Signed on paper @if ($signedScan)(scan attached: <a href="{{ route('crime.ag-reviews.download', [$agReview->id, $signedScan->id]) }}">{{ $signedScan->original_name }}</a>)@endif. File the paper-signed copy.</div>
+                            <div>Approved by {{ $agReview->signedBy?->name ?? 'the AG' }}. Print the charge, have the AG sign it by hand, and file that signed hard copy in court.</div>
                         @else
                             <i class="fas fa-exclamation-triangle text-warning"></i>
-                            <div>No AG signature on record. Have the printed charge signed before filing it.</div>
+                            <div>Not yet approved by the AG.</div>
                         @endif
                     </div>
                     <div class="rdc-check">

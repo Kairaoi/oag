@@ -809,9 +809,9 @@ public function showCaseTimeline($id)
                 'icon' => 'fa-stamp',
                 'color' => 'success',
                 'summary' => $agReview->isProsecution()
-                    ? 'Approved by the Attorney General' . ($agReview->isSigned()
-                        ? ', who signed the charge electronically.'
-                        : ($agReview->charge_signed_at ? ', who signed the charge.' : '.'))
+                    ? 'Approved by the Attorney General' . ($agReview->charge_signed_at
+                        ? ', to be signed by hand on the printed charge.'
+                        : '.')
                     : 'The Attorney General approved: ' . $agReview->recommendationLabel() . '.',
             ];
         } elseif ($agReview->ag_decision === 'rejected') {

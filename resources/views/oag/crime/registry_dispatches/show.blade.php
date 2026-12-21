@@ -9,7 +9,7 @@
 
     // The charge's journey after the AG approves it.
     $steps = [
-        ['label' => 'AG approved and signed', 'done' => (bool) ($agReview?->isSigned() || $agReview?->charge_signed_at), 'when' => $agReview?->ag_signed_at ?? $agReview?->charge_signed_at],
+        ['label' => 'AG approved', 'done' => (bool) $agReview?->charge_signed_at, 'when' => $agReview?->ag_signed_at ?? $agReview?->charge_signed_at],
         ['label' => 'Filed in court', 'done' => true, 'when' => $dispatch->date_dispatched],
         ['label' => 'Signed copy back', 'done' => (bool) $dispatch->copy_returned_at, 'when' => $dispatch->copy_returned_at],
         ['label' => 'Given to '.$lawyer, 'done' => (bool) $dispatch->given_to_lawyer_at, 'when' => $dispatch->given_to_lawyer_at],
@@ -155,10 +155,9 @@
                     <div class="rd-row"><span class="k">Filed</span><span class="v">{{ $fmt($dispatch->date_dispatched) }}</span></div>
                     <div class="rd-row"><span class="k">Taken to</span><span class="v">{{ $dispatch->dispatched_to }}</span></div>
                     <div class="rd-row"><span class="k">By</span><span class="v">{{ $dispatch->dispatchedBy->name ?? '—' }}</span></div>
-                    <div class="rd-row"><span class="k">AG signature</span><span class="v">
-                        @if ($agReview?->isSigned()) Electronic, {{ $fmt($agReview->ag_signed_at) }}
-                        @elseif ($agReview?->charge_signed_at) On paper, {{ $fmt($agReview->charge_signed_at) }}
-                        @else <span class="text-warning">Not on record</span> @endif
+                    <div class="rd-row"><span class="k">AG approval</span><span class="v">
+                        @if ($agReview?->charge_signed_at) Approved {{ $fmt($agReview->charge_signed_at) }} — signed by hand on the printed charge
+                        @else <span class="text-warning">Not yet approved</span> @endif
                     </span></div>
                     <div class="rd-row"><span class="k">Signed copy back</span><span class="v">{{ $fmtTime($dispatch->copy_returned_at) ?? 'Not yet' }}</span></div>
                     <div class="rd-row"><span class="k">Given to {{ $lawyer }}</span><span class="v">{{ $fmtTime($dispatch->given_to_lawyer_at) ?? 'Not yet' }}</span></div>
